@@ -1,3 +1,4 @@
+import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { getBundle, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
 import { bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee } from "@/lib/content";
@@ -17,6 +18,24 @@ const RACK_CALLOUTS: Callout[] = [
   { title: "15 إلى 20 كيلو", text: "👕 يتحمّل من 15 إلى 20 كيلو من الملابس.", x: 45, y: 48, zoom: 1.35 },
   { title: "داخل وخارج المنزل", text: "🌧 مناسب للاستخدام داخل وخارج المنزل، ومصمم لتحمّل المطر.", x: 50, y: 88, zoom: 1.35 },
 ];
+
+/** A shared "?p=rack" link shows the rack's own name and photo in the WhatsApp / social preview. */
+export async function generateMetadata(
+  { searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> },
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const { p } = await searchParams;
+  if (p !== "rack") return {}; // salad maker keeps the store's default preview (/og.jpg)
+  const og = (await parent).openGraph;
+  let rack = DEFAULT_RACK;
+  let storeName = DEFAULT_SETTINGS.storeName;
+  try {
+    [rack, { storeName }] = await Promise.all([getRack(), getSettings()]);
+  } catch {}
+  const title = `${rack.name} | ${storeName}`;
+  const description = [rack.intro, "الدفع عند الاستلام."].filter(Boolean).join(" ");
+  return { title, description, openGraph: { ...og, title, description, url: "/?p=rack", images: ["/og-rack.jpg"] } };
+}
 
 export default async function Home() {
   let product = DEFAULT_PRODUCT;
