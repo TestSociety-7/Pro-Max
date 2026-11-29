@@ -316,7 +316,8 @@ export function ShareButton({ item, name }: { item: "rack" | "salad"; name: stri
     const url = `${location.origin}/?p=${item}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: name, text: name, url });
+        // Many apps (WhatsApp, Instagram…) drop the url field when text is set, so the link goes inside the text.
+        await navigator.share({ title: name, text: `${name}\n${url}` });
         return;
       } catch (e) {
         if ((e as Error)?.name === "AbortError") return;
