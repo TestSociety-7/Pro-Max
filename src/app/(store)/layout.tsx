@@ -28,6 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+const IMG_RETRY = `(function(){function r(i){if(i.dataset.r)return;var s=i.currentSrc||i.src;if(!s)return;i.dataset.r="1";setTimeout(function(){i.removeAttribute("srcset");i.src=s+(s.indexOf("?")<0?"?":"&")+"r=1"},600)}addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="IMG")r(t)},true);addEventListener("load",function(){document.querySelectorAll("img").forEach(function(i){if(i.complete&&!i.naturalWidth&&(i.currentSrc||i.src))r(i)})})})();`;
+
 export const viewport: Viewport = {
   themeColor: "#060505",
   width: "device-width",
@@ -40,6 +42,8 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
     <html lang="ar" dir="rtl">
       <head>
         <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
+        {/* If a photo fails to load (weak mobile signal), try it once more instead of leaving a broken "?" icon. */}
+        <script dangerouslySetInnerHTML={{ __html: IMG_RETRY }} />
       </head>
       <body className="store">
         {children}
