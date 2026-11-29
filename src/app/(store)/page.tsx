@@ -317,6 +317,24 @@ export default async function Home() {
           </div>
         </section>
 
+        {/* how-to + example videos (owner's own videos) */}
+        <section className="gallery salad-videos" aria-labelledby="videos-title">
+          <div className="gallery-copy" data-reveal>
+            <p className="eyebrow">شاهد بالفيديو</p>
+            <h2 id="videos-title">طريقة التركيب والاستخدام.</h2>
+          </div>
+          <div className="sv-grid">
+            <figure className="sv-card" data-reveal>
+              <video className="sv-video" src="/product/video/how-to-use.mp4" poster="/product/video/how-to-use-poster.webp" controls playsInline preload="none" width={720} height={1280} aria-label={`فيديو طريقة تركيب واستخدام ${product.name}`} />
+              <figcaption>كيفية تركيب المنتج واستخدامه</figcaption>
+            </figure>
+            <figure className="sv-card" data-reveal>
+              <video className="sv-video" src="/product/video/salad-example.mp4" poster="/product/video/salad-example-poster.webp" controls playsInline preload="none" width={464} height={832} aria-label="فيديو مثال على تحضير سلطة" />
+              <figcaption>مثال: تحضير سلطة</figcaption>
+            </figure>
+          </div>
+        </section>
+
         <DiscRing />
 
           {product.faqs.length > 0 && (
