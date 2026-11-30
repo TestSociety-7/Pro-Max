@@ -11,6 +11,7 @@ import {
   startSession,
   verifyPassword,
 } from "@/lib/auth";
+import { findDuplicateGroups } from "@/lib/duplicates";
 import {
   countLiveVisitors,
   deletePushSub,
@@ -126,6 +127,17 @@ export async function removeOrders(ids: number[]): Promise<{ ok: boolean }> {
   await deleteOrders(ids.map(Number));
   revalidatePath("/admin");
   return { ok: true };
+}
+
+/** Delete the extra copies of duplicate orders (keeps the first order of each group). */
+export async function removeDuplicateOrders(fd: FormData) {
+  await requireAdmin();
+  const only = String(fd.get("key") ?? "");
+  const groups = await findDuplicateGroups();
+  const ids = groups.filter((g) => !only || g.key === only).flatMap((g) => g.extra.map((o) => o.id));
+  for (let i = 0; i < ids.length; i += 100) await deleteOrders(ids.slice(i, i + 100));
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders/duplicates");
 }
 
 export async function removeOrderAndBack(fd: FormData) {
