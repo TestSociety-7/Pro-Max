@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { getProduct, getSettings, listOrders } from "@/lib/db";
+import { getProduct, getSettings, listOrders, orderStats } from "@/lib/db";
 import { ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency } from "@/lib/content";
 import { CountUp, Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
@@ -12,22 +12,29 @@ import { dayKey, fmtDate } from "../fmt";
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; welcome?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    q?: string;
+    welcome?: string;
+    n?: string;
+  }>;
 }) {
   await requireAdmin();
   const sp = await searchParams;
   const status = isStatus(sp.status) ? sp.status : "all";
   const q = (sp.q ?? "").slice(0, 80);
+  const PAGE = 200;
+  const shown = Math.max(PAGE, Math.floor(Number(sp.n) || PAGE));
 
   let data;
   try {
-    const [all, orders, product, settings] = await Promise.all([
-      listOrders({ limit: 500 }),
-      listOrders({ status, q }),
+    const [stats, orders, product, settings] = await Promise.all([
+      orderStats(new Date(Date.now() - 2 * 86400000).toISOString()),
+      listOrders({ status, q, limit: shown + 1 }),
       getProduct(),
       getSettings(),
     ]);
-    data = { all, orders, product, settings };
+    data = { stats, orders, product, settings };
   } catch (err) {
     console.error("admin orders", err);
     return (
@@ -37,14 +44,18 @@ export default async function OrdersPage({
       </div>
     );
   }
-  const { all, orders, product, settings } = data;
-  const counts: Record<string, number> = {};
-  for (const o of all) counts[o.status] = (counts[o.status] ?? 0) + 1;
+  const { stats, product, settings } = data;
+  const hasMore = data.orders.length > shown;
+  const orders = hasMore ? data.orders.slice(0, shown) : data.orders;
+  const counts = stats.counts;
+  const totalCount = stats.total;
   const today = dayKey(new Date());
-  const todayCount = all.filter((o) => dayKey(o.createdAt) === today).length;
-  const open = all.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
-  const toCollect = open.reduce((s, o) => s + o.totalCents, 0);
-  const delivered = all.filter((o) => o.status === "delivered").reduce((s, o) => s + o.totalCents, 0);
+  const todayCount = stats.recentCreated.filter((d) => dayKey(d) === today).length;
+  const openCount = totalCount - (counts.delivered ?? 0) - (counts.cancelled ?? 0);
+  const toCollect = Object.entries(stats.cents)
+    .filter(([s]) => s !== "delivered" && s !== "cancelled")
+    .reduce((sum, [, c]) => sum + c, 0);
+  const delivered = stats.cents.delivered ?? 0;
   const cur = settings.currencyCode;
   const money = (c: number) => (isValidCurrency(cur) ? formatMoney(c, cur) : String(c / 100));
   const orderingClosed = !(product.price > 0 && isValidCurrency(cur));
@@ -56,10 +67,19 @@ export default async function OrdersPage({
     const qs = params.toString();
     return `/admin${qs ? `?${qs}` : ""}`;
   };
+  const more = () => {
+    const params = new URLSearchParams();
+    if (status !== "all") params.set("status", status);
+    if (q) params.set("q", q);
+    params.set("n", String(shown + PAGE));
+    return `/admin?${params.toString()}`;
+  };
 
   return (
     <>
-      {sp.welcome === "1" && <Welcome storeName={settings.storeName} newCount={counts.new ?? 0} todayCount={todayCount} />}
+      {sp.welcome === "1" && (
+        <Welcome storeName={settings.storeName} newCount={counts.new ?? 0} todayCount={todayCount} />
+      )}
       <div className="page-head">
         <div>
           <p className="eyebrow">نظرة عامة</p>
@@ -91,12 +111,12 @@ export default async function OrdersPage({
           <span className="stat-value">
             <CountUp value={todayCount} />
           </span>
-          <span className="stat-foot">من أصل {all.length} طلب</span>
+          <span className="stat-foot">من أصل {totalCount} طلب</span>
         </Tilt>
         <Tilt className="stat">
           <span className="stat-label">للتحصيل عند التسليم</span>
           <span className="stat-value stat-money">{money(toCollect)}</span>
-          <span className="stat-foot">{open.length} طلب مفتوح</span>
+          <span className="stat-foot">{openCount} طلب مفتوح</span>
         </Tilt>
         <Tilt className="stat">
           <span className="stat-label">تم تحصيله</span>
@@ -108,7 +128,7 @@ export default async function OrdersPage({
       <div className="toolbar">
         <nav className="chips" aria-label="تصفية حسب الحالة">
           <Link href={tab("all")} aria-current={status === "all" ? "page" : undefined}>
-            الكل <span>{all.length - (counts.cancelled ?? 0)}</span>
+            الكل <span>{totalCount - (counts.cancelled ?? 0)}</span>
           </Link>
           {ORDER_STATUSES.map((s) => (
             <Link key={s} href={tab(s)} aria-current={status === s ? "page" : undefined} className={`chip-${s}`}>
@@ -133,7 +153,7 @@ export default async function OrdersPage({
             <span />
             <span />
           </div>
-          {all.length === 0 ? (
+          {totalCount === 0 ? (
             <>
               <h2>لا توجد طلبات بعد</h2>
               <p>ستظهر هنا طلبات الدفع عند الاستلام فور وصولها، مع إشعار على هاتفك.</p>
@@ -148,20 +168,35 @@ export default async function OrdersPage({
           )}
         </div>
       ) : (
-        <SwipeOrders
-          rows={orders.map((o) => ({
-            id: o.id,
-            ref: o.ref,
-            name: o.customerName,
-            meta: fmtDate(o.createdAt),
-            area: o.area,
-            item: `${o.quantity} × ${o.color}`,
-            total: formatMoney(o.totalCents, o.currency),
-            status: o.status,
-            statusLabel: STATUS_LABEL[o.status],
-            phone: o.phone,
-          }))}
-        />
+        <>
+          <SwipeOrders
+            rows={orders.map((o) => ({
+              id: o.id,
+              ref: o.ref,
+              name: o.customerName,
+              meta: fmtDate(o.createdAt),
+              area: o.area,
+              item: `${o.quantity} × ${o.color}`,
+              total: formatMoney(o.totalCents, o.currency),
+              status: o.status,
+              statusLabel: STATUS_LABEL[o.status],
+              phone: o.phone,
+            }))}
+          />
+          {hasMore && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                margin: "18px 0",
+              }}
+            >
+              <Link href={more()} className="a-btn" scroll={false}>
+                عرض المزيد من الطلبات
+              </Link>
+            </div>
+          )}
+        </>
       )}
     </>
   );

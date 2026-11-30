@@ -374,9 +374,28 @@ export async function listOrders(opts: { status?: OrderStatus | "all"; q?: strin
   }
   const sql = `SELECT * FROM orders ${where.length ? "WHERE " + where.join(" AND ") : ""}
                ORDER BY created_at DESC LIMIT ?`;
-  args.push(Math.min(Math.max(opts.limit ?? 200, 1), 500));
+  args.push(Math.max(Math.floor(opts.limit ?? 200), 1));
   const rows = await (await db()).query(sql, args);
   return rows.map(rowToOrder);
+}
+
+/** Totals over ALL orders (no row limit), for the admin summary cards. */
+export async function orderStats(sinceIso: string) {
+  const c = await db();
+  const rows = await c.query(
+    `SELECT status, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders GROUP BY status`,
+  );
+  const counts: Record<string, number> = {};
+  const cents: Record<string, number> = {};
+  let total = 0;
+  for (const r of rows) {
+    counts[String(r.status)] = Number(r.n);
+    cents[String(r.status)] = Number(r.cents);
+    total += Number(r.n);
+  }
+  // Recent orders (last ~2 days) so the page can count "today" in shop time.
+  const recent = await c.query("SELECT created_at FROM orders WHERE created_at >= ?", [sinceIso]);
+  return { counts, cents, total, recentCreated: recent.map((r) => String(r.created_at)) };
 }
 
 export async function countOrdersByStatus(): Promise<Record<string, number>> {
