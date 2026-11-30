@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { getProduct, getSettings, listOrders, orderStats } from "@/lib/db";
+import { findDuplicateGroups } from "@/lib/duplicates";
 import { ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency } from "@/lib/content";
 import { CountUp, Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
@@ -34,7 +35,10 @@ export default async function OrdersPage({
       getProduct(),
       getSettings(),
     ]);
-    data = { stats, orders, product, settings };
+    const dupExtra = await findDuplicateGroups()
+      .then((g) => g.reduce((n, x) => n + x.extra.length, 0))
+      .catch(() => 0);
+    data = { stats, orders, product, settings, dupExtra };
   } catch (err) {
     console.error("admin orders", err);
     return (
@@ -44,7 +48,7 @@ export default async function OrdersPage({
       </div>
     );
   }
-  const { stats, product, settings } = data;
+  const { stats, product, settings, dupExtra } = data;
   const hasMore = data.orders.length > shown;
   const orders = hasMore ? data.orders.slice(0, shown) : data.orders;
   const counts = stats.counts;
@@ -92,6 +96,16 @@ export default async function OrdersPage({
         <Link href="/admin/product" className="nudge">
           <span className="nudge-dot" aria-hidden />
           أضف سعر المنتج لفتح الطلبات في المتجر
+          <span className="nudge-go" aria-hidden>
+            ←
+          </span>
+        </Link>
+      )}
+
+      {dupExtra > 0 && (
+        <Link href="/admin/orders/duplicates" className="nudge">
+          <span className="nudge-dot" aria-hidden />
+          يوجد {dupExtra} طلب مكرر، اضغط لمراجعتها وحذف الزائد
           <span className="nudge-go" aria-hidden>
             ←
           </span>
