@@ -10,7 +10,9 @@ import { redirect } from "next/navigation";
 // "__Host-" cookies can only be set over HTTPS, for this exact host, on path "/".
 const COOKIE = process.env.NODE_ENV === "production" ? "__Host-pm_admin" : "pm_admin";
 // The owner asked to stay signed in; sessions still end on logout or "sign out of all devices".
-const SESSION_HOURS = 24 * 180;
+// 400 days is the longest a browser keeps a cookie; signing in again within that
+// time starts a new 400 days.
+const SESSION_HOURS = 24 * 400;
 
 export class AuthConfigError extends Error {}
 
@@ -64,7 +66,10 @@ export async function startSession() {
   (await cookies()).set(COOKIE, value, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    // "lax" so the cookie is also sent when the admin is opened from a link in
+    // another app (WhatsApp, a notification, the home-screen icon). With "strict"
+    // those visits arrived without the cookie and showed the login page.
+    sameSite: "lax",
     path: "/",
     maxAge: SESSION_HOURS * 3600,
   });
@@ -105,8 +110,11 @@ export async function isAdmin(): Promise<boolean> {
   if (!s) return false;
   try {
     return await adminSessionValid(s.sid);
-  } catch {
-    return false;
+  } catch (e) {
+    // A brief database hiccup must not sign the owner out. The cookie is signed
+    // and unexpired, so keep them in; a real logout still deletes the cookie.
+    console.error("admin session check failed, keeping signed-in cookie:", e);
+    return true;
   }
 }
 
