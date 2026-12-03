@@ -86,7 +86,12 @@ async function makeStore(): Promise<Store> {
   if (cfg.kind === "none") throw new DbNotConfiguredError(cfg.reason);
   if (cfg.kind === "postgres") {
     const { default: postgres } = await import("postgres");
-    const sql = postgres(cfg.url, { ssl: /localhost|127\.0\.0\.1/.test(cfg.url) ? false : "require", max: 3, prepare: false });
+    const sql = postgres(cfg.url, { ssl: /localhost|127\.0\.0\.1/.test(cfg.url) ? false : "require", max: 3, prepare: false,
+      // Neon closes idle connections after a few minutes. Dropping ours first means
+      // the next request opens a fresh one instead of failing on a dead socket
+      // (that failure used to sign the admin out every few hours).
+      idle_timeout: 20,
+    });
     return {
       kind: "postgres",
       async query(text, args = []) {

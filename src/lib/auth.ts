@@ -10,7 +10,9 @@ import { redirect } from "next/navigation";
 // "__Host-" cookies can only be set over HTTPS, for this exact host, on path "/".
 const COOKIE = process.env.NODE_ENV === "production" ? "__Host-pm_admin" : "pm_admin";
 // The owner asked to stay signed in; sessions still end on logout or "sign out of all devices".
-const SESSION_HOURS = 24 * 180;
+// 400 days is the longest a browser keeps a cookie; signing in again within that
+// time starts a new 400 days.
+const SESSION_HOURS = 24 * 400;
 
 export class AuthConfigError extends Error {}
 
