@@ -7,6 +7,7 @@ import { CountUp, Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
 import { LiveVisitors } from "../LiveVisitors";
+import { LiveSearch } from "../LiveSearch";
 import { Welcome } from "../Welcome";
 import { dayKey, fmtDate } from "../fmt";
 
@@ -156,7 +157,7 @@ export default async function OrdersPage({
             ابحث في الطلبات
           </label>
           <IcSearch />
-          <input id="q" name="q" type="search" defaultValue={q} placeholder="ابحث بالاسم أو الهاتف أو رقم الطلب" />
+          <LiveSearch initial={q} placeholder="ابحث بالاسم أو الهاتف أو رقم الطلب" />
         </form>
       </div>
 
