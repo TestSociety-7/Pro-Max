@@ -116,6 +116,7 @@ export function OrderForm(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.offers, p.rack, p.saladOpen, p.bundle, p.extras]);
   const key = p.idempotencyKey;
+  const [remind, setRemind] = useState(false);
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -130,7 +131,9 @@ export function OrderForm(p: Props) {
       // Hand the order to WhatsApp so the store gets it as a message too.
       // WhatsApp first: hand the order message over straight away
       if (state.ref) markWaOpened(state.ref, p.idempotencyKey);
-      const t = setTimeout(() => window.location.assign(state.whatsappUrl), 150);
+      // first a short reminder that the order only counts once the message is sent
+      setRemind(true);
+      const t = setTimeout(() => window.location.assign(state.whatsappUrl), 3000);
       return () => clearTimeout(t);
     }
   }, [state]);
@@ -206,6 +209,21 @@ export function OrderForm(p: Props) {
   if (state.status === "success") {
     return (
       <div className="order-success" ref={successRef} tabIndex={-1} role="status" aria-live="polite">
+        {remind && state.whatsappUrl && (
+          <div className="wa-remind-pop" role="alertdialog" aria-labelledby="wa-remind-title">
+            <div className="wa-remind-card">
+              <span className="wa-remind-icon" aria-hidden>
+                <WhatsAppIcon />
+              </span>
+              <h3 id="wa-remind-title">تذكير مهم</h3>
+              <p>طلبك لا يكتمل إلا بعد إرسال الرسالة على واتساب. سيفتح واتساب الآن، اضغط «إرسال» هناك.</p>
+              <span className="wa-remind-bar" aria-hidden />
+              <a className="btn btn-whatsapp btn-block" href={state.whatsappUrl} onClick={() => setRemind(false)}>
+                <WhatsAppIcon /> افتح واتساب الآن
+              </a>
+            </div>
+          </div>
+        )}
         <Celebration run />
         <div className="success-3d" aria-hidden>
           <span className="success-ring" />
