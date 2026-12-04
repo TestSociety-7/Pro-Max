@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { getOrder } from "@/lib/db";
-import { ORDER_STATUSES, STATUS_LABEL, formatMoney } from "@/lib/content";
+import { getCustomProducts, getOrder, getRack } from "@/lib/db";
+import { ORDER_STATUSES, STATUS_LABEL, formatMoney, orderWhatsappText } from "@/lib/content";
+import { CopyOrder } from "../../../CopyOrder";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "../../../AdminForm";
 import { removeOrderAndBack, setOrderStatus } from "../../../actions";
@@ -17,6 +18,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!Number.isInteger(n) || n < 1) notFound();
   const o = await getOrder(n);
   if (!o) notFound();
+  const [rack, extras] = await Promise.all([getRack(), getCustomProducts().catch(() => [])]);
+  const waText = orderWhatsappText(o, rack, extras);
   const m = (c: number) => formatMoney(c, o.currency);
   // bundles are saved as "product · offer title"
   const isOffer = o.productName.includes(" · ");
@@ -56,6 +59,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             واتساب
           </a>
         )}
+        <CopyOrder text={waText} />
       </div>
 
       <div className="detail-grid">
@@ -103,6 +107,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dd>{o.deliveryFeeCents ? m(o.deliveryFeeCents) : isOffer ? "مشمول في العرض" : "مجاني"}</dd>
             <dt>الدفع</dt>
             <dd>نقداً عند الاستلام</dd>
+            <dt>واتساب</dt>
+            <dd>
+              {o.waStatus === "opened" ? (
+                <span className="wa-state yes">فُتح واتساب برسالة الطلب</span>
+              ) : o.waStatus === "not_opened" ? (
+                <span className="wa-state no">لم يفتح واتساب</span>
+              ) : (
+                <span className="wa-state">غير معروف (طلب قديم)</span>
+              )}
+            </dd>
           </dl>
           <div className="total-line">
             <span>المبلغ المطلوب تحصيله</span>

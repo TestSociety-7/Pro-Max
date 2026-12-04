@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { removeOrders } from "./actions";
 import { IcPhone, IcTrash } from "./icons";
+import { CopyOrder } from "./CopyOrder";
 
 export type OrderRow = {
   id: number;
@@ -17,6 +18,9 @@ export type OrderRow = {
   status: string;
   statusLabel: string;
   phone: string;
+  /** the exact WhatsApp order message, for the copy button */
+  waText: string;
+  waStatus: "opened" | "not_opened" | "unknown";
 };
 
 const UNDO_MS = 5000;
@@ -135,7 +139,7 @@ function SwipeRow({ row: o, index, onDelete }: { row: OrderRow; index: number; o
       data-leave={leaving}
       style={{ ["--i" as string]: Math.min(index, 12) }}
       onPointerDown={(e) => {
-        if (e.button !== 0 || (e.target as HTMLElement).closest(".o-call, .o-del")) return;
+        if (e.button !== 0 || (e.target as HTMLElement).closest(".o-call, .o-del, .o-copy")) return;
         start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
         horizontal.current = null;
         moved.current = false;
@@ -193,6 +197,7 @@ function SwipeRow({ row: o, index, onDelete }: { row: OrderRow; index: number; o
                 </>
               ) : null}
             </span>
+            {o.waStatus === "not_opened" && <span className="wa-flag">لم يفتح واتساب</span>}
           </span>
           <span className="o-item" dir="auto">
             {o.item}
@@ -200,6 +205,7 @@ function SwipeRow({ row: o, index, onDelete }: { row: OrderRow; index: number; o
           <span className="o-total">{o.total}</span>
           <span className={`badge badge-${o.status}`}>{o.statusLabel}</span>
         </Link>
+        <CopyOrder text={o.waText} compact />
         <a href={`tel:${o.phone}`} className="o-call" aria-label={`اتصل بـ ${o.name}`}>
           <IcPhone />
         </a>

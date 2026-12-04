@@ -1,7 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
-import { getBundle, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
-import { bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee } from "@/lib/content";
+import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
+import { customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee } from "@/lib/content";
 import { OrderForm } from "./OrderForm";
 import { ColorShowcase, RevealController, StickyOrder } from "./client";
 import { ProductPicture } from "./ProductPicture";
@@ -9,6 +9,7 @@ import { ProductStage } from "./stage/ProductStage";
 import { DiscRing, Spotlight, type Callout } from "./showcase";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
 import { MiniProduct, ProductPages, RackGallery, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
+import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
 import { CallIcon, CashIcon, CheckIcon, PhoneIcon, TruckIcon } from "./icons";
 
 // close-ups on the rack, using the owner's own feature lines
@@ -25,6 +26,20 @@ export async function generateMetadata(
   parent: ResolvingMetadata,
 ): Promise<Metadata> {
   const { p } = await searchParams;
+  if (typeof p === "string" && /^p[a-z0-9]{2,23}$/.test(p)) {
+    // a product added from the admin: its own name and main photo
+    try {
+      const [list, { storeName }] = await Promise.all([getCustomProducts(), getSettings()]);
+      const x = list.find((i) => i.id === p && i.enabled);
+      if (!x) return {};
+      const og = (await parent).openGraph;
+      const title = `${x.name} | ${storeName}`;
+      const description = [x.intro, "الدفع عند الاستلام."].filter(Boolean).join(" ");
+      return { title, description, openGraph: { ...og, title, description, url: `/?p=${x.id}`, images: x.images[0] ? [mediaUrl(x.images[0].full)] : og?.images } };
+    } catch {
+      return {};
+    }
+  }
   if (p !== "rack") return {}; // salad maker keeps the store's default preview (/og.jpg)
   const og = (await parent).openGraph;
   let rack = DEFAULT_RACK;
@@ -43,9 +58,10 @@ export default async function Home() {
   let offers: Offer[] = [];
   let rack = DEFAULT_RACK;
   let bundle = DEFAULT_BUNDLE;
+  let extras: CustomProduct[] = [];
   let dbError = false;
   try {
-    [product, settings, offers, rack, bundle] = await Promise.all([getProduct(), getSettings(), getOffers(), getRack(), getBundle()]);
+    [product, settings, offers, rack, bundle, extras] = await Promise.all([getProduct(), getSettings(), getOffers(), getRack(), getBundle(), getCustomProducts().catch(() => [])]);
   } catch (err) {
     console.error("storefront: could not load content:", (err as Error)?.message ?? err);
     dbError = true;
@@ -54,8 +70,20 @@ export default async function Home() {
   const saladOpen = !dbError && orderingOpen(product, settings);
   const rackOpen = !dbError && rackOrderable(rack, settings);
   const showRack = !dbError && rack.enabled;
-  // the order form is open when either product can be ordered
-  const open = saladOpen || rackOpen;
+  // products added from the admin that are shown on the store (need a name and a photo)
+  const shownExtras = dbError ? [] : extras.filter((x) => x.enabled && x.name.trim() && x.images.length);
+  const extraViews = shownExtras.map((x) => {
+    const photos: ExtraPhoto[] = x.images.map((i) => ({ full: mediaUrl(i.full), thumb: mediaUrl(i.thumb), w: i.w, h: i.h }));
+    return {
+      x,
+      photos,
+      open: customOrderable(x, settings),
+      price: x.price > 0 && settings.currencyCode ? formatMoney(toCents(x.price), settings.currencyCode) : "",
+      note: [x.includesDelivery ? "مع التوصيل" : "", x.badge.trim()].filter(Boolean).join(" · "),
+    };
+  });
+  // the order form is open when any product can be ordered
+  const open = saladOpen || rackOpen || extraViews.some((v) => v.open);
   // rack + salad maker together, only when both can be ordered
   const bundleView: BundleView | null =
     saladOpen && rackOpen && bundleLive(bundle)
@@ -130,6 +158,12 @@ export default async function Home() {
   const whatsapp = settings.whatsappNumber.replace(/[^\d]/g, "");
   const accent = /^#[0-9a-fA-F]{6}$/.test(settings.accentColor) ? settings.accentColor : DEFAULT_SETTINGS.accentColor;
 
+  // small cards of the added products, at the end of every other product page
+  const extraMinis = (except = "") =>
+    extraViews
+      .filter((v) => v.x.id !== except)
+      .map((v) => <MiniProduct key={v.x.id} item={v.x.id} name={v.x.name} price={v.price} note={v.note} img={v.photos[0].thumb} open={v.open} photo />);
+
   return (
     <div style={{ ["--accent" as string]: accent }}>
       <a className="skip" href="#order">
@@ -162,7 +196,62 @@ export default async function Home() {
       <main id="top">
         <ProductPages
           initial={showRack ? "rack" : "salad"}
-          tabs={showRack ? [{ key: "rack", label: "منشر الغسيل", img: "/product/rack/open-720.webp" }, { key: "salad", label: "ماكنة السلطة", img: "/product/cut-black-700.webp" }] : []}
+          tabs={
+            showRack || extraViews.length
+              ? [
+                  ...(showRack ? [{ key: "rack", label: "منشر الغسيل", img: "/product/rack/open-720.webp" }] : []),
+                  { key: "salad", label: "ماكنة السلطة", img: "/product/cut-black-700.webp" },
+                  ...extraViews.map((v) => ({ key: v.x.id, label: v.x.name, img: v.photos[0].thumb, photo: true })),
+                ]
+              : []
+          }
+          extra={Object.fromEntries(
+            extraViews.map((v) => [
+              v.x.id,
+              <>
+                <section className="hero hero-rack" aria-labelledby={`x-hero-${v.x.id}`}>
+                  <div className="hero-stage">
+                    <PhotoStage name={v.x.name} photos={v.photos} eager />
+                  </div>
+                  <div className="hero-copy">
+                    <p className="eyebrow">
+                      <span dir="ltr">{settings.storeName}</span>
+                    </p>
+                    <h1 id={`x-hero-${v.x.id}`}>{v.x.name}</h1>
+                    {v.x.intro && <p className="lede">{v.x.intro}</p>}
+                    <div className="price-row">
+                      {v.price ? (
+                        <span className="price-block">
+                          {v.x.badge.trim() && <small className="price-label offer-tag">{v.x.badge.trim()}</small>}
+                          <span className="price">
+                            {v.price}
+                            {v.x.includesDelivery && <small className="price-with"> مع التوصيل</small>}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="price price-pending">السعر يُعلن قريباً</span>
+                      )}
+                      <span className="cod-pill">
+                        <CashIcon /> الدفع عند الاستلام
+                      </span>
+                    </div>
+                    <div className="hero-actions" id="hero-cta">
+                      <a className="btn btn-primary btn-large" href="#order">
+                        اطلب الآن
+                      </a>
+                      <ShareButton item={v.x.id} name={v.x.name} />
+                    </div>
+                    {v.x.availability === "sold_out" && <p className="stock-note">نفدت الكمية حالياً.</p>}
+                  </div>
+                </section>
+                <ExtraSection id={v.x.id} name={v.x.name} featuresTitle={v.x.featuresTitle} features={v.x.features} photos={v.photos} />
+                {showRack && <MiniProduct item="rack" name={rack.name} price={rackPrice} note={[rack.includesDelivery ? "مع التوصيل" : "", rack.badge.trim()].filter(Boolean).join(" · ")} img="/product/rack/open-720.webp" open={rackOpen} />}
+                <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
+                {extraMinis(v.x.id)}
+                <StickyOrder price={v.price || "اطلب الآن"} open={open} />
+              </>,
+            ]),
+          )}
           rack={
             <>
         <section className="hero hero-rack" aria-labelledby="rack-hero-title">
@@ -219,6 +308,7 @@ export default async function Home() {
 
         <RackGallery name={rack.name} />
               <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
+              {extraMinis()}
               <StickyOrder price={rackPrice || "اطلب الآن"} open={open} />
             </>
           }
@@ -350,6 +440,7 @@ export default async function Home() {
           </section>
           )}
               {showRack && <MiniProduct item="rack" name={rack.name} price={rackPrice} note={[rack.includesDelivery ? "مع التوصيل" : "", rack.badge.trim()].filter(Boolean).join(" · ")} img="/product/rack/open-720.webp" open={rackOpen} />}
+              {extraMinis()}
               <StickyOrder price={price || "اطلب الآن"} open={open} />
             </>
           }
@@ -439,6 +530,16 @@ export default async function Home() {
                 rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: rack.includesDelivery } : null}
                 whatsappCheckout={settings.whatsappCheckout && whatsapp.length >= 8}
                 bundle={bundleView ? { title: bundleView.title, priceCents: bundleView.priceCents, includesDelivery: bundleView.includesDelivery } : null}
+                extras={extraViews.map((v) => ({
+                  id: v.x.id,
+                  name: v.x.name,
+                  img: v.photos[0].thumb,
+                  priceCents: toCents(v.x.price),
+                  extraCents: customExtraUnitCents(v.x, settings),
+                  maxPerOrder: v.x.maxPerOrder,
+                  orderable: v.open,
+                  includesDelivery: v.x.includesDelivery,
+                }))}
               />
             )}
           </div>

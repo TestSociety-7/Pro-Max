@@ -4,6 +4,8 @@ import { createContext, startTransition, useActionState, useContext, useEffect, 
 import type { FormState } from "./actions";
 
 const ErrorsCtx = createContext<Record<string, string>>({});
+/** Field errors of the surrounding AdminForm, for custom fields. */
+export const useFormErrors = () => useContext(ErrorsCtx);
 
 export function AdminForm({
   action,

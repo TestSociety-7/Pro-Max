@@ -5,7 +5,8 @@ import { useTilt } from "./offers";
 
 /** Tells the order form which product the customer wants. */
 export const ITEM_EVENT = "promax:item";
-export function chooseItem(item: "salad" | "rack" | "bundle") {
+/** "salad", "rack", "bundle", or the id of a product added from the admin. */
+export function chooseItem(item: string) {
   window.dispatchEvent(new CustomEvent(ITEM_EVENT, { detail: item }));
 }
 
@@ -147,16 +148,16 @@ export function RackSection({ r }: { r: RackView }) {
   );
 }
 
-type Tab = { key: "rack" | "salad"; label: string; img: string };
+type Tab = { key: string; label: string; img: string; photo?: boolean };
 
-/** Two full product pages under one switch: the customer picks which product to see. */
-export function ProductPages({ initial, tabs, rack, salad }: { initial: "rack" | "salad"; tabs: Tab[]; rack: ReactNode; salad: ReactNode }) {
-  const [view, setView] = useState<"rack" | "salad">(initial);
+/** Full product pages under one switch: the customer picks which product to see. */
+export function ProductPages({ initial, tabs, rack, salad, extra = {} }: { initial: string; tabs: Tab[]; rack: ReactNode; salad: ReactNode; extra?: Record<string, ReactNode> }) {
+  const [view, setView] = useState<string>(initial);
 
   // remember the choice in the address (?p=salad) so a reload or a shared link keeps it
   useEffect(() => {
     const q = new URLSearchParams(location.search).get("p");
-    const start = tabs.length && (q === "rack" || q === "salad") ? q : initial;
+    const start = tabs.length && q && tabs.some((t) => t.key === q) ? q : initial;
     setView(start);
     // let the order form mount first, then pick the same product there
     const t = setTimeout(() => chooseItem(start), 0);
@@ -164,7 +165,18 @@ export function ProductPages({ initial, tabs, rack, salad }: { initial: "rack" |
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pick = (k: "rack" | "salad") => {
+  // with more than two products the switch scrolls sideways: keep the chosen one in view
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabsRef.current;
+    const b = bar?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!bar || !b || bar.scrollWidth <= bar.clientWidth) return;
+    const bl = b.getBoundingClientRect();
+    const r = bar.getBoundingClientRect();
+    bar.scrollLeft += bl.left + bl.width / 2 - (r.left + r.width / 2);
+  }, [view]);
+
+  const pick = (k: string) => {
     if (k === view) return;
     setView(k);
     chooseItem(k);
@@ -178,31 +190,31 @@ export function ProductPages({ initial, tabs, rack, salad }: { initial: "rack" |
   return (
     <>
       {tabs.length > 1 && (
-        <div className="page-tabs" role="tablist" aria-label="منتجاتنا">
+        <div ref={tabsRef} className={`page-tabs${tabs.length > 2 ? " many" : ""}`} role="tablist" aria-label="منتجاتنا">
           {tabs.map((x) => (
             <button key={x.key} type="button" role="tab" aria-selected={view === x.key} onClick={() => pick(x.key)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={x.img} alt="" width={x.key === "rack" ? 54 : 22} height={36} />
+              <img src={x.img} alt="" width={x.key === "rack" ? 54 : x.photo ? 28 : 22} height={36} className={x.photo ? "tab-photo" : undefined} />
               {x.label}
             </button>
           ))}
         </div>
       )}
       <div key={view} className="page-view">
-        {view === "rack" ? rack : salad}
+        {view === "rack" ? rack : view === "salad" ? salad : (extra[view] ?? salad)}
       </div>
     </>
   );
 }
 
 /** The other product, small, so it can be bought too without leaving the page. */
-export function MiniProduct({ item, name, price, note, img, open }: { item: "rack" | "salad"; name: string; price: string; note: string; img: string; open: boolean }) {
+export function MiniProduct({ item, name, price, note, img, open, photo = false }: { item: string; name: string; price: string; note: string; img: string; open: boolean; photo?: boolean }) {
   const tilt = useTilt<HTMLDivElement>();
   return (
     <section className="mini-wrap" aria-label={`اطلب أيضاً ${name}`}>
-      <div ref={tilt} className={`mini-card mini-${item}`} data-reveal>
+      <div ref={tilt} className={`mini-card ${photo ? "mini-photo" : `mini-${item}`}`} data-reveal>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={img} alt="" width={item === "rack" ? 150 : 70} height={item === "rack" ? 97 : 126} loading="lazy" />
+        <img src={img} alt="" width={item === "rack" ? 150 : photo ? 96 : 70} height={item === "rack" ? 97 : photo ? 96 : 126} loading="lazy" />
         <div className="mini-info">
           <p className="eyebrow">اطلب أيضاً</p>
           <h3>{name}</h3>
@@ -310,7 +322,7 @@ export function RackGallery({ name }: { name: string }) {
 }
 
 /** Shares a link that opens this exact product page (?p=rack / ?p=salad). */
-export function ShareButton({ item, name }: { item: "rack" | "salad"; name: string }) {
+export function ShareButton({ item, name }: { item: string; name: string }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
     const url = `${location.origin}/?p=${item}`;

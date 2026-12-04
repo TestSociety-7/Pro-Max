@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { getProduct, getSettings, listOrders, orderStats } from "@/lib/db";
+import { countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
-import { ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency } from "@/lib/content";
+import { ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, orderWhatsappText } from "@/lib/content";
 import { CountUp, Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
@@ -19,27 +19,32 @@ export default async function OrdersPage({
     q?: string;
     welcome?: string;
     n?: string;
+    wa?: string;
   }>;
 }) {
   await requireAdmin();
   const sp = await searchParams;
   const status = isStatus(sp.status) ? sp.status : "all";
   const q = (sp.q ?? "").slice(0, 80);
+  const waMissing = sp.wa === "0";
   const PAGE = 200;
   const shown = Math.max(PAGE, Math.floor(Number(sp.n) || PAGE));
 
   let data;
   try {
-    const [stats, orders, product, settings] = await Promise.all([
+    const [stats, orders, product, settings, rack, extras, waMissingCount] = await Promise.all([
       orderStats(new Date(Date.now() - 2 * 86400000).toISOString()),
-      listOrders({ status, q, limit: shown + 1 }),
+      listOrders({ status, q, limit: shown + 1, waMissing }),
       getProduct(),
       getSettings(),
+      getRack(),
+      getCustomProducts().catch(() => []),
+      countWhatsappNotOpened().catch(() => 0),
     ]);
     const dupExtra = await findDuplicateGroups()
       .then((g) => g.reduce((n, x) => n + x.extra.length, 0))
       .catch(() => 0);
-    data = { stats, orders, product, settings, dupExtra };
+    data = { stats, orders, product, settings, dupExtra, rack, extras, waMissingCount };
   } catch (err) {
     console.error("admin orders", err);
     return (
@@ -49,7 +54,7 @@ export default async function OrdersPage({
       </div>
     );
   }
-  const { stats, product, settings, dupExtra } = data;
+  const { stats, product, settings, dupExtra, rack, extras, waMissingCount } = data;
   const hasMore = data.orders.length > shown;
   const orders = hasMore ? data.orders.slice(0, shown) : data.orders;
   const counts = stats.counts;
@@ -69,6 +74,7 @@ export default async function OrdersPage({
     const params = new URLSearchParams();
     if (s !== "all") params.set("status", s);
     if (q) params.set("q", q);
+    if (waMissing) params.set("wa", "0");
     const qs = params.toString();
     return `/admin${qs ? `?${qs}` : ""}`;
   };
@@ -76,6 +82,7 @@ export default async function OrdersPage({
     const params = new URLSearchParams();
     if (status !== "all") params.set("status", status);
     if (q) params.set("q", q);
+    if (waMissing) params.set("wa", "0");
     params.set("n", String(shown + PAGE));
     return `/admin?${params.toString()}`;
   };
@@ -142,6 +149,23 @@ export default async function OrdersPage({
 
       <div className="toolbar">
         <nav className="chips" aria-label="تصفية حسب الحالة">
+          {(waMissingCount > 0 || waMissing) && (
+            <Link
+              href={(() => {
+                const params = new URLSearchParams();
+                if (status !== "all") params.set("status", status);
+                if (q) params.set("q", q);
+                if (!waMissing) params.set("wa", "0");
+                const qs = params.toString();
+                return `/admin${qs ? `?${qs}` : ""}`;
+              })()}
+              className="wa-filter"
+              aria-pressed={waMissing}
+            >
+              لم يفتح واتساب <span>{waMissingCount}</span>
+              {waMissing && <b aria-hidden> ✕</b>}
+            </Link>
+          )}
           <Link href={tab("all")} aria-current={status === "all" ? "page" : undefined}>
             الكل <span>{totalCount - (counts.cancelled ?? 0)}</span>
           </Link>
@@ -153,6 +177,7 @@ export default async function OrdersPage({
         </nav>
         <form className="search" role="search" action="/admin">
           {status !== "all" && <input type="hidden" name="status" value={status} />}
+          {waMissing && <input type="hidden" name="wa" value="0" />}
           <label htmlFor="q" className="sr-only">
             ابحث في الطلبات
           </label>
@@ -196,6 +221,8 @@ export default async function OrdersPage({
               status: o.status,
               statusLabel: STATUS_LABEL[o.status],
               phone: o.phone,
+              waText: orderWhatsappText(o, rack, extras),
+              waStatus: o.waStatus,
             }))}
           />
           {hasMore && (

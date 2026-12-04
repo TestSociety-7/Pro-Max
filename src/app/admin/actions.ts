@@ -31,6 +31,10 @@ import {
   getRack,
   saveRack,
   saveBundle,
+  getCustomProducts,
+  saveCustomProducts,
+  saveMedia,
+  deleteMedia,
 } from "@/lib/db";
 import {
   cleanOffers,
@@ -43,7 +47,14 @@ import {
   formatMoney,
   type RackContent,
   type BundleContent,
+  type CustomProduct,
+  type ProductImage,
+  cleanCustomProducts,
+  newCustomProduct,
+  MAX_CUSTOM_PRODUCTS,
+  MAX_PRODUCT_IMAGES,
 } from "@/lib/content";
+import { randomBytes } from "node:crypto";
 import { notifyAdmins, vapidPublicKey } from "@/lib/push";
 
 export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string> };
@@ -383,4 +394,106 @@ export async function updateBundle(_prev: FormState, fd: FormData): Promise<Form
   }
   revalidatePath("/", "layout");
   return { ok: true, message: next.active ? "تم حفظ عرض المنشر + ماكنة السلطة وهو يظهر في المتجر." : "تم الحفظ. العرض متوقف." };
+}
+
+/* ------------------------- products added by the owner ------------------------- */
+
+const IMAGE_TYPES: Record<string, (b: Buffer) => boolean> = {
+  "image/webp": (b) => b.subarray(0, 4).toString("ascii") === "RIFF" && b.subarray(8, 12).toString("ascii") === "WEBP",
+  "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8,
+  "image/png": (b) => b.subarray(1, 4).toString("ascii") === "PNG",
+};
+
+const newId = (n = 12) => randomBytes(n).toString("hex").slice(0, n * 2);
+
+async function storeImage(f: FormDataEntryValue | null, maxBytes: number): Promise<string | null> {
+  if (!f || typeof f === "string" || f.size === 0 || f.size > maxBytes) return null;
+  const check = IMAGE_TYPES[f.type];
+  const buf = Buffer.from(await f.arrayBuffer());
+  if (!check || !check(buf)) return null;
+  const id = newId();
+  await saveMedia(id, f.type, buf.toString("base64"));
+  return id;
+}
+
+/** One photo from the product form: the phone shrinks it first and sends a large and a small copy. */
+export async function uploadProductImage(fd: FormData): Promise<{ ok: true; image: ProductImage } | { ok: false; message: string }> {
+  await requireAdmin();
+  try {
+    const full = await storeImage(fd.get("full"), 3_000_000);
+    if (!full) return { ok: false, message: "الصورة غير صالحة أو كبيرة جداً. جرّب صورة أخرى." };
+    const thumb = (await storeImage(fd.get("thumb"), 1_000_000)) ?? full;
+    const w = Math.round(Number(fd.get("w"))) || 1000;
+    const h = Math.round(Number(fd.get("h"))) || 1000;
+    return { ok: true, image: { full, thumb, w, h } };
+  } catch (err) {
+    console.error("uploadProductImage", err);
+    return { ok: false, message: "تعذّر رفع الصورة الآن. حاول مرة أخرى." };
+  }
+}
+
+export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const errors: Record<string, string> = {};
+  const list = await getCustomProducts();
+  const id = s(fd, "id", 30);
+  const existing = id ? list.find((p) => p.id === id) : undefined;
+  if (id && !existing) return { message: "هذا المنتج لم يعد موجوداً. حدّث الصفحة." };
+  if (!existing && list.length >= MAX_CUSTOM_PRODUCTS) return { message: `يمكن إضافة ${MAX_CUSTOM_PRODUCTS} منتجات كحد أقصى.` };
+
+  let images: ProductImage[] = [];
+  try {
+    images = cleanCustomProducts([{ ...newCustomProduct(), id: "tmp", images: JSON.parse(s(fd, "images", 20000) || "[]") }])[0]?.images ?? [];
+  } catch {
+    images = existing?.images ?? [];
+  }
+  const availability = s(fd, "availability") as Availability;
+  const next: CustomProduct = {
+    id: existing?.id ?? `p${newId(3)}`,
+    enabled: fd.get("enabled") === "on",
+    name: s(fd, "name", 120),
+    whatsappTitle: s(fd, "whatsappTitle", 120),
+    price: num(fd, "price", errors),
+    includesDelivery: fd.get("includesDelivery") === "on",
+    badge: s(fd, "badge", 60),
+    availability: availability === "sold_out" ? "sold_out" : "in_stock",
+    maxPerOrder: num(fd, "maxPerOrder", errors, { min: 1, max: 50, int: true }) || 1,
+    intro: s(fd, "intro", 1200),
+    featuresTitle: s(fd, "featuresTitle", 80),
+    features: lines(s(fd, "features", 3000)),
+    images: images.slice(0, MAX_PRODUCT_IMAGES),
+  };
+  if (!next.name) errors.name = "اكتب اسم المنتج.";
+  if (next.price <= 0 && !errors.price) errors.price = "اكتب سعر المنتج.";
+  if (!next.images.length) errors.images = "أضف صورة واحدة على الأقل.";
+  if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
+
+  const saved = existing ? list.map((p) => (p.id === existing.id ? next : p)) : [...list, next];
+  try {
+    await saveCustomProducts(saved);
+  } catch {
+    return { ok: false, message: "تعذّر الحفظ الآن. حاول مرة أخرى بعد قليل." };
+  }
+  // photos taken off this product are deleted from the database
+  if (existing) {
+    const keep = new Set(next.images.flatMap((i) => [i.full, i.thumb]));
+    const gone = existing.images.flatMap((i) => [i.full, i.thumb]).filter((x) => !keep.has(x));
+    if (gone.length) await deleteMedia(gone).catch(() => {});
+  }
+  revalidatePath("/", "layout");
+  if (!existing) redirect(`/admin/product/p/${next.id}?added=1`);
+  return { ok: true, message: next.enabled ? "تم الحفظ، والمنتج يظهر الآن في المتجر." : "تم الحفظ. المنتج مخفي عن المتجر." };
+}
+
+export async function deleteCustomProduct(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id") ?? "");
+  const list = await getCustomProducts();
+  const p = list.find((x) => x.id === id);
+  if (p) {
+    await saveCustomProducts(list.filter((x) => x.id !== id));
+    await deleteMedia(p.images.flatMap((i) => [i.full, i.thumb])).catch(() => {});
+    revalidatePath("/", "layout");
+  }
+  redirect("/admin/product");
 }

@@ -24,6 +24,8 @@ const csp = [
 const nextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@libsql/client"],
+  // product photos uploaded from the admin (already shrunk on the phone)
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     return [
       {

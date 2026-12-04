@@ -30,6 +30,8 @@ type Props = {
   whatsappCheckout: boolean;
   /** rack + salad maker together at one price, when it is on */
   bundle: { title: string; priceCents: number; includesDelivery: boolean } | null;
+  /** products added from the admin */
+  extras?: { id: string; name: string; img: string; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean }[];
 };
 
 function money(cents: number, currency: string) {
@@ -46,6 +48,14 @@ function money(cents: number, currency: string) {
   }
 }
 
+/** Lets the admin see that WhatsApp opened with this order's message. */
+function markWaOpened(ref: string, key: string) {
+  try {
+    const body = new Blob([JSON.stringify({ ref, key })], { type: "application/json" });
+    if (!navigator.sendBeacon?.("/api/wa-opened", body)) fetch("/api/wa-opened", { method: "POST", body, keepalive: true }).catch(() => {});
+  } catch {}
+}
+
 const FIELD_ORDER: (keyof OrderInput)[] = ["color", "quantity", "zone", "name", "phone", "area", "address", "note"];
 
 export function OrderForm(p: Props) {
@@ -58,15 +68,22 @@ export function OrderForm(p: Props) {
   // when an offer is active it is the only choice, picked for the customer
   const [offerId, setOfferId] = useState(p.offers[0]?.id ?? "");
   const [unitColors, setUnitColors] = useState<string[]>([]);
-  const [item, setItem] = useState<"salad" | "rack" | "bundle">(p.rack?.orderable || !p.saladOpen ? "rack" : "salad");
+  const extras = p.extras ?? [];
+  const [item, setItem] = useState<string>(
+    p.rack?.orderable ? "rack" : p.saladOpen ? "salad" : extras.find((x) => x.orderable) ? `x:${extras.find((x) => x.orderable)!.id}` : "rack",
+  );
+  const extra = item.startsWith("x:") ? extras.find((x) => x.id === item.slice(2) && x.orderable) : undefined;
   const isRack = item === "rack" && !!p.rack?.orderable;
   const isBundle = item === "bundle" && !!p.bundle;
-  const offer = isRack || isBundle ? undefined : p.offers.find((o) => o.id === offerId);
-  const maxQty = isBundle ? 1 : isRack ? p.rack!.maxPerOrder : p.maxPerOrder;
-  const pickItem = (next: "salad" | "rack" | "bundle") => {
+  // a product added from the admin works like the rack: one model, no colors, no offers
+  const single = isRack || !!extra;
+  const offer = single || isBundle ? undefined : p.offers.find((o) => o.id === offerId);
+  const maxQty = isBundle ? 1 : extra ? extra.maxPerOrder : isRack ? p.rack!.maxPerOrder : p.maxPerOrder;
+  const pickItem = (next: string) => {
     if (next === "bundle" && !p.bundle) return;
     if (next === "rack" && !p.rack?.orderable) return;
     if (next === "salad" && !p.saladOpen) return;
+    if (next.startsWith("x:") && !extras.some((x) => x.id === next.slice(2) && x.orderable)) return;
     setItem(next);
     setQty(1);
     setClientErrors({});
@@ -88,6 +105,7 @@ export function OrderForm(p: Props) {
     const onItem = (e: Event) => {
       const v = String((e as CustomEvent).detail ?? "");
       if (v === "salad" || v === "rack" || v === "bundle") pickItem(v);
+      else if (extras.some((x) => x.id === v)) pickItem(`x:${v}`);
     };
     window.addEventListener(OFFER_EVENT, on);
     window.addEventListener(ITEM_EVENT, onItem);
@@ -96,7 +114,7 @@ export function OrderForm(p: Props) {
       window.removeEventListener(ITEM_EVENT, onItem);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.offers, p.rack, p.saladOpen, p.bundle]);
+  }, [p.offers, p.rack, p.saladOpen, p.bundle, p.extras]);
   const key = p.idempotencyKey;
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState(false);
@@ -111,6 +129,7 @@ export function OrderForm(p: Props) {
     if (state.status === "success" && state.whatsappUrl) {
       // Hand the order to WhatsApp so the store gets it as a message too.
       // WhatsApp first: hand the order message over straight away
+      markWaOpened(state.ref, p.idempotencyKey);
       const t = setTimeout(() => window.location.assign(state.whatsappUrl), 150);
       return () => clearTimeout(t);
     }
@@ -126,10 +145,10 @@ export function OrderForm(p: Props) {
     }
   }, [state]);
 
-  const subtotal = isBundle ? p.bundle!.priceCents : isRack ? p.rack!.priceCents + p.rack!.extraCents * (qty - 1) : offer ? offer.priceCents : p.unitCents * qty;
+  const subtotal = extra ? extra.priceCents + extra.extraCents * (qty - 1) : isBundle ? p.bundle!.priceCents : isRack ? p.rack!.priceCents + p.rack!.extraCents * (qty - 1) : offer ? offer.priceCents : p.unitCents * qty;
   const zoneFeeCents = p.zones.find((z) => z.key === zone)?.feeCents ?? 0;
   // offer or rack whose price already covers delivery everywhere
-  const deliveryIncluded = isBundle ? p.bundle!.includesDelivery : isRack ? p.rack!.includesDelivery : !!offer?.includesDelivery;
+  const deliveryIncluded = extra ? extra.includesDelivery : isBundle ? p.bundle!.includesDelivery : isRack ? p.rack!.includesDelivery : !!offer?.includesDelivery;
   const fee =
     !zone || deliveryIncluded
       ? 0
@@ -156,9 +175,9 @@ export function OrderForm(p: Props) {
   }
 
   const opts = useMemo(
-    () => ({ maxPerOrder: offer ? offer.quantity : maxQty, colors: isRack ? ["rack"] : available.map((c) => c.key) }),
+    () => ({ maxPerOrder: offer ? offer.quantity : maxQty, colors: isRack ? ["rack"] : extra ? ["one"] : available.map((c) => c.key) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [maxQty, p.colors, offer, isRack],
+    [maxQty, p.colors, offer, isRack, extra],
   );
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -190,7 +209,11 @@ export function OrderForm(p: Props) {
         <Celebration run />
         <div className="success-3d" aria-hidden>
           <span className="success-ring" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {extra ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={extra.img} alt="" width={260} height={260} className="success-photo" />
+          ) : (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={isRack ? "/product/rack/open-720.webp" : color === "beige" ? "/product/cut-beige-700.webp" : "/product/cut-black-700.webp"}
             srcSet={isRack ? undefined : color === "beige" ? "/product/cut-beige-700.webp 1x, /product/cut-beige.webp 2x" : "/product/cut-black-700.webp 1x, /product/cut-black.webp 2x"}
@@ -199,6 +222,7 @@ export function OrderForm(p: Props) {
             height={isRack ? 193 : 360}
             className={isRack ? "success-rack" : undefined}
           />
+          )}
           <span className="success-badge">
             <CheckIcon />
           </span>
@@ -215,7 +239,7 @@ export function OrderForm(p: Props) {
           </ol>
         )}
         {state.whatsappUrl && (
-          <a className="btn btn-whatsapp btn-block wa-primary" href={state.whatsappUrl}>
+          <a className="btn btn-whatsapp btn-block wa-primary" href={state.whatsappUrl} onClick={() => markWaOpened(state.ref, p.idempotencyKey)}>
             <WhatsAppIcon /> إرسال الطلب على واتساب
           </a>
         )}
@@ -223,7 +247,7 @@ export function OrderForm(p: Props) {
           رقم الطلب: <strong dir="ltr">{state.ref}</strong>
         </p>
         <dl className="success-summary">
-          {!isRack && (
+          {!single && (
             <div>
               <dt>اللون</dt>
               <dd>{state.color}</dd>
@@ -295,10 +319,11 @@ export function OrderForm(p: Props) {
         </label>
       </div>
 
-      {p.rack && (
+      {(p.rack || extras.length > 0) && (
         <fieldset className="field">
           <legend>اختر المنتج</legend>
           <div className={`item-options${p.bundle ? " n3" : ""}`}>
+            {p.rack && (
             <label className="item-option">
               <input type="radio" name="item_pick" value="rack" checked={isRack} disabled={!p.rack.orderable} onChange={() => pickItem("rack")} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -306,13 +331,24 @@ export function OrderForm(p: Props) {
               <span>{p.rack.name}</span>
               <small className="item-price">{p.rack.orderable ? `${money(p.rack.priceCents, p.currency)}${p.rack.includesDelivery ? " مع التوصيل" : ""}` : "السعر يُعلن قريباً"}</small>
             </label>
+            )}
             <label className="item-option">
-              <input type="radio" name="item_pick" value="salad" checked={!isRack && !isBundle} disabled={!p.saladOpen} onChange={() => pickItem("salad")} />
+              <input type="radio" name="item_pick" value="salad" checked={!single && !isBundle} disabled={!p.saladOpen} onChange={() => pickItem("salad")} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/product/cut-black-700.webp" alt="" width={44} height={80} />
               <span>ماكنة السلطة Pro Max</span>
               <small className="item-price">{p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}</small>
             </label>
+            {extras.map((x, i) => (
+              // an odd product left at the end of the grid takes the whole row
+              <label key={x.id} className={`item-option${i === extras.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 ? " item-wide" : ""}`}>
+                <input type="radio" name="item_pick" value={`x:${x.id}`} checked={extra?.id === x.id} disabled={!x.orderable} onChange={() => pickItem(`x:${x.id}`)} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={x.img} alt="" width={64} height={64} className="item-photo" />
+                <span>{x.name}</span>
+                <small className="item-price">{x.orderable ? `${money(x.priceCents, p.currency)}${x.includesDelivery ? " مع التوصيل" : ""}` : "غير متاح حالياً"}</small>
+              </label>
+            ))}
             {p.bundle && (
               <label className="item-option item-bundle">
                 <input type="radio" name="item_pick" value="bundle" checked={isBundle} onChange={() => pickItem("bundle")} />
@@ -324,10 +360,11 @@ export function OrderForm(p: Props) {
           </div>
         </fieldset>
       )}
-      <input type="hidden" name="item" value={isBundle ? "bundle" : isRack ? "rack" : "salad"} />
+      <input type="hidden" name="item" value={extra ? `x:${extra.id}` : isBundle ? "bundle" : isRack ? "rack" : "salad"} />
       {isRack && <input type="hidden" name="color" value="rack" />}
+      {extra && <input type="hidden" name="color" value="one" />}
 
-      {!isRack && !isBundle && p.offers.length > 0 && (
+      {!single && !isBundle && p.offers.length > 0 && (
         <fieldset className="field" ref={packRef}>
           <legend>{p.offers.length > 1 ? "اختر العرض" : "العرض"}</legend>
           <div className="pack-options">
@@ -350,7 +387,7 @@ export function OrderForm(p: Props) {
         </fieldset>
       )}
 
-      {!isRack && (
+      {!single && (
       <fieldset className="field">
         <legend>{offer ? "لون كل قطعة" : isBundle ? "لون ماكنة السلطة" : "اللون"}</legend>
         <div className={offer ? "unit-color" : undefined}>
@@ -531,7 +568,7 @@ export function OrderForm(p: Props) {
 
       <div className="summary" aria-live="polite">
         <div>
-          <span>{isBundle ? p.bundle!.title : offer ? offer.title : isRack ? `${p.rack!.name} × ${qty}` : `السعر × ${qty}`}</span>
+          <span>{extra ? `${extra.name} × ${qty}` : isBundle ? p.bundle!.title : offer ? offer.title : isRack ? `${p.rack!.name} × ${qty}` : `السعر × ${qty}`}</span>
           <span>{money(subtotal, p.currency)}</span>
         </div>
         <div>

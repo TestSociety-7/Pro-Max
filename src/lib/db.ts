@@ -14,6 +14,9 @@ import {
   type RackContent,
   DEFAULT_BUNDLE,
   type BundleContent,
+  cleanCustomProducts,
+  type CustomProduct,
+  MEDIA_ID,
 } from "./content";
 
 // Storage adapter. Works with either:
@@ -168,8 +171,28 @@ async function migrate(s: Store) {
       last_seen ${big} NOT NULL,
       path TEXT NOT NULL DEFAULT ''
     )`,
+    // photos of products added from the admin (no extra storage service needed)
+    `CREATE TABLE IF NOT EXISTS media (
+      id TEXT PRIMARY KEY,
+      mime TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
   ];
   for (const q of stmts) await s.query(q);
+  // the exact WhatsApp message of each order, for the admin's copy button
+  // and whether WhatsApp opened after checkout (wa_track = 1 for orders placed since this was saved)
+  const added = [
+    ["wa_text", "TEXT NOT NULL DEFAULT ''"],
+    ["wa_track", "INTEGER NOT NULL DEFAULT 0"],
+    ["wa_opened_at", "TEXT NOT NULL DEFAULT ''"],
+  ];
+  if (s.kind === "postgres") {
+    for (const [c, t] of added) await s.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS ${c} ${t}`);
+  } else {
+    const cols = await s.query(`PRAGMA table_info(orders)`);
+    for (const [c, t] of added) if (!cols.some((x) => x.name === c)) await s.query(`ALTER TABLE orders ADD COLUMN ${c} ${t}`);
+  }
 }
 
 async function db(): Promise<Store> {
@@ -248,6 +271,30 @@ export async function getRack(): Promise<RackContent> {
 export async function saveRack(r: RackContent) {
   await writeContent("rack", r);
 }
+export async function getCustomProducts(): Promise<CustomProduct[]> {
+  return cleanCustomProducts(await readContent("products"));
+}
+export async function saveCustomProducts(list: CustomProduct[]) {
+  await writeContent("products", cleanCustomProducts(list));
+}
+
+/* ------------------------------ media ---------------------------------- */
+
+export async function saveMedia(id: string, mime: string, base64: string) {
+  await (await db()).query("INSERT INTO media (id, mime, data, created_at) VALUES (?, ?, ?, ?)", [id, mime, base64, new Date().toISOString()]);
+}
+export async function getMedia(id: string): Promise<{ mime: string; data: Buffer } | null> {
+  if (!MEDIA_ID.test(id)) return null;
+  const rows = await (await db()).query("SELECT mime, data FROM media WHERE id = ?", [id]);
+  if (!rows.length) return null;
+  return { mime: String(rows[0].mime), data: Buffer.from(String(rows[0].data), "base64") };
+}
+export async function deleteMedia(ids: string[]) {
+  const clean = ids.filter((x) => MEDIA_ID.test(x)).slice(0, 100);
+  if (!clean.length) return;
+  await (await db()).query(`DELETE FROM media WHERE id IN (${clean.map(() => "?").join(",")})`, clean);
+}
+
 export async function getBundle(): Promise<BundleContent> {
   return withDefaults(DEFAULT_BUNDLE, await readContent("bundle"));
 }
@@ -276,6 +323,10 @@ export type Order = {
   status: OrderStatus;
   statusUpdatedAt: string;
   adminNote: string;
+  /** the WhatsApp message sent at checkout ("" for orders from before it was saved) */
+  waText: string;
+  /** "unknown" = order from before this was tracked (or WhatsApp checkout off) */
+  waStatus: "opened" | "not_opened" | "unknown";
 };
 
 function rowToOrder(r: Record<string, unknown>): Order {
@@ -298,6 +349,8 @@ function rowToOrder(r: Record<string, unknown>): Order {
     status: String(r.status) as OrderStatus,
     statusUpdatedAt: String(r.status_updated_at),
     adminNote: String(r.admin_note ?? ""),
+    waText: String(r.wa_text ?? ""),
+    waStatus: r.wa_opened_at ? "opened" : Number(r.wa_track) === 1 ? "not_opened" : "unknown",
   };
 }
 
@@ -310,7 +363,10 @@ function makeRef(): string {
   return `PM-${s}`;
 }
 
-export type NewOrder = Omit<Order, "id" | "ref" | "createdAt" | "status" | "statusUpdatedAt" | "adminNote"> & {
+export type NewOrder = Omit<Order, "id" | "ref" | "createdAt" | "status" | "statusUpdatedAt" | "adminNote" | "waText" | "waStatus"> & {
+  waText?: string;
+  /** WhatsApp checkout is on, so whether it opens is recorded */
+  waTrack?: boolean;
   idempotencyKey: string;
 };
 
@@ -329,8 +385,8 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
     try {
       const rows = await c.query(
         `INSERT INTO orders (ref, idempotency_key, created_at, customer_name, phone, address, area, note, color,
-                quantity, unit_price_cents, delivery_fee_cents, total_cents, currency, product_name, status, status_updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?) RETURNING *`,
+                quantity, unit_price_cents, delivery_fee_cents, total_cents, currency, product_name, status, status_updated_at, wa_text, wa_track)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?) RETURNING *`,
         [
           ref,
           o.idempotencyKey,
@@ -348,6 +404,8 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
           o.currency,
           o.productName,
           now,
+          o.waText ?? "",
+          o.waTrack ? 1 : 0,
         ],
       );
       return { order: rowToOrder(rows[0]), duplicate: false };
@@ -361,9 +419,24 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
   throw new Error("Could not allocate an order reference");
 }
 
-export async function listOrders(opts: { status?: OrderStatus | "all"; q?: string; limit?: number }) {
+/** The customer's page opened WhatsApp with the order message. Ref + the form's key prove it is their order. */
+export async function markWhatsappOpened(ref: string, key: string) {
+  await (await db()).query("UPDATE orders SET wa_opened_at = ? WHERE ref = ? AND idempotency_key = ? AND wa_opened_at = ''", [
+    new Date().toISOString(),
+    ref,
+    key,
+  ]);
+}
+
+export async function countWhatsappNotOpened(): Promise<number> {
+  const rows = await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status <> 'cancelled'");
+  return Number(rows[0]?.n ?? 0);
+}
+
+export async function listOrders(opts: { status?: OrderStatus | "all"; q?: string; limit?: number; waMissing?: boolean }) {
   const where: string[] = [];
   const args: (string | number)[] = [];
+  if (opts.waMissing) where.push("wa_track = 1 AND wa_opened_at = ''");
   if (opts.status && opts.status !== "all") {
     where.push("status = ?");
     args.push(opts.status);

@@ -365,3 +365,146 @@ export const DEFAULT_BUNDLE: BundleContent = {
 export function bundleLive(b: BundleContent, now = Date.now()): boolean {
   return b.active && b.price > 0 && !!b.title.trim() && (!b.endsAt || now < offerEndMs(b.endsAt));
 }
+
+/* -------------------- products added from the admin --------------------- */
+
+/** One photo of an added product: a large and a small copy, both kept in the database. */
+export type ProductImage = { full: string; thumb: string; w: number; h: number };
+
+/**
+ * A product the owner adds from Admin → المنتج → «إضافة منتج». It gets its own page
+ * in the same style as the drying rack, a tab in the top switch, and a choice at checkout.
+ */
+export type CustomProduct = {
+  id: string; // short slug, used in the address (?p=<id>)
+  enabled: boolean; // shown on the store
+  name: string;
+  whatsappTitle: string; // first line of the WhatsApp order message ("" = the name)
+  price: number; // major units; 0 = ordering closed
+  includesDelivery: boolean; // price already covers delivery
+  badge: string; // small tag over the price; empty = hidden
+  availability: Availability;
+  maxPerOrder: number;
+  intro: string; // the description under the name
+  featuresTitle: string;
+  features: string[];
+  images: ProductImage[]; // first = main photo
+};
+
+export const MAX_CUSTOM_PRODUCTS = 12;
+export const MAX_PRODUCT_IMAGES = 8;
+export const MEDIA_ID = /^[a-z0-9]{8,40}$/;
+
+export function newCustomProduct(): CustomProduct {
+  return {
+    id: "",
+    enabled: true,
+    name: "",
+    whatsappTitle: "",
+    price: 0,
+    includesDelivery: true,
+    badge: "",
+    availability: "in_stock",
+    maxPerOrder: 3,
+    intro: "",
+    featuresTitle: "المميزات:",
+    features: [],
+    images: [],
+  };
+}
+
+function cleanImages(raw: unknown): ProductImage[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProductImage[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    if (typeof o.full !== "string" || !MEDIA_ID.test(o.full)) continue;
+    const thumb = typeof o.thumb === "string" && MEDIA_ID.test(o.thumb) ? o.thumb : o.full;
+    const w = Math.round(Number(o.w));
+    const h = Math.round(Number(o.h));
+    out.push({ full: o.full, thumb, w: w > 0 && w < 10000 ? w : 1000, h: h > 0 && h < 10000 ? h : 1000 });
+    if (out.length >= MAX_PRODUCT_IMAGES) break;
+  }
+  return out;
+}
+
+/** Clean whatever is stored into a safe list of added products. */
+export function cleanCustomProducts(raw: unknown): CustomProduct[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>(["salad", "rack", "bundle"]);
+  const out: CustomProduct[] = [];
+  for (const r of raw.slice(0, MAX_CUSTOM_PRODUCTS)) {
+    if (!r || typeof r !== "object") continue;
+    const p = withDefaults(newCustomProduct(), r);
+    if (!/^[a-z0-9-]{2,24}$/.test(p.id) || seen.has(p.id)) continue;
+    seen.add(p.id);
+    p.images = cleanImages((r as Record<string, unknown>).images);
+    p.features = p.features.filter((f) => typeof f === "string").slice(0, 20);
+    p.availability = p.availability === "sold_out" ? "sold_out" : "in_stock";
+    p.maxPerOrder = Math.min(Math.max(Math.round(p.maxPerOrder) || 1, 1), 50);
+    p.price = Number.isFinite(p.price) && p.price > 0 ? Math.min(p.price, 1_000_000) : 0;
+    out.push(p);
+  }
+  return out;
+}
+
+export const mediaUrl = (id: string) => `/media/${id}`;
+
+export function customOrderable(p: CustomProduct, s: StoreSettings): boolean {
+  return p.enabled && p.availability === "in_stock" && p.price > 0 && !!p.name.trim() && isValidCurrency(s.currencyCode);
+}
+
+/** Same quantity rule as the rack: when the price includes delivery, delivery is charged once per order. */
+export function customExtraUnitCents(p: CustomProduct, s: StoreSettings): number {
+  const unit = toCents(p.price);
+  return p.includesDelivery ? Math.max(0, unit - toCents(s.deliveryFee)) : unit;
+}
+
+export function customSubtotalCents(p: CustomProduct, s: StoreSettings, qty: number): number {
+  return toCents(p.price) + customExtraUnitCents(p, s) * Math.max(0, qty - 1);
+}
+
+/* -------------------- the WhatsApp order message ------------------------ */
+
+/**
+ * The owner's FIXED 7-line WhatsApp order message (2026-11-27). Used for the
+ * checkout link and for the admin's copy button, so both are always identical.
+ * Do not add, remove or reword lines.
+ */
+export function whatsappOrderLines(first: string, o: { customerName: string; phone: string; address: string; totalCents: number }, town: string, zoneLabel: string): string[] {
+  return [
+    first,
+    `👤 الاسم: ${o.customerName}`,
+    `📞 الهاتف: ${o.phone}`,
+    `🏙 المدينة / البلدة: ${town}`,
+    `📍 العنوان: ${o.address}`,
+    `السعر : ${o.totalCents / 100} شامل التوصيل`,
+    zoneLabel,
+  ];
+}
+
+/**
+ * The WhatsApp message of an order, for the admin's copy button. New orders keep
+ * the exact text sent at checkout; for older ones it is rebuilt the same way.
+ */
+export function orderWhatsappText(
+  o: { waText: string; productName: string; color: string; quantity: number; area: string; customerName: string; phone: string; address: string; totalCents: number },
+  rack: { name: string; whatsappTitle: string },
+  extras: { name: string; whatsappTitle: string }[] = [],
+): string {
+  if (o.waText) return o.waText;
+  // area is saved as "<zone> · <town>"
+  const parts = o.area.split(" · ");
+  const isZoneLabel = DELIVERY_ZONES.some((z) => z.label === parts[0]);
+  const zoneLabel = isZoneLabel ? parts[0] : DELIVERY_ZONES[0].label;
+  const town = (isZoneLabel ? parts.slice(1) : parts).join(" · ");
+  const times = (t: string) => (o.quantity > 1 ? `${t} × ${o.quantity}` : t);
+  const extra = extras.find((x) => x.name === o.productName);
+  let first: string;
+  if (extra) first = times(extra.whatsappTitle.trim() || extra.name);
+  else if (o.color === "—") first = times(o.productName === rack.name ? rack.whatsappTitle : o.productName);
+  else if (o.productName.includes(" + ")) first = `${rack.whatsappTitle} + ماكنه سلطه ${o.color}`;
+  else first = `ماكنه سلطه ${o.color}`;
+  return whatsappOrderLines(first, o, town, zoneLabel).join("\n");
+}
