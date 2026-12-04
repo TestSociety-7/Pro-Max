@@ -41,18 +41,9 @@ function whatsappOrderLink(number: string, text: string): string {
   return `https://api.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(text)}`;
 }
 
-/**
- * WhatsApp-only checkout (owner, 2026-12-04): an order counts only when the customer
- * sends the WhatsApp message, so nothing is saved and no admin alert is sent.
- * Only when the WhatsApp link can't be made (no number / turned off) is it saved as before.
- */
-async function recordOrder(settings: StoreSettings, o: NewOrder): Promise<{ order: Order; duplicate: boolean }> {
-  const waOn = settings.whatsappCheckout && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8;
-  if (!waOn) return createOrder(o);
-  const now = new Date().toISOString();
-  const { idempotencyKey: _k, waText, waTrack: _t, ...rest } = o;
-  // duplicate: true = no "new order" notification
-  return { order: { ...rest, id: 0, ref: "", createdAt: now, status: "new", statusUpdatedAt: now, adminNote: "", waText: waText ?? "", waStatus: "unknown" }, duplicate: true };
+/** Orders are saved in the admin and also sent on WhatsApp (owner chose both, 2026-12-04). */
+async function recordOrder(_settings: StoreSettings, o: NewOrder): Promise<{ order: Order; duplicate: boolean }> {
+  return createOrder(o);
 }
 
 function str(fd: FormData, k: string): string {
