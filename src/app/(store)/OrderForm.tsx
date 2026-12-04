@@ -129,7 +129,7 @@ export function OrderForm(p: Props) {
     if (state.status === "success" && state.whatsappUrl) {
       // Hand the order to WhatsApp so the store gets it as a message too.
       // WhatsApp first: hand the order message over straight away
-      markWaOpened(state.ref, p.idempotencyKey);
+      if (state.ref) markWaOpened(state.ref, p.idempotencyKey);
       const t = setTimeout(() => window.location.assign(state.whatsappUrl), 150);
       return () => clearTimeout(t);
     }
@@ -227,25 +227,36 @@ export function OrderForm(p: Props) {
             <CheckIcon />
           </span>
         </div>
-        <h3>تم استلام طلبك، شكراً {state.name}!</h3>
+        <h3>{state.ref ? `تم استلام طلبك، شكراً ${state.name}!` : `شكراً ${state.name}! خطوة أخيرة`}</h3>
         {state.whatsappUrl && (
           <ol className="wa-steps">
-            <li className="done">
-              <span aria-hidden>✓</span> تم حفظ الطلب
-            </li>
-            <li className="now">
-              <span aria-hidden>2</span> أرسل رسالة الطلب على واتساب لتأكيده
-            </li>
+            {state.ref ? (
+              <>
+                <li className="done">
+                  <span aria-hidden>✓</span> تم حفظ الطلب
+                </li>
+                <li className="now">
+                  <span aria-hidden>2</span> أرسل رسالة الطلب على واتساب لتأكيده
+                </li>
+              </>
+            ) : (
+              // WhatsApp-only checkout: the order counts once the message is sent
+              <li className="now">
+                <span aria-hidden>!</span> أرسل رسالة الطلب على واتساب لإتمام طلبك
+              </li>
+            )}
           </ol>
         )}
         {state.whatsappUrl && (
-          <a className="btn btn-whatsapp btn-block wa-primary" href={state.whatsappUrl} onClick={() => markWaOpened(state.ref, p.idempotencyKey)}>
+          <a className="btn btn-whatsapp btn-block wa-primary" href={state.whatsappUrl} onClick={() => state.ref && markWaOpened(state.ref, p.idempotencyKey)}>
             <WhatsAppIcon /> إرسال الطلب على واتساب
           </a>
         )}
+        {state.ref && (
         <p className="success-ref">
           رقم الطلب: <strong dir="ltr">{state.ref}</strong>
         </p>
+        )}
         <dl className="success-summary">
           {!single && (
             <div>
@@ -266,7 +277,7 @@ export function OrderForm(p: Props) {
           سنتصل بك على الرقم <bdi dir="ltr">{state.phone}</bdi> لتأكيد الطلب والعنوان
           {p.deliveryEstimate ? `، والتوصيل المتوقع: ${p.deliveryEstimate}.` : "."} ستدفع نقداً عند الاستلام.
         </p>
-        <p className="muted">احتفظ برقم الطلب في حال احتجت للتواصل معنا.</p>
+        {state.ref && <p className="muted">احتفظ برقم الطلب في حال احتجت للتواصل معنا.</p>}
         <button
           type="button"
           className="btn btn-ghost"

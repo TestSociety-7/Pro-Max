@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { createOrder, getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
+import { createOrder, type NewOrder, type Order, getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
 import { notifyAdmins } from "@/lib/push";
 import { after } from "next/server";
 import { bundleLive, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers, orderingOpen, rackOrderable, rackSubtotalCents, toCents, type RackContent, type StoreSettings, whatsappOrderLines, customOrderable, customSubtotalCents, type CustomProduct } from "@/lib/content";
@@ -39,6 +39,20 @@ function whatsappOrderLink(number: string, text: string): string {
   if (digits.length < 8) return "";
   // api.whatsapp.com keeps emoji intact; the wa.me redirect turns them into "�" on some phones
   return `https://api.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * WhatsApp-only checkout (owner, 2026-12-04): an order counts only when the customer
+ * sends the WhatsApp message, so nothing is saved and no admin alert is sent.
+ * Only when the WhatsApp link can't be made (no number / turned off) is it saved as before.
+ */
+async function recordOrder(settings: StoreSettings, o: NewOrder): Promise<{ order: Order; duplicate: boolean }> {
+  const waOn = settings.whatsappCheckout && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8;
+  if (!waOn) return createOrder(o);
+  const now = new Date().toISOString();
+  const { idempotencyKey: _k, waText, waTrack: _t, ...rest } = o;
+  // duplicate: true = no "new order" notification
+  return { order: { ...rest, id: 0, ref: "", createdAt: now, status: "new", statusUpdatedAt: now, adminNote: "", waText: waText ?? "", waStatus: "unknown" }, duplicate: true };
 }
 
 function str(fd: FormData, k: string): string {
@@ -120,7 +134,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
       zoneLabel,
     ).join("\n");
     try {
-      const { order, duplicate } = await createOrder({
+      const { order, duplicate } = await recordOrder(settings, {
         idempotencyKey,
         customerName: input.name.trim(),
         phone: cleanPhone(input.phone),
@@ -220,7 +234,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
   ).join("\n");
 
   try {
-    const { order, duplicate } = await createOrder({
+    const { order, duplicate } = await recordOrder(settings, {
       idempotencyKey,
       customerName: input.name.trim(),
       phone: cleanPhone(input.phone),
@@ -304,7 +318,7 @@ async function placeRackOrder(
     zoneLabel,
   ).join("\n");
   try {
-    const { order, duplicate } = await createOrder({
+    const { order, duplicate } = await recordOrder(settings, {
       idempotencyKey,
       customerName: input.name.trim(),
       phone: cleanPhone(input.phone),
@@ -381,7 +395,7 @@ async function placeCustomOrder(
     zoneLabel,
   ).join("\n");
   try {
-    const { order, duplicate } = await createOrder({
+    const { order, duplicate } = await recordOrder(settings, {
       idempotencyKey,
       customerName: input.name.trim(),
       phone: cleanPhone(input.phone),
