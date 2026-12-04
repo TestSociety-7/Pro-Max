@@ -2956,3 +2956,21 @@ html, body.store { overflow-x: clip; max-width: 100%; }
 .item-option img.item-photo { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; }
 .success-3d img.success-photo { width: min(70%, 260px); height: auto; border-radius: 18px; }
 .item-options .item-wide { grid-column: 1 / -1; }
+
+/* reminder: the order only counts once the WhatsApp message is sent */
+.wa-reminder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(37, 211, 102, 0.1);
+  border: 1px solid rgba(37, 211, 102, 0.4);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.wa-reminder svg { flex: none; width: 22px; height: 22px; color: #25d366; }
+.wa-reminder strong { color: #25d366; }

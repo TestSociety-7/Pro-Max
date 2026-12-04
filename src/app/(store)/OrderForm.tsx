@@ -596,6 +596,12 @@ export function OrderForm(p: Props) {
         <strong>الدفع نقداً عند الاستلام.</strong> لا تحتاج إلى بطاقة، ولن نطلب منك أي بيانات دفع.
       </p>
 
+      {p.whatsappCheckout && (
+        <p className="wa-reminder" role="note">
+          <WhatsAppIcon /> <span><strong>مهم:</strong> طلبك لا يكتمل إلا بعد إرسال الرسالة على واتساب.</span>
+        </p>
+      )}
+
       {state.status === "error" && (
         <p className="form-error" role="alert" ref={errorRef} tabIndex={-1}>
           {state.message}
