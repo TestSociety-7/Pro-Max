@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTilt } from "./offers";
+import { onOpenProduct } from "./catalog";
+
+/** Tells the app bar which page is on screen ("home" or a product). */
+export const VIEW_EVENT = "promax:view";
 
 /** Tells the order form which product the customer wants. */
 export const ITEM_EVENT = "promax:item";
@@ -151,13 +155,14 @@ export function RackSection({ r }: { r: RackView }) {
 type Tab = { key: string; label: string; img: string; photo?: boolean };
 
 /** Full product pages under one switch: the customer picks which product to see. */
-export function ProductPages({ initial, tabs, rack, salad, extra = {} }: { initial: string; tabs: Tab[]; rack: ReactNode; salad: ReactNode; extra?: Record<string, ReactNode> }) {
-  const [view, setView] = useState<string>(initial);
+export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: { initial: string; tabs: Tab[]; rack: ReactNode; salad: ReactNode; extra?: Record<string, ReactNode>; home?: ReactNode }) {
+  const [view, setView] = useState<string>(home ? "home" : initial);
+  const valid = (k: string) => (k === "home" && !!home) || tabs.some((t) => t.key === k) || k === initial;
 
   // remember the choice in the address (?p=salad) so a reload or a shared link keeps it
   useEffect(() => {
     const q = new URLSearchParams(location.search).get("p");
-    const start = tabs.length && q && tabs.some((t) => t.key === q) ? q : initial;
+    const start = q && valid(q) ? q : home ? "home" : initial;
     setView(start);
     // let the order form mount first, then pick the same product there
     const t = setTimeout(() => chooseItem(start), 0);
@@ -176,21 +181,41 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {} }: { initi
     bar.scrollLeft += bl.left + bl.width / 2 - (r.left + r.width / 2);
   }, [view]);
 
-  const pick = (k: string) => {
-    if (k === view) return;
-    setView(k);
-    chooseItem(k);
-    const u = new URL(location.href);
-    u.searchParams.set("p", k);
-    u.hash = "";
-    history.replaceState(null, "", u);
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  const pick = (k: string, scroll = true) => {
+    if (k !== view) {
+      setView(k);
+      if (k !== "home") chooseItem(k);
+      const u = new URL(location.href);
+      if (k === "home") u.searchParams.delete("p");
+      else u.searchParams.set("p", k);
+      u.hash = "";
+      history.replaceState(null, "", u);
+    }
+    if (scroll) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  // cards on the home page and the app bar open pages through an event
+  useEffect(() => onOpenProduct((k) => valid(k) && pickRef.current(k)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(VIEW_EVENT, { detail: view }));
+  }, [view]);
 
   return (
     <>
-      {tabs.length > 1 && (
-        <div ref={tabsRef} className={`page-tabs${tabs.length > 2 ? " many" : ""}`} role="tablist" aria-label="منتجاتنا">
+      {view !== "home" && (tabs.length > 1 || home) && (
+        <div ref={tabsRef} className={`page-tabs${tabs.length > 2 || home ? " many" : ""}`} role="tablist" aria-label="منتجاتنا">
+          {home && (
+            <button type="button" role="tab" aria-selected={false} className="tab-home" onClick={() => pick("home")}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+                <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+                <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+                <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+              </svg>
+              كل المنتجات
+            </button>
+          )}
           {tabs.map((x) => (
             <button key={x.key} type="button" role="tab" aria-selected={view === x.key} onClick={() => pick(x.key)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -201,7 +226,7 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {} }: { initi
         </div>
       )}
       <div key={view} className="page-view">
-        {view === "rack" ? rack : view === "salad" ? salad : (extra[view] ?? salad)}
+        {view === "home" && home ? home : view === "rack" ? rack : view === "salad" ? salad : (extra[view] ?? salad)}
       </div>
     </>
   );

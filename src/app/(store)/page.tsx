@@ -4,6 +4,7 @@ import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettin
 import { customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
+import { AppBar, Catalog, type CatalogDeal, type CatalogItem } from "./catalog";
 import { OrderForm } from "./OrderForm";
 import { ColorShowcase, RevealController, StickyOrder } from "./client";
 import { ProductPicture } from "./ProductPicture";
@@ -167,6 +168,21 @@ export default async function Home() {
       .filter((v) => v.x.id !== except)
       .map((v) => <MiniProduct key={v.x.id} item={v.x.id} name={v.x.name} price={v.price} note={v.note} img={v.photos[0].thumb} open={v.open} photo />);
 
+  // the home page: every product as a card (person 2026-12-06, many products coming)
+  const catalogItems: CatalogItem[] = [
+    ...(showRack
+      ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: rack.includesDelivery ? "شامل التوصيل" : "", badge: rack.badge.trim(), img: "/product/rack/cut-open-700.webp", cut: true, open: rackOpen, soldOut: rack.availability === "sold_out" }]
+      : []),
+    ...(dbError
+      ? []
+      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: heroOffer?.includesDelivery ? "شامل التوصيل" : "", badge: heroOffer ? heroOffer.badge.trim() || heroOffer.title : "", img: "/product/cut-black-700.webp", cut: true, open: saladOpen, soldOut: product.availability === "sold_out" }]),
+    ...extraViews.map((v) => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: v.photos[0].thumb, cut: false, open: v.open, soldOut: v.x.availability === "sold_out" })),
+  ];
+  const catalogDeal: CatalogDeal | null = bundleView
+    ? { title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), note: bundleView.includesDelivery ? "شامل التوصيل" : "", item: "bundle", imgs: ["/product/rack/cut-open-700.webp", "/product/cut-black-700.webp"] }
+    : null;
+  const zoneText = `توصيل إلى ${zones.map((z) => z.label).join(" و")}`;
+
   return (
     <div style={{ ["--accent" as string]: accent }}>
       <a className="skip" href="#order">
@@ -181,7 +197,7 @@ export default async function Home() {
           <span className="wordmark-mark" aria-hidden>
             P
           </span>
-          <span dir="ltr">{settings.storeName}</span>
+          <span className="wordmark-ar">برو ماكس</span>
         </a>
         <nav className="topbar-actions" aria-label="روابط سريعة">
           {phone && (
@@ -197,9 +213,11 @@ export default async function Home() {
         </nav>
       </header>
       <WelcomeBack />
+      <AppBar />
 
       <main id="top">
         <ProductPages
+          home={catalogItems.length ? <Catalog items={catalogItems} deal={catalogDeal} zones={zoneText} /> : undefined}
           initial={showRack ? "rack" : "salad"}
           tabs={
             showRack || extraViews.length
@@ -452,7 +470,7 @@ export default async function Home() {
         />
 
         {/* 4. Delivery & COD */}
-        <section className="delivery" aria-labelledby="delivery-title">
+        <section className="delivery" id="delivery" aria-labelledby="delivery-title">
           <div data-reveal>
             <p className="eyebrow">التوصيل والدفع</p>
             <h2 id="delivery-title">اطلب الآن، وادفع عند الاستلام.</h2>
