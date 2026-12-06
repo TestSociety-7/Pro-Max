@@ -5,6 +5,11 @@ import { getCustomProducts, getProduct, getRack, readContent, writeContent, type
 // content table (row "stock"), so no new table. A unit leaves the stock when the
 // warehouse marks the order «جاهز للاستلام», and comes back if that is undone.
 
+/** Stock for any product the warehouse has not counted yet (person 2026-12-06: 9999999 for now). */
+export const DEFAULT_STOCK = 9_999_999;
+const MAX_STOCK = 9_999_999;
+const STOCK_VERSION = 2;
+
 export type StockItem = { key: string; label: string; qty: number; reserved: number };
 
 async function catalog() {
@@ -35,8 +40,10 @@ function itemsFor(o: Pick<Order, "productName" | "color" | "quantity">, cat: Cat
 }
 
 async function readStock(): Promise<Record<string, number>> {
-  const v = (await readContent("stock")) as { items?: Record<string, unknown> } | null;
+  const v = (await readContent("stock")) as { items?: Record<string, unknown>; v?: number } | null;
   const out: Record<string, number> = {};
+  // counts saved before the 9999999 default (v < 2) are dropped, so every product starts at 9999999
+  if ((v?.v ?? 0) < STOCK_VERSION) return out;
   for (const [k, n] of Object.entries(v?.items ?? {})) if (typeof n === "number" && Number.isFinite(n)) out[k] = Math.round(n);
   return out;
 }
@@ -49,7 +56,7 @@ export async function stockOverview(openOrders: Order[]): Promise<StockItem[]> {
     if (o.readyAt || (o.status !== "confirmed" && o.status !== "preparing")) continue;
     for (const it of itemsFor(o, cat)) reserved[it.key] = (reserved[it.key] ?? 0) + it.qty;
   }
-  return cat.items.map((i) => ({ key: i.key, label: i.label, qty: stock[i.key] ?? 0, reserved: reserved[i.key] ?? 0 }));
+  return cat.items.map((i) => ({ key: i.key, label: i.label, qty: stock[i.key] ?? DEFAULT_STOCK, reserved: reserved[i.key] ?? 0 }));
 }
 
 export async function stockKeys(): Promise<{ key: string; label: string }[]> {
@@ -58,16 +65,16 @@ export async function stockKeys(): Promise<{ key: string; label: string }[]> {
 
 export async function setStock(key: string, qty: number) {
   const stock = await readStock();
-  stock[key] = Math.max(0, Math.min(1_000_000, Math.round(qty)));
-  await writeContent("stock", { items: stock });
+  stock[key] = Math.max(0, Math.min(MAX_STOCK, Math.round(qty)));
+  await writeContent("stock", { v: STOCK_VERSION, items: stock });
 }
 
 /** Take an order out of stock (sign -1) or put it back (+1). Returns a short description. */
 export async function moveStockFor(o: Order, sign: 1 | -1): Promise<string> {
   const [cat, stock] = await Promise.all([catalog(), readStock()]);
   const items = itemsFor(o, cat);
-  for (const it of items) stock[it.key] = Math.max(0, (stock[it.key] ?? 0) + sign * it.qty);
-  if (items.length) await writeContent("stock", { items: stock });
+  for (const it of items) stock[it.key] = Math.max(0, Math.min(MAX_STOCK, (stock[it.key] ?? DEFAULT_STOCK) + sign * it.qty));
+  if (items.length) await writeContent("stock", { v: STOCK_VERSION, items: stock });
   return items.map((it) => `${cat.items.find((c) => c.key === it.key)?.label ?? it.key} ${sign < 0 ? "−" : "+"}${it.qty}`).join("، ");
 }
 

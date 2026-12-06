@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
-import { actorOf, can, hashPassword, passwordTaken, requirePerm, requireStaff, type Staff } from "@/lib/auth";
+import { actorOf, can, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
 import { createOrder, deleteOrders, getOrder, getSettings } from "@/lib/db";
 import {
   acceptAssignment,
@@ -16,6 +16,7 @@ import {
   listDeliveryCompanies,
   findStaffForLogin,
   getStaff,
+  listStaff,
   MAIN_USERNAME,
   rateLimited,
   setDeliveryNote,
@@ -339,6 +340,30 @@ async function accountManager(): Promise<Staff> {
   return me;
 }
 
+/** Would at least one active developer account remain (main login or staff), leaving out `exceptId`? */
+async function developerRemains(opts: { exceptStaffId?: number; exceptMain?: boolean }): Promise<boolean> {
+  if (!opts.exceptMain && (await getMainRole()) === "developer") return true;
+  const all = await listStaff();
+  return all.some((u) => u.role === "developer" && u.active && u.id !== opts.exceptStaffId);
+}
+
+/** Developer only: change the main login's role (e.g. make it the owner once another developer exists). */
+export async function setMainAccountRole(_prev: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  if (me.role !== "developer") return { message: "تغيير الأدوار للمطوّر فقط." };
+  const role = String(fd.get("role") ?? "");
+  if (!isRole(role) || role === "driver" || role === "delivery") return { message: "اختر دوراً صحيحاً." };
+  const before = await getMainRole();
+  if (role === before) return { ok: true, message: "لم يتغير شيء." };
+  if (role !== "developer" && !(await developerRemains({ exceptMain: true })))
+    return { message: "أنشئ أولاً حساب مطوّر آخر نشطاً (مثل Dev)، حتى لا يبقى النظام بلا مطوّر." };
+  await setMainRole(role);
+  await audit(await actorOf(me), "account.update", "الحساب الرئيسي (admin)", `الدور: ${before} → ${role}`);
+  revalidatePath("/admin", "layout");
+  if (me.main) redirect("/admin");
+  return { ok: true, message: "تم تغيير دور الحساب الرئيسي." };
+}
+
 /** Can this manager change this account? */
 function mayManage(me: Staff, target: { id: number; role: Role; parentId: number }): boolean {
   if (!manageableRoles(me.role).includes(target.role)) return false;
@@ -398,6 +423,8 @@ export async function updateAccount(_prev: FormState, fd: FormData): Promise<For
   if (typeof parent === "string") a.errors.parentId = parent;
   if (Object.keys(a.errors).length) return { message: "صحّح الحقول المحددة.", errors: a.errors };
   const active = fd.get("active") === "on";
+  if (target.role === "developer" && (a.role !== "developer" || !active) && !(await developerRemains({ exceptStaffId: target.id })))
+    return { message: "هذا آخر حساب مطوّر. اجعل حساباً آخر مطوّراً أولاً." };
   await updateStaff(target.id, {
     name: a.name,
     username: a.username,
@@ -426,7 +453,8 @@ export async function updateAccount(_prev: FormState, fd: FormData): Promise<For
 export async function removeAccount(fd: FormData) {
   const me = await accountManager();
   const target = await getStaff(idOf(fd));
-  if (target && mayManage(me, target) && target.id !== me.id) {
+  const lastDev = target?.role === "developer" && !(await developerRemains({ exceptStaffId: target.id }));
+  if (target && mayManage(me, target) && target.id !== me.id && !lastDev) {
     await deleteStaff(target.id);
     await audit(await actorOf(me), "account.delete", `${target.username} (#${target.id})`, target.role);
   }
@@ -447,7 +475,7 @@ export async function saveStock(_prev: FormState, fd: FormData): Promise<FormSta
     const raw = s(fd, `stock_${k.key}`, 10);
     if (raw === "") continue;
     const n = Number(raw);
-    if (!Number.isInteger(n) || n < 0 || n > 1_000_000) {
+    if (!Number.isInteger(n) || n < 0 || n > 9_999_999) {
       errors[`stock_${k.key}`] = "رقم صحيح.";
       continue;
     }

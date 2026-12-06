@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { can, requireStaff } from "@/lib/auth";
+import { can, getMainRole, requireStaff } from "@/lib/auth";
 import { driverStats, listStaff } from "@/lib/ops";
-import { EMPLOYEE_PERMS, ROLE_SHORT, manageableRoles } from "@/lib/roles";
-import { AdminForm } from "../../AdminForm";
+import { EMPLOYEE_PERMS, ROLE_LABEL, ROLE_SHORT, manageableRoles } from "@/lib/roles";
+import { AdminForm, Field } from "../../AdminForm";
 import { AccountFields } from "../../AccountFields";
 import { ConfirmDelete } from "../../ConfirmDelete";
-import { createAccount, removeAccount, updateAccount } from "../../staff-actions";
+import { createAccount, removeAccount, setMainAccountRole, updateAccount } from "../../staff-actions";
 import { fmtDate } from "../../fmt";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
@@ -13,7 +13,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   // owner / developer: the team; a delivery company: its own drivers
   if (!can(me, "staff.manage") && !can(me, "delivery.manage")) redirect("/admin");
   const roles = manageableRoles(me.role);
-  const [all, dstats] = await Promise.all([listStaff(), driverStats().catch(() => [])]);
+  const [all, dstats, mainRole] = await Promise.all([listStaff(), driverStats().catch(() => []), getMainRole()]);
   const list = all.filter((u) => roles.includes(u.role) && (me.role !== "delivery" || u.parentId === me.id));
   const companies = me.role === "delivery" ? [] : all.filter((u) => u.role === "delivery").map((u) => ({ id: u.id, name: u.name }));
   const companyName = new Map(all.map((u) => [u.id, u.name]));
@@ -61,9 +61,24 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 <strong>الحساب الرئيسي</strong>
                 <small dir="ltr">admin</small>
               </span>
-              <span className="role-chip role-developer">{ROLE_SHORT.developer}</span>
+              <span className={`role-chip role-${mainRole}`}>{ROLE_SHORT[mainRole]}</span>
             </div>
-            <p className="a-hint">صلاحيات كاملة.</p>
+            <p className="a-hint">{mainRole === "developer" ? "صلاحيات كاملة." : `دوره الآن: ${ROLE_LABEL[mainRole]}.`}</p>
+            <details>
+              <summary className="a-hint" style={{ cursor: "pointer" }}>تغيير الدور</summary>
+              <AdminForm action={setMainAccountRole} submitLabel="حفظ الدور">
+                <Field name="role" htmlId="main-role" label="الدور">
+                  <select id="main-role" name="role" defaultValue={mainRole}>
+                    {(["developer", "owner", "employee", "supplier"] as const).map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABEL[r]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <p className="a-hint">لجعله غير مطوّر يجب أن يكون هناك حساب مطوّر آخر نشط (مثل Dev).</p>
+              </AdminForm>
+            </details>
           </li>
         )}
         {list.map((u) => {

@@ -1,8 +1,8 @@
 import "server-only";
 import { createHmac, scryptSync, timingSafeEqual, createHash, randomBytes } from "node:crypto";
-import { adminSessionUser, createAdminSession, deleteAdminSession, deleteAllAdminSessions } from "./db";
+import { adminSessionUser, createAdminSession, deleteAdminSession, deleteAllAdminSessions, readContent, writeContent } from "./db";
 import { findStaffForLogin, getStaff, listStaffForLogin, MAIN_USERNAME, type Actor } from "./ops";
-import { homeFor, permsFor, type Perm, type Role } from "./roles";
+import { homeFor, isRole, permsFor, type Perm, type Role } from "./roles";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -86,14 +86,32 @@ export type Staff = {
   main: boolean;
 };
 
-const MAIN_STAFF: Staff = {
-  id: 0,
-  name: "المطوّر",
-  username: MAIN_USERNAME,
-  role: "developer",
-  perms: permsFor("developer"),
-  main: true,
-};
+// The main login's role. Developer by default; the developer can make it another role
+// (person 2026-12-06: the new "Dev" account became the developer, the main login the owner).
+let lastMainRole: Role | null = null;
+export async function getMainRole(): Promise<Role> {
+  const v = (await readContent("main_account")) as { role?: unknown } | null;
+  const r: Role = isRole(v?.role) ? v.role : "developer";
+  lastMainRole = r;
+  return r;
+}
+export async function setMainRole(role: Role) {
+  await writeContent("main_account", { role });
+  lastMainRole = role;
+}
+function mainStaff(role: Role): Staff {
+  return {
+    id: 0,
+    name: role === "developer" ? "المطوّر" : "الحساب الرئيسي",
+    username: MAIN_USERNAME,
+    role,
+    perms: permsFor(role),
+    main: true,
+  };
+}
+async function MAIN(): Promise<Staff> {
+  return mainStaff(await getMainRole());
+}
 
 /** Check a username + password. Returns the account, or null. */
 /**
@@ -102,7 +120,7 @@ const MAIN_STAFF: Staff = {
  * name shown inside the panel.
  */
 export async function checkPasswordLogin(password: string): Promise<Staff | null> {
-  if (verifyPassword(password)) return MAIN_STAFF;
+  if (verifyPassword(password)) return MAIN();
   const rows = await listStaffForLogin();
   for (const row of rows) {
     if (!verifyHash(password, row.passwordHash)) continue;
@@ -121,14 +139,15 @@ export async function passwordTaken(password: string, exceptId = -1): Promise<bo
 
 export async function checkLogin(username: string, password: string): Promise<Staff | null> {
   const u = username.trim().toLowerCase();
-  if (!u || u === MAIN_USERNAME) return verifyPassword(password) ? MAIN_STAFF : null;
+  if (!u || u === MAIN_USERNAME) return verifyPassword(password) ? MAIN() : null;
   const row = await findStaffForLogin(u);
   const ok = verifyHash(password, row?.passwordHash ?? DUMMY_HASH());
   if (!row || !ok || !row.active) return null;
   return { id: row.id, name: row.name, username: row.username, role: row.role, perms: permsFor(row.role, row.perms), main: false };
 }
 
-export async function startSession(staff: Staff = MAIN_STAFF) {
+export async function startSession(staff?: Staff) {
+  staff ??= await MAIN();
   const exp = Date.now() + SESSION_HOURS * 3600 * 1000;
   const sid = randomBytes(24).toString("base64url");
   const agent = (await headers()).get("user-agent") ?? "";
@@ -195,10 +214,17 @@ export const currentStaff = cache(async (): Promise<Staff | null> => {
     // A brief database hiccup must not sign the main account out. The cookie is signed
     // and unexpired, so keep it in; other accounts need the database to know their role.
     console.error("admin session check failed:", e);
-    return s.u === 0 ? MAIN_STAFF : null;
+    // the role is not known without the database: the last one seen, else the smaller owner role
+    return s.u === 0 ? mainStaff(lastMainRole ?? "owner") : null;
   }
   if (sessionUser === null || sessionUser !== (s.u === 0 ? "" : String(s.u))) return null;
-  if (s.u === 0) return MAIN_STAFF;
+  if (s.u === 0) {
+    try {
+      return await MAIN();
+    } catch {
+      return mainStaff(lastMainRole ?? "owner");
+    }
+  }
   const u = await getStaff(s.u).catch(() => null);
   if (!u || !u.active) return null;
   return { id: u.id, name: u.name, username: u.username, role: u.role, perms: permsFor(u.role, u.perms), main: false };

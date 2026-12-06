@@ -131,11 +131,10 @@ export const DEFAULT_PRODUCT: ProductContent = {
 };
 
 /**
- * Checkout no longer depends on WhatsApp: the order is saved and confirmed on the site,
- * and the customer follows it on the tracking page (person's choice, 2026-12-06).
- * Flip to true to bring back the WhatsApp step (the admin switch then applies again).
+ * WhatsApp step at checkout (green notice, reminder pop-up, the 7-line message to the admin).
+ * Turned off and then back on by the person on 2026-12-06; the admin switch applies.
  */
-export const CHECKOUT_WHATSAPP_ENABLED = false;
+export const CHECKOUT_WHATSAPP_ENABLED = true;
 export function checkoutUsesWhatsapp(s: { whatsappCheckout: boolean }): boolean {
   return CHECKOUT_WHATSAPP_ENABLED && s.whatsappCheckout;
 }
