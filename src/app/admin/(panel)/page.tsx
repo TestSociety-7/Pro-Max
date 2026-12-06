@@ -113,7 +113,7 @@ export default async function OrdersPage({
       {dupExtra > 0 && (
         <Link href="/admin/orders/duplicates" className="nudge">
           <span className="nudge-dot" aria-hidden />
-          يوجد {dupExtra} طلب مكرر، اضغط لمراجعتها
+          يوجد {dupExtra} طلب مكرر، اضغط لمراجعتها وحذف الزائد
           <span className="nudge-go" aria-hidden>
             ←
           </span>

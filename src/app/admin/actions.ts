@@ -15,6 +15,7 @@ import { findDuplicateGroups } from "@/lib/duplicates";
 import {
   countLiveVisitors,
   deletePushSub,
+  deleteOrders,
   latestOrderId,
   ordersAfter,
   savePushSub,
@@ -129,6 +130,17 @@ export async function setOrderStatus(_prev: FormState, fd: FormData): Promise<Fo
   revalidatePath("/admin");
   revalidatePath(`/admin/orders/${id}`);
   return { ok: true, message: "تم تحديث الطلب." };
+}
+
+/** Delete the extra copies of duplicate orders (keeps the first order of each group). */
+export async function removeDuplicateOrders(fd: FormData) {
+  await requireAdmin();
+  const only = String(fd.get("key") ?? "");
+  const groups = await findDuplicateGroups();
+  const ids = groups.filter((g) => !only || g.key === only).flatMap((g) => g.extra.map((o) => o.id));
+  for (let i = 0; i < ids.length; i += 100) await deleteOrders(ids.slice(i, i + 100));
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders/duplicates");
 }
 
 /* ------------------------------- product ------------------------------- */
