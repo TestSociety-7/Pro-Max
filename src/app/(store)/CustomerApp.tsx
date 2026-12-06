@@ -1,0 +1,205 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { customerName, enableNotifications, isIos, isStandalone, savedOrders } from "./customer";
+
+type InstallEvt = Event & { prompt: () => Promise<void> };
+
+/**
+ * The store as an app, without accounts: a premium welcome back by name, a «طلباتي» button,
+ * an install card, and a clear yes / no question before any notification permission.
+ */
+export function WelcomeBack() {
+  const [name, setName] = useState("");
+  const [last, setLast] = useState<{ ref: string; statusLabel: string; t: string } | null>(null);
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const n = customerName();
+    if (!n || sessionStorage.getItem("pm_welcomed")) return;
+    sessionStorage.setItem("pm_welcomed", "1");
+    setName(n.split(/\s+/)[0]);
+    setShow(true);
+    const saved = savedOrders();
+    if (saved.length)
+      fetch("/api/my-orders", { method: "POST", body: JSON.stringify({ tokens: [saved[0].t] }) })
+        .then((r) => r.json())
+        .then((d) => d.orders?.[0] && setLast(d.orders[0]))
+        .catch(() => {});
+    const t = setTimeout(() => setShow(false), 7000);
+    return () => clearTimeout(t);
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="welcome-back" role="status" aria-live="polite">
+      <div className="wb-card">
+        <span className="wb-glow" aria-hidden />
+        <span className="wb-mark" aria-hidden>
+          P
+        </span>
+        <div className="wb-text">
+          <small>أهلاً بعودتك</small>
+          <strong dir="auto">{name} ✨</strong>
+          {last ? (
+            <a href={`/track/${last.t}`}>
+              طلبك <bdi dir="ltr">{last.ref}</bdi>: {last.statusLabel} ←
+            </a>
+          ) : (
+            <span>سعداء برؤيتك من جديد</span>
+          )}
+        </div>
+        <button type="button" className="wb-close" onClick={() => setShow(false)} aria-label="إغلاق">
+          ×
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** «طلباتي» in the top bar, only on phones that placed an order. */
+export function MyOrdersLink() {
+  const [n, setN] = useState(0);
+  useEffect(() => setN(savedOrders().length), []);
+  if (!n) return null;
+  return (
+    <a className="btn btn-small btn-ghost my-orders-link" href="/track">
+      طلباتي <span className="mo-count">{n}</span>
+    </a>
+  );
+}
+
+/** Install the store as an app (Android prompt, or the iPhone steps). */
+export function InstallCard({ compact = false }: { compact?: boolean }) {
+  const [evt, setEvt] = useState<InstallEvt | null>(null);
+  const [mode, setMode] = useState<"hidden" | "android" | "ios">("hidden");
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    if (isStandalone() || localStorage.getItem("pm_install") === "no") return;
+    if (isIos()) setMode("ios");
+    const on = (e: Event) => {
+      e.preventDefault();
+      setEvt(e as InstallEvt);
+      setMode("android");
+    };
+    window.addEventListener("beforeinstallprompt", on);
+    return () => window.removeEventListener("beforeinstallprompt", on);
+  }, []);
+  if (mode === "hidden") return null;
+  return (
+    <div className={`install-card${compact ? " is-compact" : ""}`}>
+      <span className="ic-icon" aria-hidden>
+        <img src="/icon-192.png" alt="" width={44} height={44} />
+      </span>
+      <div className="ic-text">
+        <strong>ثبّت Pro Max كتطبيق</strong>
+        <span>افتح طلباتك بلمسة، وتصلك إشعارات طلبك على الهاتف.</span>
+      </div>
+      <div className="ic-actions">
+        <button
+          type="button"
+          className="btn btn-primary btn-small"
+          onClick={async () => {
+            if (evt) {
+              await evt.prompt();
+              setMode("hidden");
+            } else setHelp(true);
+          }}
+        >
+          تثبيت
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-small"
+          onClick={() => {
+            localStorage.setItem("pm_install", "no");
+            setMode("hidden");
+          }}
+        >
+          لاحقاً
+        </button>
+      </div>
+      {help && (
+        <div className="track-sheet-bg" onClick={() => setHelp(false)}>
+          <div className="track-sheet" role="dialog" aria-modal="true" aria-labelledby="ins-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="ins-title">ثبّت التطبيق على آيفون</h3>
+            <ol>
+              <li>
+                اضغط زر المشاركة <span aria-hidden>⎋</span> أسفل Safari.
+              </li>
+              <li>اختر «إضافة إلى الشاشة الرئيسية».</li>
+              <li>افتح Pro Max من أيقونته على الشاشة الرئيسية.</li>
+            </ol>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => setHelp(false)}>
+              فهمت
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A clear question before the browser's own permission prompt: «نعم» or «لا».
+ * «لا» is remembered and never asked again (the bell on the tracking page still works).
+ */
+export function NotifyConsent({ vapidKey, delay = 1200 }: { vapidKey: string; delay?: number }) {
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<"ask" | "busy" | "on" | "ios-install" | "denied" | "unsupported" | "off">("ask");
+  useEffect(() => {
+    if (!vapidKey || !("Notification" in window || isIos())) return;
+    if (localStorage.getItem("pm_notif") === "no") return;
+    if ("Notification" in window && Notification.permission !== "default") {
+      // already allowed: quietly add this order to the phone's subscription
+      if (Notification.permission === "granted") enableNotifications(vapidKey).catch(() => {});
+      return;
+    }
+    const t = setTimeout(() => setOpen(true), delay);
+    return () => clearTimeout(t);
+  }, [vapidKey, delay]);
+  if (!open) return null;
+  const yes = async () => {
+    setState("busy");
+    const r = await enableNotifications(vapidKey).catch(() => "unsupported" as const);
+    setState(r);
+    if (r === "on") setTimeout(() => setOpen(false), 1600);
+  };
+  const no = () => {
+    localStorage.setItem("pm_notif", "no");
+    setOpen(false);
+  };
+  return (
+    <div className="track-sheet-bg consent-bg" onClick={no}>
+      <div className="track-sheet consent" role="dialog" aria-modal="true" aria-labelledby="nc-title" onClick={(e) => e.stopPropagation()}>
+        <span className="consent-bell" aria-hidden>
+          🔔
+        </span>
+        <h3 id="nc-title">هل تريد إشعارات طلبك؟</h3>
+        {state === "on" ? (
+          <p>تم! سيصلك إشعار عند قبول طلبك، وتجهيزه، وخروجه للتوصيل، ووصوله.</p>
+        ) : state === "ios-install" ? (
+          <p>على آيفون تعمل الإشعارات بعد إضافة الموقع للشاشة الرئيسية: زر المشاركة ⎋ ← «إضافة إلى الشاشة الرئيسية»، ثم افتحه من الأيقونة.</p>
+        ) : state === "denied" ? (
+          <p>الإشعارات مرفوضة في إعدادات المتصفح. يمكنك السماح بها من إعدادات الموقع لاحقاً.</p>
+        ) : state === "unsupported" ? (
+          <p>هذا المتصفح لا يدعم الإشعارات. ستجد كل التحديثات في صفحة «طلباتي».</p>
+        ) : (
+          <p>نرسل لك إشعاراً واضحاً عند كل تحديث: قبول الطلب، التجهيز، الخروج للتوصيل والوصول. بدون إعلانات.</p>
+        )}
+        {state === "ask" || state === "busy" ? (
+          <div className="consent-actions">
+            <button type="button" className="btn btn-primary btn-block" onClick={yes} disabled={state === "busy"}>
+              {state === "busy" ? "لحظة…" : "نعم، أرسلوا لي"}
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={no}>
+              لا، شكراً
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-block" onClick={() => setOpen(false)}>
+            إغلاق
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

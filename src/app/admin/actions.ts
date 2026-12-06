@@ -115,7 +115,8 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
   await clearLoginFailures(key);
   await startSession(staff);
   await audit({ id: staff.id, name: staff.name, role: staff.role, ip: key }, "login", staff.username);
-  redirect(staff.role === "driver" ? homeFor("driver") : "/admin?welcome=1");
+  const home = homeFor(staff.role);
+  redirect(home === "/admin" ? "/admin?welcome=1" : home);
 }
 
 export async function logoutEverywhere() {

@@ -10,10 +10,13 @@ export function AccountFields({
   roles,
   initial,
   idPrefix = "",
+  companies = [],
 }: {
   roles: Role[];
-  initial?: { name: string; username: string; role: Role; perms: string[]; active: boolean };
+  initial?: { name: string; username: string; role: Role; perms: string[]; active: boolean; parentId?: number };
   idPrefix?: string;
+  /** delivery company accounts a driver can belong to (empty for a delivery company itself) */
+  companies?: { id: number; name: string }[];
 }) {
   const [role, setRole] = useState<Role>(initial?.role ?? (roles.includes("employee") ? "employee" : roles[0]));
   const id = (k: string) => ({ ...f(k), id: `${idPrefix}${k}` });
@@ -51,7 +54,21 @@ export function AccountFields({
           ))}
         </fieldset>
       )}
+      {role === "driver" && companies.length > 0 && (
+        <Field name="parentId" htmlId={`${idPrefix}parentId`} label="شركة التوصيل">
+          <select {...id("parentId")} defaultValue={String(initial?.parentId ?? 0)}>
+            <option value="0">يعمل مباشرة مع المتجر</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       {role === "driver" && <p className="a-hint">السائق يرى فقط الطلبات المُسندة إليه، ولا يصل لأي إدارة.</p>}
+      {role === "supplier" && <p className="a-hint">المورّد يرى الطلبات المؤكدة للتجهيز والمخزون فقط، ويحدّث «قيد التجهيز» و«جاهز للاستلام».</p>}
+      {role === "delivery" && <p className="a-hint">شركة التوصيل ترى طلباتها فقط، وتنشئ سائقيها وتوزّع الطلبات عليهم وترى تحصيلهم اليومي.</p>}
       {role === "owner" && <p className="a-hint">المالك يدير كل شيء ما عدا الحذف النهائي للطلبات.</p>}
       {initial && (
         <label className="switch" style={{ marginTop: 8 }}>

@@ -22,6 +22,8 @@ export type OrderState =
       whatsappUrl: string;
       /** secret part of the customer's tracking page link */
       track: string;
+      /** short tracking link code (/t/<code>) */
+      short: string;
     };
 
 // Light per-process throttle against scripted spam. Serverless instances do not
@@ -163,6 +165,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
         name: order.customerName,
         phone: order.phone,
         track: order.trackToken,
+        short: order.shortCode,
         whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
       };
     } catch (err) {
@@ -269,6 +272,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
       name: order.customerName,
       phone: order.phone,
       track: order.trackToken,
+      short: order.shortCode,
       // Short format the owner asked for, e.g. "ماكنه سلطه بيج" then name / phone / town / address.
       whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
     };
@@ -349,6 +353,7 @@ async function placeRackOrder(
       name: order.customerName,
       phone: order.phone,
       track: order.trackToken,
+      short: order.shortCode,
       whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
     };
   } catch (err) {
@@ -427,6 +432,7 @@ async function placeCustomOrder(
       name: order.customerName,
       phone: order.phone,
       track: order.trackToken,
+      short: order.shortCode,
       whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
     };
   } catch (err) {

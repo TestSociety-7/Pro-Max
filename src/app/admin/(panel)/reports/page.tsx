@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requirePerm, can } from "@/lib/auth";
 import { getSettings, orderStats } from "@/lib/db";
-import { driverStats, listStaff, ordersSince } from "@/lib/ops";
+import { cashByDriver, deliveredSince, driverStats, listStaff, ordersSince } from "@/lib/ops";
+import { shopDayStart, shopWeekStart } from "@/lib/shoptime";
 import { ORDER_STATUSES, STATUS_LABEL, formatMoney } from "@/lib/content";
 import { dayKey } from "../../fmt";
 import { CountUp, Tilt } from "../../LiveTools";
@@ -10,13 +11,28 @@ import { IcShield } from "../../icons";
 export default async function ReportsPage() {
   const me = await requirePerm("reports.view");
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
-  const [stats, recent, settings, dstats, staff] = await Promise.all([
+  const dayStart = shopDayStart(0);
+  const weekStart = shopWeekStart();
+  const [stats, recent, settings, dstats, staff, dDay, dWeek, cashDay, cashWeek] = await Promise.all([
     orderStats(new Date(Date.now() - 2 * 86400000).toISOString()),
-    ordersSince(since),
+    ordersSince(since < weekStart ? since : weekStart),
     getSettings(),
     driverStats().catch(() => []),
     listStaff().catch(() => []),
+    deliveredSince(dayStart),
+    deliveredSince(weekStart),
+    cashByDriver(dayStart),
+    cashByDriver(weekStart),
   ]);
+  const period = (start: string) => {
+    const list = recent.filter((o) => o.createdAt >= start && o.status !== "cancelled");
+    const products = new Map<string, number>();
+    for (const o of list) products.set(o.productName, (products.get(o.productName) ?? 0) + 1);
+    return { count: list.length, cents: list.reduce((n, o) => n + o.totalCents, 0), products: [...products.entries()].sort((a, b) => b[1] - a[1]) };
+  };
+  const today = period(dayStart);
+  const week = period(weekStart);
+  const cashDrivers = [...new Set([...cashDay, ...cashWeek].map((c) => c.driverId))];
   const cur = settings.currencyCode;
   const money = (c: number) => formatMoney(c, cur);
   // last 14 days, shop time
@@ -54,6 +70,43 @@ export default async function ReportsPage() {
             <IcShield /> سجل التدقيق
           </Link>
         )}
+      </div>
+
+      <div className="detail-grid sales-grid">
+        {[
+          { title: "مبيعات اليوم", p: today, d: dDay },
+          { title: "مبيعات هذا الأسبوع", p: week, d: dWeek },
+        ].map(({ title, p, d }) => (
+          <section key={title} className="card sales-card">
+            <h2>{title}</h2>
+            <div className="sales-big">
+              <span>
+                <b>
+                  <CountUp value={p.count} />
+                </b>
+                طلب جديد
+              </span>
+              <span>
+                <b>{money(p.cents)}</b>
+                قيمة الطلبات
+              </span>
+              <span>
+                <b>{money(d.cents)}</b>
+                تم تحصيله ({d.orders})
+              </span>
+            </div>
+            {p.products.length > 0 && (
+              <dl className="dl">
+                {p.products.map(([name, n]) => (
+                  <div key={name} style={{ display: "contents" }}>
+                    <dt dir="auto">{name}</dt>
+                    <dd>{n}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+        ))}
       </div>
 
       <section className="stats" aria-label="ملخص">
@@ -133,6 +186,28 @@ export default async function ReportsPage() {
                     </dd>
                   </div>
                 ))}
+            </dl>
+          )}
+        </section>
+
+        <section className="card">
+          <h2>تحصيل السائقين</h2>
+          {cashDrivers.length === 0 ? (
+            <p className="muted">لا يوجد تحصيل هذا الأسبوع بعد.</p>
+          ) : (
+            <dl className="dl">
+              {cashDrivers.map((id) => {
+                const d = cashDay.find((c) => c.driverId === id);
+                const w = cashWeek.find((c) => c.driverId === id);
+                return (
+                  <div key={id} style={{ display: "contents" }}>
+                    <dt dir="auto">{name.get(id) ?? "سائق محذوف"}</dt>
+                    <dd>
+                      اليوم {money(d?.cents ?? 0)} ({d?.orders ?? 0}) · الأسبوع {money(w?.cents ?? 0)} ({w?.orders ?? 0})
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
           )}
         </section>

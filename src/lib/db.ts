@@ -256,12 +256,20 @@ async function migrate(s: Store) {
     ["delivery_note", "TEXT NOT NULL DEFAULT ''"],
     ["fail_reason", "TEXT NOT NULL DEFAULT ''"],
     ["payment_method", "TEXT NOT NULL DEFAULT 'cod'"],
+    // delivery company account the order is handed to, and when the warehouse had it ready
+    ["company_id", "INTEGER NOT NULL DEFAULT 0"],
+    ["ready_at", "TEXT NOT NULL DEFAULT ''"],
+    // short tracking link /t/<code> for the customer
+    ["short_code", "TEXT NOT NULL DEFAULT ''"],
   ];
   await addColumns(s, "orders", added);
   // which account a sign-in / a phone with notifications belongs to ('' = the main developer login)
   await addColumns(s, "admin_sessions", [["user_id", "TEXT NOT NULL DEFAULT ''"]]);
   await addColumns(s, "push_subs", [["user_id", "TEXT NOT NULL DEFAULT ''"]]);
+  // drivers that belong to a delivery company account
+  await addColumns(s, "staff_users", [["parent_id", "INTEGER NOT NULL DEFAULT 0"]]);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_track ON orders(track_token)`);
+  await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_short ON orders(short_code)`);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_driver ON orders(driver_id, status)`);
 }
 
@@ -307,7 +315,7 @@ function isUniqueViolation(err: unknown): boolean {
 
 /* ---------------------------- content ---------------------------------- */
 
-async function readContent(id: string): Promise<unknown> {
+export async function readContent(id: string): Promise<unknown> {
   const rows = await (await db()).query("SELECT data FROM content WHERE id = ?", [id]);
   if (!rows.length) return null;
   try {
@@ -317,7 +325,7 @@ async function readContent(id: string): Promise<unknown> {
   }
 }
 
-async function writeContent(id: string, data: unknown) {
+export async function writeContent(id: string, data: unknown) {
   await (await db()).query(
     `INSERT INTO content (id, data, updated_at) VALUES (?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
@@ -414,6 +422,12 @@ export type Order = {
   deliveryNote: string;
   failReason: string;
   paymentMethod: string;
+  /** delivery company account (0 = none) */
+  companyId: number;
+  /** short tracking code (/t/<code>), "" for old orders until first needed */
+  shortCode: string;
+  /** when the supplier marked it ready for pickup ("" = not yet) */
+  readyAt: string;
 };
 
 function rowToOrder(r: Record<string, unknown>): Order {
@@ -444,10 +458,21 @@ function rowToOrder(r: Record<string, unknown>): Order {
     deliveryNote: String(r.delivery_note ?? ""),
     failReason: String(r.fail_reason ?? ""),
     paymentMethod: String(r.payment_method ?? "cod") || "cod",
+    companyId: Number(r.company_id ?? 0) || 0,
+    readyAt: String(r.ready_at ?? ""),
+    shortCode: String(r.short_code ?? ""),
   };
 }
 
 const REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
+
+/** 9 characters from 32 → about 10^13 combinations; lookups are rate limited too. */
+export function makeShortCode(): string {
+  const bytes = randomBytes(9);
+  let s = "";
+  for (const b of bytes) s += REF_ALPHABET[b % REF_ALPHABET.length];
+  return s;
+}
 
 function makeRef(): string {
   const bytes = randomBytes(6);
@@ -456,7 +481,7 @@ function makeRef(): string {
   return `PM-${s}`;
 }
 
-type ServerFields = "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod";
+type ServerFields = "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod" | "companyId" | "readyAt" | "shortCode";
 export type NewOrder = Omit<Order, "id" | "ref" | "createdAt" | "status" | "statusUpdatedAt" | "adminNote" | "waText" | "waStatus" | ServerFields> & {
   waText?: string;
   /** WhatsApp checkout is on, so whether it opens is recorded */
@@ -481,8 +506,8 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
     try {
       const rows = await c.query(
         `INSERT INTO orders (ref, idempotency_key, created_at, customer_name, phone, address, area, note, color,
-                quantity, unit_price_cents, delivery_fee_cents, total_cents, currency, product_name, status, status_updated_at, wa_text, wa_track, track_token)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?) RETURNING *`,
+                quantity, unit_price_cents, delivery_fee_cents, total_cents, currency, product_name, status, status_updated_at, wa_text, wa_track, track_token, short_code)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?) RETURNING *`,
         [
           ref,
           o.idempotencyKey,
@@ -503,6 +528,7 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
           o.waText ?? "",
           o.waTrack ? 1 : 0,
           randomBytes(24).toString("base64url"),
+          makeShortCode(),
         ],
       );
       const order = rowToOrder(rows[0]);
@@ -535,12 +561,28 @@ export async function countWhatsappNotOpened(): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-export async function listOrders(opts: { status?: OrderStatus | "all"; q?: string; limit?: number; waMissing?: boolean; driverId?: number }) {
+export async function listOrders(opts: {
+  status?: OrderStatus | "all";
+  q?: string;
+  limit?: number;
+  waMissing?: boolean;
+  driverId?: number;
+  companyId?: number;
+  statuses?: OrderStatus[];
+}) {
   const where: string[] = [];
   const args: (string | number)[] = [];
   if (opts.driverId) {
     where.push("driver_id = ?");
     args.push(opts.driverId);
+  }
+  if (opts.companyId) {
+    where.push("company_id = ?");
+    args.push(opts.companyId);
+  }
+  if (opts.statuses?.length) {
+    where.push(`status IN (${opts.statuses.map(() => "?").join(",")})`);
+    args.push(...opts.statuses);
   }
   if (opts.waMissing) where.push("wa_track = 1 AND wa_opened_at = ''");
   if (opts.status && opts.status !== "all") {

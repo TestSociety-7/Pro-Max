@@ -199,7 +199,7 @@ export function can(s: Staff, p: Perm): boolean {
 /** Call at the top of admin pages and server actions. Without the permission the account goes to its own home. */
 export async function requirePerm(p: Perm): Promise<Staff> {
   const s = await requireStaff();
-  if (!can(s, p)) redirect(s.role === "driver" ? homeFor(s.role) : p === "orders.view" ? "/admin/no-access" : "/admin");
+  if (!can(s, p)) redirect(homeFor(s.role) !== "/admin" ? homeFor(s.role) : p === "orders.view" ? "/admin/no-access" : "/admin");
   return s;
 }
 

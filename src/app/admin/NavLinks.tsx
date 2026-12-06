@@ -4,11 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { IcBox, IcChart, IcGear, IcGift, IcGrid, IcOrders, IcStore, IcTruck, IcUsers, IcKey } from "./icons";
 
-export type NavKey = "orders" | "driver" | "customers" | "product" | "offers" | "accounts" | "reports" | "settings" | "more";
+export type NavKey = "orders" | "driver" | "warehouse" | "delivery" | "customers" | "product" | "offers" | "accounts" | "reports" | "settings" | "more";
 
 const ALL: Record<NavKey, { href: string; label: string; Icon: () => React.JSX.Element; match: (p: string) => boolean }> = {
   orders: { href: "/admin", label: "الطلبات", Icon: IcOrders, match: (p) => p === "/admin" || p.startsWith("/admin/orders") },
   driver: { href: "/admin/driver", label: "توصيلاتي", Icon: IcTruck, match: (p) => p.startsWith("/admin/driver") },
+  warehouse: { href: "/admin/warehouse", label: "المخزن", Icon: IcBox, match: (p) => p.startsWith("/admin/warehouse") },
+  delivery: { href: "/admin/delivery", label: "التوصيل", Icon: IcTruck, match: (p) => p.startsWith("/admin/delivery") },
   customers: { href: "/admin/customers", label: "الزبائن", Icon: IcUsers, match: (p) => p.startsWith("/admin/customers") },
   product: { href: "/admin/product", label: "المنتج", Icon: IcBox, match: (p) => p.startsWith("/admin/product") },
   offers: { href: "/admin/offers", label: "العروض", Icon: IcGift, match: (p) => p.startsWith("/admin/offers") },

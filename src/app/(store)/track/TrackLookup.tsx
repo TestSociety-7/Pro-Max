@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { lookupOrder, type LookupState } from "./actions";
+import { savedOrders } from "../customer";
 
 export function LookupForm() {
   const [state, action, pending] = useActionState<LookupState, FormData>(lookupOrder, {});
@@ -38,30 +39,42 @@ export function LookupForm() {
   );
 }
 
-/** Orders placed from this phone (kept only on the phone itself). */
+type Mine = { t: string; ref: string; status: string; statusLabel: string; product: string; quantity: number; total: string; createdAt: string; text: string };
+
+/** «طلباتي»: orders placed from this phone, with their live status (kept only on the phone). */
 export function SavedOrders() {
-  const [list, setList] = useState<{ ref: string; t: string; at: number }[]>([]);
+  const [list, setList] = useState<Mine[] | null>(null);
   useEffect(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem("pm_orders") || "[]");
-      if (Array.isArray(v)) setList(v.filter((x) => typeof x?.t === "string" && typeof x?.ref === "string"));
-    } catch {}
+    const saved = savedOrders();
+    if (!saved.length) return setList([]);
+    fetch("/api/my-orders", { method: "POST", body: JSON.stringify({ tokens: saved.map((o) => o.t) }) })
+      .then((r) => r.json())
+      .then((d) => setList(Array.isArray(d.orders) ? d.orders : []))
+      .catch(() => setList([]));
   }, []);
-  if (!list.length) return null;
+  if (!list || !list.length) return null;
   return (
-    <div className="track-saved">
-      <p className="track-muted">طلباتك من هذا الجهاز:</p>
+    <section className="track-card my-orders">
+      <h1>طلباتي</h1>
       <ul>
-        {list.map((o) => (
-          <li key={o.t}>
+        {list.map((o, i) => (
+          <li key={o.t} style={{ ["--i" as string]: i }}>
             <a href={`/track/${o.t}`}>
-              <strong dir="ltr">{o.ref}</strong>
-              <span>{new Date(o.at).toLocaleDateString("ar-u-nu-latn")}</span>
-              <span aria-hidden>←</span>
+              <span className="mo-top">
+                <strong dir="ltr">{o.ref}</strong>
+                <span className={`mo-status st-${o.status}`}>{o.statusLabel}</span>
+              </span>
+              <span className="mo-product" dir="auto">
+                {o.quantity} × {o.product}
+              </span>
+              <span className="mo-meta">
+                {new Date(o.createdAt).toLocaleDateString("ar-u-nu-latn")} · {o.total}
+              </span>
+              {o.text && <span className="mo-text">{o.text}</span>}
             </a>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

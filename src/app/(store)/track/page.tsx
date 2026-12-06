@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { LookupForm, SavedOrders } from "./TrackLookup";
+import { InstallCard } from "../CustomerApp";
 
-export const metadata: Metadata = { title: "تتبّع طلبك", robots: { index: false } };
+export const metadata: Metadata = { title: "طلباتي", robots: { index: false } };
 
 export default function TrackLookupPage() {
   return (
@@ -9,13 +10,14 @@ export default function TrackLookupPage() {
       <a href="/" className="track-brand" aria-label="العودة للمتجر">
         <span className="track-logo">PRO MAX</span>
       </a>
+      <SavedOrders />
       <section className="track-card">
         <p className="track-eyebrow">بدون حساب وبدون كلمة مرور</p>
-        <h1>تتبّع طلبك</h1>
+        <h2>ابحث عن طلب</h2>
         <p className="track-muted">اكتب رقم الطلب (مثل PM-ABC234) ورقم الهاتف الذي طلبت به.</p>
         <LookupForm />
-        <SavedOrders />
       </section>
+      <InstallCard />
       <a href="/" className="btn btn-ghost track-back">
         العودة للمتجر
       </a>

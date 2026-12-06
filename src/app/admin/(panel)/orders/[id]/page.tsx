@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can, requirePerm } from "@/lib/auth";
 import { getCustomProducts, getOrder, getRack } from "@/lib/db";
-import { listDrivers, listOrderEvents, getStaff } from "@/lib/ops";
+import { ensureShortLink, listStaff, listOrderEvents } from "@/lib/ops";
 import { ORDER_STATUSES, STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney, orderWhatsappText } from "@/lib/content";
 import { ROLE_SHORT, isRole } from "@/lib/roles";
 import { CopyOrder } from "../../../CopyOrder";
@@ -22,13 +22,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!Number.isInteger(n) || n < 1) notFound();
   const o = await getOrder(n);
   if (!o) notFound();
-  const [rack, extras, events, drivers, driver] = await Promise.all([
+  const [rack, extras, events, staff] = await Promise.all([
     getRack(),
     getCustomProducts().catch(() => []),
     listOrderEvents(o.id).catch(() => []),
-    can(me, "orders.assign") ? listDrivers().catch(() => []) : Promise.resolve([]),
-    o.driverId ? getStaff(o.driverId).catch(() => null) : Promise.resolve(null),
+    listStaff().catch(() => []),
   ]);
+  const short = can(me, "orders.assign") || can(me, "customers.contact") ? await ensureShortLink(o).catch(() => "") : "";
+  const drivers = staff.filter((u) => u.role === "driver");
+  const companies = staff.filter((u) => u.role === "delivery");
+  const driver = staff.find((u) => u.id === o.driverId);
+  const company = staff.find((u) => u.id === o.companyId);
   const waText = orderWhatsappText(o, rack, extras);
   const m = (c: number) => formatMoney(c, o.currency);
   // bundles are saved as "product · offer title"
@@ -74,7 +78,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </ContactLink>
         )}
         {can(me, "orders.copy") && <CopyOrder text={waText} />}
-        {can(me, "orders.assign") && o.trackToken && <CopyOrder text={`/track/${o.trackToken}`} absolute label="نسخ رابط التتبّع" />}
+        {short && <CopyOrder text={`/t/${short}`} absolute label="نسخ رابط التتبّع" />}
       </div>
 
       <div className="detail-grid">
@@ -145,6 +149,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dd>{o.deliveryFeeCents ? m(o.deliveryFeeCents) : isOffer ? "مشمول في العرض" : "مجاني"}</dd>
             <dt>الدفع</dt>
             <dd>نقداً عند الاستلام{o.status === "delivered" ? " · تم التحصيل" : ""}</dd>
+            <dt>المخزن</dt>
+            <dd>{o.readyAt ? `جاهز للاستلام · ${fmtDate(o.readyAt)}` : o.status === "confirmed" || o.status === "preparing" ? "قيد التجهيز" : "—"}</dd>
+            <dt>شركة التوصيل</dt>
+            <dd>{o.companyId ? (company?.name ?? "شركة محذوفة") : "—"}</dd>
             <dt>السائق</dt>
             <dd>
               {o.driverId ? (driver?.name ?? "سائق محذوف") : "غير مُسند"}
@@ -211,15 +219,29 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
         {can(me, "orders.assign") && (
           <section className="card">
-            <h2>سائق التوصيل</h2>
-            {drivers.length === 0 ? (
+            <h2>التوصيل</h2>
+            {drivers.length === 0 && companies.length === 0 ? (
               <p className="muted">
-                لا يوجد سائقون بعد. <Link href="/admin/accounts">أنشئ حساب سائق</Link>.
+                لا توجد شركة توصيل أو سائقون بعد. <Link href="/admin/accounts">أنشئ الحسابات</Link>.
               </p>
             ) : (
-              <AdminForm action={assignOrder} submitLabel={o.driverId ? "إعادة الإسناد" : "إسناد"}>
+              <AdminForm action={assignOrder} submitLabel={o.driverId || o.companyId ? "حفظ التغيير" : "إسناد"}>
                 <input type="hidden" name="id" value={o.id} />
-                <Field name="driverId" label="السائق" hint="يرى السائق هذا الطلب فقط بعد إسناده إليه، ويصله إشعار.">
+                {companies.length > 0 && (
+                  <Field name="companyId" label="شركة التوصيل" hint="الشركة ترى الطلب وتختار له أحد سائقيها.">
+                    <select {...f("companyId")} defaultValue={String(o.companyId)}>
+                      <option value="0">بدون شركة</option>
+                      {companies
+                        .filter((c) => c.active || c.id === o.companyId)
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </select>
+                  </Field>
+                )}
+                <Field name="driverId" label="السائق (اختياري)" hint="يرى السائق هذا الطلب فقط بعد إسناده إليه، ويصله إشعار.">
                   <select {...f("driverId")} defaultValue={String(o.driverId)}>
                     <option value="0">بدون سائق</option>
                     {drivers
@@ -227,6 +249,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                       .map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.name}
+                          {d.parentId ? ` · ${companies.find((c) => c.id === d.parentId)?.name ?? ""}` : ""}
                           {d.active ? "" : " (موقوف)"}
                         </option>
                       ))}
@@ -277,6 +300,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                             ? "إسناد سائق"
                             : e.kind === "accept"
                               ? "قبول التوصيل"
+                              : e.kind === "ready"
+                                ? "المخزن"
                               : e.kind === "remind"
                                 ? "تذكير للزبون"
                                 : e.kind === "message"

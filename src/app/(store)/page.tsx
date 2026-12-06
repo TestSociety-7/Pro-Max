@@ -2,6 +2,8 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
 import { customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
+import { vapidPublicKey } from "@/lib/push";
+import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { OrderForm } from "./OrderForm";
 import { ColorShowcase, RevealController, StickyOrder } from "./client";
 import { ProductPicture } from "./ProductPicture";
@@ -53,6 +55,7 @@ export async function generateMetadata(
 }
 
 export default async function Home() {
+  const vapidKey = await vapidPublicKey().catch(() => "");
   let product = DEFAULT_PRODUCT;
   let settings = DEFAULT_SETTINGS;
   let offers: Offer[] = [];
@@ -187,11 +190,13 @@ export default async function Home() {
               <span dir="ltr">{phone}</span>
             </a>
           )}
+          <MyOrdersLink />
           <a className="btn btn-small btn-primary" href="#order">
             اطلب الآن
           </a>
         </nav>
       </header>
+      <WelcomeBack />
 
       <main id="top">
         <ProductPages
@@ -529,6 +534,7 @@ export default async function Home() {
                 saladOpen={saladOpen}
                 rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: rack.includesDelivery } : null}
                 whatsappCheckout={checkoutUsesWhatsapp(settings) && whatsapp.length >= 8}
+                vapidKey={vapidKey}
                 bundle={bundleView ? { title: bundleView.title, priceCents: bundleView.priceCents, includesDelivery: bundleView.includesDelivery } : null}
                 extras={extraViews.map((v) => ({
                   id: v.x.id,

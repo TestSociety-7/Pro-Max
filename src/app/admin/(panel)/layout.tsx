@@ -10,7 +10,7 @@ import { IcLogout } from "../icons";
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
   const nav = navFor(me);
-  const liveMode = me.role === "driver" ? "driver" : me.perms.includes("orders.view") ? "orders" : "none";
+  const liveMode = me.role === "driver" || me.role === "supplier" || me.role === "delivery" ? "driver" : me.perms.includes("orders.view") ? "orders" : "none";
   let storeName = "Pro Max";
   try {
     storeName = (await getSettings()).storeName || storeName;

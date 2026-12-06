@@ -2119,3 +2119,34 @@ html, body.admin { overflow-x: clip; max-width: 100%; }
 /* the progress line now has 5 steps (with «قيد التجهيز») */
 .timeline { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .timeline li { font-size: 0.72rem; }
+
+/* ===== warehouse, delivery company, sales ===== */
+.stock-grid { display: grid; gap: 10px; }
+.stock-row { display: grid; grid-template-columns: 1fr 96px; grid-template-areas: "name input" "meta input"; gap: 2px 14px; align-items: center; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.2); }
+.stock-row.is-low { border-color: rgba(255, 196, 60, 0.45); }
+.stock-row.is-out { border-color: rgba(255, 107, 94, 0.5); background: rgba(255, 107, 94, 0.06); }
+.stock-name { grid-area: name; font-weight: 700; }
+.stock-meta { grid-area: meta; color: var(--muted); font-size: 0.8rem; }
+.stock-row.is-low .stock-meta b { color: #ffd479; }
+.stock-row.is-out .stock-meta b { color: var(--err); }
+.stock-input { grid-area: input; text-align: center; font-size: 1.1rem; font-weight: 800; }
+.prep-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.prep-card { display: grid; gap: 6px; padding: 16px; border-radius: var(--radius); border: 1px solid var(--line); background: linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)); animation: h-in 0.5s calc(var(--i, 0) * 50ms) var(--ease) both; transition: transform 0.25s var(--ease), border-color 0.2s; }
+.prep-card:hover { transform: translateY(-2px); border-color: var(--line-2); }
+.prep-card.is-ready { border-color: rgba(62, 207, 142, 0.3); }
+.prep-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.prep-item { margin: 0; font-size: 1rem; }
+.prep-item b { color: var(--accent-2); }
+.prep-to { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.prep-card .a-hint { margin: 0; }
+.prep-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 4px; }
+.action-btn { display: grid; gap: 6px; }
+.action-btn .a-msg { margin: 0; }
+.inline-assign { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; flex: 1; }
+.inline-assign .a-field { margin: 0; flex: 1; min-width: 150px; }
+.inline-assign .form-footer { position: static; margin: 0; padding: 0; background: none; border: 0; }
+.sales-grid { margin-bottom: 18px; }
+.sales-card h2 { color: var(--accent-2); }
+.sales-big { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.sales-big span { display: grid; gap: 2px; padding: 10px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); color: var(--muted); font-size: 0.75rem; text-align: center; }
+.sales-big b { color: var(--text); font-size: 1.05rem; font-weight: 800; }

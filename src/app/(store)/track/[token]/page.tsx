@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import { listOrderEvents, orderByToken, trackVersion } from "@/lib/ops";
+import { ensureShortLink, listOrderEvents, orderByToken, trackVersion } from "@/lib/ops";
+import { ShortLink } from "../../OrderForm";
 import { STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { TrackLive } from "./TrackLive";
+import { InstallCard, NotifyConsent } from "../../CustomerApp";
 
 export const metadata: Metadata = { title: "حالة طلبك", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -29,10 +31,11 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
       </main>
     );
   }
-  const [events, version, key] = await Promise.all([
+  const [events, version, key, short] = await Promise.all([
     listOrderEvents(o.id, true).catch(() => []),
     trackVersion(o.id).catch(() => ""),
     vapidPublicKey().catch(() => ""),
+    ensureShortLink(o).catch(() => ""),
   ]);
   const step = flowStep(o.status);
   const side = o.status === "delayed" || o.status === "failed";
@@ -63,7 +66,11 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
         )}
 
         <TrackLive token={token} version={version} vapidKey={key} orderRef={o.ref} />
+        {short && <ShortLink code={short} />}
       </section>
+
+      <InstallCard />
+      {key && <NotifyConsent vapidKey={key} />}
 
       <section className="track-card">
         <h2>تفاصيل الطلب</h2>

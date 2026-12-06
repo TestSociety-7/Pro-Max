@@ -222,7 +222,7 @@ export function LiveTools({ mode = "orders" }: { mode?: "orders" | "driver" | "n
 
   const bellLabel: Record<PushState, string> = {
     on: "الإشعارات مفعّلة",
-    off: mode === "driver" ? "فعّل إشعارات التوصيل" : "فعّل إشعارات الطلبات",
+    off: "فعّل الإشعارات",
     busy: "جارٍ التحقق…",
     denied: "فعّل إشعارات الطلبات",
     unsupported: "الإشعارات غير مدعومة هنا",

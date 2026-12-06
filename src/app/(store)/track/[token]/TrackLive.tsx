@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { rememberOrder, subscribeAllOrders } from "../../customer";
 
 const POLL_MS = 15_000;
 
@@ -31,10 +32,7 @@ export function TrackLive({ token, version, vapidKey, orderRef }: { token: strin
 
   // remember this order on the phone and make "add to home screen" open this page
   useEffect(() => {
-    try {
-      const list = JSON.parse(localStorage.getItem("pm_orders") || "[]") as { ref: string; t: string; at: number }[];
-      if (!list.some((x) => x.t === token)) localStorage.setItem("pm_orders", JSON.stringify([{ ref: orderRef, t: token, at: Date.now() }, ...list].slice(0, 20)));
-    } catch {}
+    rememberOrder({ ref: orderRef, t: token });
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
     if (link) link.href = `/manifest.webmanifest?start=${encodeURIComponent(`/track/${token}`)}`;
   }, [token, orderRef]);
@@ -115,6 +113,7 @@ export function TrackLive({ token, version, vapidKey, orderRef }: { token: strin
       if (perm !== "granted") return setPush(perm === "denied" ? "denied" : "off");
       const sub = existing ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(vapidKey) }));
       const r = await fetch(`/api/track/${token}/push`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub) });
+      await subscribeAllOrders(sub); // every order placed from this phone
       setPush(r.ok ? "on" : "off");
     } catch (e) {
       console.warn("push setup failed", e);

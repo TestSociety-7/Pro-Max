@@ -2,8 +2,9 @@ import "server-only";
 import { after } from "next/server";
 import { getOrder, type Order } from "./db";
 import { STATUS_CUSTOMER_TEXT, STATUS_LABEL, type OrderStatus } from "./content";
-import { addOrderEvent, assignDriver, audit, getStaff, setStatus, type Actor } from "./ops";
-import { notifyCustomer, notifyUser } from "./push";
+import { addOrderEvent, assignCompany, assignDriver, audit, getStaff, setReady, setStatus, type Actor } from "./ops";
+import { notifyCustomer, notifyRole, notifyUser } from "./push";
+import { moveStockFor } from "./stock";
 
 // Every change to an order goes through here, so the status history, the audit log
 // and the customer's notifications always stay in step for every role.
@@ -43,30 +44,70 @@ export async function changeStatus(
   });
   await audit(actor, "order.status", o.ref, `${o.status} → ${status}${failReason ? ` (${failReason})` : ""}${message ? ` · رسالة: ${message}` : ""}`);
   if (publicText) pushCustomer(o, publicText);
-}
-
-export async function assign(o: Order, driverId: number, actor: Actor): Promise<{ ok: boolean; message: string }> {
-  if (driverId === o.driverId) return { ok: true, message: "لم يتغير السائق." };
-  let driverName = "";
-  if (driverId) {
-    const d = await getStaff(driverId);
-    if (!d || d.role !== "driver" || !d.active) return { ok: false, message: "اختر سائقاً فعّالاً." };
-    driverName = d.name;
-  }
-  await assignDriver(o.id, driverId);
-  await addOrderEvent(o.id, { kind: "assign", actor, detail: driverId ? `أُسند إلى السائق ${driverName}` : "أُلغي إسناد السائق" });
-  await audit(actor, "order.assign", o.ref, driverId ? `السائق: ${driverName} (#${driverId})` : "بدون سائق");
-  if (driverId) {
+  // the warehouse hears about every confirmed order it has to prepare
+  if (status === "confirmed" && o.status !== "confirmed") {
     after(() =>
-      notifyUser(driverId, {
-        title: `🚚 توصيل جديد ${o.ref}`,
-        body: [o.customerName, o.area, o.address].filter(Boolean).join(" · "),
-        url: `/admin/driver/${o.id}`,
-        tag: `assign-${o.ref}`,
+      notifyRole("supplier", {
+        title: `📦 طلب للتجهيز ${o.ref}`,
+        body: `${o.productName} · ${o.quantity} × ${o.color}`,
+        url: `/admin/warehouse`,
+        tag: `prep-${o.ref}`,
       }),
     );
   }
-  return { ok: true, message: driverId ? `تم إسناد الطلب إلى ${driverName}.` : "تم إلغاء إسناد السائق." };
+}
+
+/** Warehouse: the order is packed and waiting for the delivery company. */
+export async function markReady(o: Order, ready: boolean, actor: Actor) {
+  if (ready === !!o.readyAt) return;
+  await setReady(o.id, ready);
+  // packed orders leave the warehouse stock; undoing puts them back
+  const moved = await moveStockFor(o, ready ? -1 : 1).catch((e) => {
+    console.error("stock move", e);
+    return "";
+  });
+  await addOrderEvent(o.id, { kind: "ready", actor, detail: (ready ? "جاهز للاستلام من المخزن" : "أُلغي «جاهز للاستلام»") + (moved ? ` · المخزون: ${moved}` : "") });
+  await audit(actor, "order.ready", o.ref, (ready ? "جاهز" : "غير جاهز") + (moved ? ` · ${moved}` : ""));
+  if (ready) {
+    const to = o.driverId || o.companyId;
+    if (to)
+      after(() =>
+        notifyUser(to, { title: `✅ جاهز للاستلام ${o.ref}`, body: [o.customerName, o.area].filter(Boolean).join(" · "), url: o.driverId ? `/admin/driver/${o.id}` : `/admin/delivery`, tag: `ready-${o.ref}` }),
+      );
+  }
+}
+
+/**
+ * Hand an order to a delivery company and/or one of its drivers.
+ * A driver who belongs to a company brings the order to that company too.
+ */
+export async function assignDelivery(o: Order, want: { companyId: number; driverId: number }, actor: Actor): Promise<{ ok: boolean; message: string }> {
+  let companyId = want.companyId;
+  let companyName = "";
+  let driverName = "";
+  if (want.driverId) {
+    const d = await getStaff(want.driverId);
+    if (!d || d.role !== "driver" || !d.active) return { ok: false, message: "اختر سائقاً فعّالاً." };
+    driverName = d.name;
+    if (d.parentId) companyId = d.parentId;
+  }
+  if (companyId) {
+    const c = await getStaff(companyId);
+    if (!c || c.role !== "delivery" || !c.active) return { ok: false, message: "اختر شركة توصيل فعّالة." };
+    companyName = c.name;
+  }
+  if (companyId === o.companyId && want.driverId === o.driverId) return { ok: true, message: "لم يتغير شيء." };
+  if (companyId !== o.companyId) await assignCompany(o.id, companyId);
+  if (want.driverId !== o.driverId) await assignDriver(o.id, want.driverId);
+  const detail = [companyId ? `شركة التوصيل: ${companyName}` : "بدون شركة توصيل", want.driverId ? `السائق: ${driverName}` : "بدون سائق"].join(" · ");
+  await addOrderEvent(o.id, { kind: "assign", actor, detail });
+  await audit(actor, "order.assign", o.ref, detail);
+  const body = [o.customerName, o.area, o.address].filter(Boolean).join(" · ");
+  if (want.driverId && want.driverId !== o.driverId)
+    after(() => notifyUser(want.driverId, { title: `🚚 توصيل جديد ${o.ref}`, body, url: `/admin/driver/${o.id}`, tag: `assign-${o.ref}` }));
+  if (companyId && companyId !== o.companyId && companyId !== actor.id)
+    after(() => notifyUser(companyId, { title: `🚚 طلب جديد لشركتكم ${o.ref}`, body, url: `/admin/delivery`, tag: `company-${o.ref}` }));
+  return { ok: true, message: detail };
 }
 
 /** An optional reminder or a message about the products, shown on the tracking page and sent as a notification. */

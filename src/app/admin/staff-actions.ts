@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
-import { actorOf, can, hashPassword, requirePerm, requireStaff } from "@/lib/auth";
+import { actorOf, can, hashPassword, requirePerm, requireStaff, type Staff } from "@/lib/auth";
 import { createOrder, deleteOrders, getOrder, getSettings } from "@/lib/db";
 import {
   acceptAssignment,
@@ -12,7 +12,8 @@ import {
   createStaff,
   deleteOrderEvents,
   deleteStaff,
-  driverFingerprint,
+  pulseFingerprint,
+  listDeliveryCompanies,
   findStaffForLogin,
   getStaff,
   MAIN_USERNAME,
@@ -22,7 +23,7 @@ import {
   updateStaff,
   USERNAME_RE,
 } from "@/lib/ops";
-import { assign, changeStatus, messageCustomer } from "@/lib/orderflow";
+import { assignDelivery, changeStatus, markReady, messageCustomer } from "@/lib/orderflow";
 import { DRIVER_STATUSES, STATUS_LABEL, isStatus, toCents } from "@/lib/content";
 import { cleanPhone } from "@/lib/validation";
 import { EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, type Role } from "@/lib/roles";
@@ -42,6 +43,8 @@ const PHONE_RE = /^\+?\d{7,15}$/;
 function refresh(orderId?: number) {
   revalidatePath("/admin");
   revalidatePath("/admin/driver");
+  revalidatePath("/admin/delivery");
+  revalidatePath("/admin/warehouse");
   if (orderId) {
     revalidatePath(`/admin/orders/${orderId}`);
     revalidatePath(`/admin/driver/${orderId}`);
@@ -50,11 +53,56 @@ function refresh(orderId?: number) {
 
 /* ------------------------------ drivers -------------------------------- */
 
-/** Live refresh for the driver's screen: changes when an order is assigned or updated. */
+/** Live refresh for the driver / delivery company / warehouse screens. */
 export async function driverPulse(): Promise<string> {
   const me = await requireStaff();
-  if (me.role !== "driver") return "";
-  return driverFingerprint(me.id);
+  if (me.role === "driver") return pulseFingerprint({ driverId: me.id });
+  if (me.role === "delivery") return pulseFingerprint({ companyId: me.id });
+  if (me.role === "supplier") return pulseFingerprint({ warehouse: true });
+  return "";
+}
+
+/* ------------------------------ warehouse ------------------------------- */
+
+async function warehouseOrder(fd: FormData) {
+  const me = await requirePerm("orders.prepare");
+  const o = await getOrder(idOf(fd));
+  return { me, o };
+}
+
+/** Supplier: start preparing (the customer is told), or mark packed and ready for pickup. */
+export async function warehouseUpdate(_prev: FormState, fd: FormData): Promise<FormState> {
+  const { me, o } = await warehouseOrder(fd);
+  if (!o) return { message: "هذا الطلب لم يعد موجوداً." };
+  const step = s(fd, "step");
+  const actor = await actorOf(me);
+  if (step === "preparing") {
+    if (o.status !== "confirmed") return { message: "يمكن البدء بتجهيز الطلبات المؤكدة فقط." };
+    await changeStatus(o, "preparing", actor);
+  } else if (step === "ready" || step === "unready") {
+    if (o.status !== "confirmed" && o.status !== "preparing") return { message: "هذا الطلب خرج من المخزن." };
+    await markReady(o, step === "ready", actor);
+  } else return { message: "إجراء غير صالح." };
+  refresh(o.id);
+  return { ok: true, message: step === "preparing" ? "بدأ التجهيز. وصل إشعار للزبون." : step === "ready" ? "الطلب جاهز للاستلام. خُصم من المخزون." : "تم التراجع وأُعيد للمخزون." };
+}
+
+/* --------------------------- delivery company --------------------------- */
+
+/** Delivery company: give one of its orders to one of its own drivers. */
+export async function companyAssign(_prev: FormState, fd: FormData): Promise<FormState> {
+  const me = await requirePerm("delivery.manage");
+  const o = await getOrder(idOf(fd));
+  if (!o || o.companyId !== me.id) return { message: "هذا الطلب ليس لشركتكم." };
+  if (o.status === "delivered" || o.status === "cancelled") return { message: "هذا الطلب مغلق." };
+  const driverId = Number(fd.get("driverId")) || 0;
+  if (driverId) {
+    const d = await getStaff(driverId);
+    if (!d || d.role !== "driver" || d.parentId !== me.id) return { message: "اختر أحد سائقي شركتكم." };
+  }
+  const r = await assignDelivery(o, { companyId: me.id, driverId }, await actorOf(me));
+  refresh(o.id);
+  return r;
 }
 
 async function myDelivery(fd: FormData) {
@@ -112,7 +160,8 @@ export async function assignOrder(_prev: FormState, fd: FormData): Promise<FormS
   const o = await getOrder(idOf(fd));
   if (!o) return { message: "هذا الطلب لم يعد موجوداً." };
   const driverId = Number(fd.get("driverId")) || 0;
-  const r = await assign(o, driverId, await actorOf(me));
+  const companyId = Number(fd.get("companyId")) || 0;
+  const r = await assignDelivery(o, { companyId, driverId }, await actorOf(me));
   refresh(o.id);
   return r;
 }
@@ -261,7 +310,7 @@ export async function logContact(orderId: number, how: "call" | "whatsapp"): Pro
   const me = await requireStaff();
   if (!can(me, how === "call" ? "customers.call" : "customers.whatsapp") && me.role !== "driver") return;
   const o = await getOrder(orderId);
-  if (!o || (me.role === "driver" && o.driverId !== me.id)) return;
+  if (!o || (me.role === "driver" && o.driverId !== me.id) || (me.role === "delivery" && o.companyId !== me.id)) return;
   await audit(await actorOf(me), how === "call" ? "customer.call" : "customer.whatsapp", o.ref);
 }
 
@@ -282,25 +331,53 @@ function readAccount(fd: FormData, allowed: Role[], isNew: boolean) {
   return { errors, name, username, password, role: role as Role, perms: role === "employee" ? perms : [] };
 }
 
+/** Who may manage accounts: owner/developer (staff.manage) or a delivery company (its own drivers). */
+async function accountManager(): Promise<Staff> {
+  const me = await requireStaff();
+  if (!can(me, "staff.manage") && !can(me, "delivery.manage")) redirect("/admin");
+  return me;
+}
+
+/** Can this manager change this account? */
+function mayManage(me: Staff, target: { id: number; role: Role; parentId: number }): boolean {
+  if (!manageableRoles(me.role).includes(target.role)) return false;
+  if (me.role === "delivery") return target.parentId === me.id;
+  return true;
+}
+
+async function readParent(me: Staff, fd: FormData, role: Role): Promise<number | string> {
+  if (role !== "driver") return 0;
+  if (me.role === "delivery") return me.id;
+  const id = Number(fd.get("parentId")) || 0;
+  if (!id) return 0;
+  const companies = await listDeliveryCompanies();
+  return companies.some((c) => c.id === id) ? id : "اختر شركة توصيل صحيحة.";
+}
+
 export async function createAccount(_prev: FormState, fd: FormData): Promise<FormState> {
-  const me = await requirePerm("staff.manage");
+  const me = await accountManager();
   const a = readAccount(fd, manageableRoles(me.role), true);
   if (!a.errors.username && (await findStaffForLogin(a.username))) a.errors.username = "اسم المستخدم مستخدم من قبل.";
+  const parent = await readParent(me, fd, a.role);
+  if (typeof parent === "string") a.errors.parentId = parent;
   if (Object.keys(a.errors).length) return { message: "صحّح الحقول المحددة.", errors: a.errors };
-  const id = await createStaff({ name: a.name, username: a.username, passwordHash: hashPassword(a.password), role: a.role, perms: a.perms });
-  await audit(await actorOf(me), "account.create", `${a.username} (#${id})`, `${a.role}${a.perms.length ? ` · ${a.perms.join(", ")}` : ""}`);
+  const parentId = parent as number;
+  const id = await createStaff({ name: a.name, username: a.username, passwordHash: hashPassword(a.password), role: a.role, perms: a.perms, parentId });
+  await audit(await actorOf(me), "account.create", `${a.username} (#${id})`, `${a.role}${a.perms.length ? ` · ${a.perms.join(", ")}` : ""}${parentId ? ` · شركة #${parentId}` : ""}`);
   revalidatePath("/admin/accounts");
   redirect(`/admin/accounts?created=${id}`);
 }
 
 export async function updateAccount(_prev: FormState, fd: FormData): Promise<FormState> {
-  const me = await requirePerm("staff.manage");
+  const me = await accountManager();
   const target = await getStaff(idOf(fd));
   const allowed = manageableRoles(me.role);
-  // the owner manages employees and drivers only; the developer manages everyone
-  if (!target || !allowed.includes(target.role)) return { message: "لا تملك صلاحية تعديل هذا الحساب." };
+  // the owner manages everyone but the developer; a delivery company only its own drivers
+  if (!target || !mayManage(me, target)) return { message: "لا تملك صلاحية تعديل هذا الحساب." };
   const a = readAccount(fd, allowed, false);
   if (!a.errors.username && a.username !== target.username && (await findStaffForLogin(a.username))) a.errors.username = "اسم المستخدم مستخدم من قبل.";
+  const parent = await readParent(me, fd, a.role);
+  if (typeof parent === "string") a.errors.parentId = parent;
   if (Object.keys(a.errors).length) return { message: "صحّح الحقول المحددة.", errors: a.errors };
   const active = fd.get("active") === "on";
   await updateStaff(target.id, {
@@ -310,6 +387,7 @@ export async function updateAccount(_prev: FormState, fd: FormData): Promise<For
     perms: a.perms,
     active,
     passwordHash: a.password ? hashPassword(a.password) : undefined,
+    parentId: parent as number,
   });
   // a new password or a stopped account signs that person out everywhere
   if (a.password || !active || a.role !== target.role) await deleteUserSessions(String(target.id));
@@ -318,6 +396,7 @@ export async function updateAccount(_prev: FormState, fd: FormData): Promise<For
     a.username !== target.username && `اسم المستخدم: ${a.username}`,
     a.role !== target.role && `الدور: ${target.role} → ${a.role}`,
     JSON.stringify(a.perms) !== JSON.stringify(target.perms) && `الصلاحيات: ${a.perms.map((p) => EMPLOYEE_PERMS.find((x) => x.key === p)?.label ?? p).join("، ") || "لا شيء"}`,
+    parent !== target.parentId && `الشركة: #${parent}`,
     active !== target.active && (active ? "تفعيل" : "إيقاف"),
     a.password && "تغيير كلمة المرور",
   ].filter(Boolean);
@@ -327,12 +406,41 @@ export async function updateAccount(_prev: FormState, fd: FormData): Promise<For
 }
 
 export async function removeAccount(fd: FormData) {
-  const me = await requirePerm("staff.manage");
+  const me = await accountManager();
   const target = await getStaff(idOf(fd));
-  if (target && manageableRoles(me.role).includes(target.role) && target.id !== me.id) {
+  if (target && mayManage(me, target) && target.id !== me.id) {
     await deleteStaff(target.id);
     await audit(await actorOf(me), "account.delete", `${target.username} (#${target.id})`, target.role);
   }
   revalidatePath("/admin/accounts");
   redirect("/admin/accounts");
+}
+
+/* -------------------------------- stock -------------------------------- */
+
+/** Warehouse / owner / developer: set how many of each product are on hand. */
+export async function saveStock(_prev: FormState, fd: FormData): Promise<FormState> {
+  const me = await requirePerm("stock.manage");
+  const { stockKeys, setStock } = await import("@/lib/stock");
+  const keys = await stockKeys();
+  const changes: string[] = [];
+  const errors: Record<string, string> = {};
+  for (const k of keys) {
+    const raw = s(fd, `stock_${k.key}`, 10);
+    if (raw === "") continue;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0 || n > 1_000_000) {
+      errors[`stock_${k.key}`] = "رقم صحيح.";
+      continue;
+    }
+    const before = Number(s(fd, `was_${k.key}`, 10));
+    if (n !== before) {
+      await setStock(k.key, n);
+      changes.push(`${k.label}: ${before} → ${n}`);
+    }
+  }
+  if (Object.keys(errors).length) return { message: "صحّح الأرقام المحددة.", errors };
+  if (changes.length) await audit(await actorOf(me), "stock.set", "المخزون", changes.join(" · "));
+  revalidatePath("/admin/warehouse");
+  return { ok: true, message: changes.length ? "تم تحديث المخزون." : "لم يتغير شيء." };
 }

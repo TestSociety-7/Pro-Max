@@ -1,6 +1,8 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { customerName, rememberName, rememberOrder } from "./customer";
+import { InstallCard, NotifyConsent } from "./CustomerApp";
 import { placeOrder, type OrderState } from "./actions";
 import { useSelectedColor } from "./client";
 import { validateOrder, type FieldErrors, type OrderInput } from "@/lib/validation";
@@ -28,6 +30,8 @@ type Props = {
   rack: { name: string; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean } | null;
   /** after saving, the customer is sent to WhatsApp with the order message */
   whatsappCheckout: boolean;
+  /** Web Push key, for the customer's yes / no notification question after ordering */
+  vapidKey?: string;
   /** rack + salad maker together at one price, when it is on */
   bundle: { title: string; priceCents: number; includesDelivery: boolean } | null;
   /** products added from the admin */
@@ -54,6 +58,51 @@ function markWaOpened(ref: string, key: string) {
     const body = new Blob([JSON.stringify({ ref, key })], { type: "application/json" });
     if (!navigator.sendBeacon?.("/api/wa-opened", body)) fetch("/api/wa-opened", { method: "POST", body, keepalive: true }).catch(() => {});
   } catch {}
+}
+
+/** The order's short tracking link, to keep or share (no WhatsApp needed). */
+export function ShortLink({ code }: { code: string }) {
+  const [url, setUrl] = useState(`/t/${code}`);
+  const [done, setDone] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => {
+    setUrl(`${window.location.origin}/t/${code}`);
+    setCanShare(typeof navigator.share === "function");
+  }, [code]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setDone(true);
+      setTimeout(() => setDone(false), 1800);
+    } catch {
+      window.prompt("انسخ الرابط", url);
+    }
+  };
+  const share = async () => {
+    try {
+      await navigator.share({ title: "رابط تتبّع طلبي", url });
+    } catch {
+      /* closed */
+    }
+  };
+  return (
+    <div className="short-link">
+      <span className="short-label">رابط تتبّع طلبك</span>
+      <a href={url} dir="ltr" className="short-url">
+        {url.replace(/^https?:\/\//, "")}
+      </a>
+      <div className="short-actions">
+        <button type="button" className="btn btn-ghost btn-small" onClick={copy}>
+          {done ? "تم النسخ ✓" : "نسخ"}
+        </button>
+        {canShare && (
+          <button type="button" className="btn btn-ghost btn-small" onClick={share}>
+            مشاركة
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 const FIELD_ORDER: (keyof OrderInput)[] = ["color", "quantity", "zone", "name", "phone", "area", "address", "note"];
@@ -120,6 +169,12 @@ export function OrderForm(p: Props) {
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  // returning customer: their name from the last order on this phone is filled in
+  useEffect(() => {
+    const el = formRef.current?.querySelector<HTMLInputElement>('input[name="name"]');
+    const n = customerName();
+    if (el && n && !el.value) el.value = n;
+  }, []);
   const successRef = useRef<HTMLDivElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
@@ -142,13 +197,10 @@ export function OrderForm(p: Props) {
   }, [state]);
 
   useEffect(() => {
-    // remember the order on this phone, so «تتبّع طلبك» can list it later without any account
+    // remember the order and the name on this phone («طلباتي» and the welcome back), no account needed
     if (state.status === "success" && state.track) {
-      try {
-        const list = JSON.parse(localStorage.getItem("pm_orders") || "[]") as { ref: string; t: string; at: number }[];
-        if (!list.some((x) => x.t === state.track))
-          localStorage.setItem("pm_orders", JSON.stringify([{ ref: state.ref, t: state.track, at: Date.now() }, ...list].slice(0, 20)));
-      } catch {}
+      rememberOrder({ ref: state.ref, t: state.track });
+      rememberName(state.name);
     }
   }, [state]);
 
@@ -313,11 +365,16 @@ export function OrderForm(p: Props) {
           {p.deliveryEstimate ? `، والتوصيل المتوقع: ${p.deliveryEstimate}.` : "."} ستدفع نقداً عند الاستلام.
         </p>
         {state.track && (
-          <a className="btn btn-primary btn-block track-cta" href={`/track/${state.track}`}>
-            تتبّع طلبك وفعّل الإشعارات
-          </a>
+          <>
+            {state.short && <ShortLink code={state.short} />}
+            <a className="btn btn-primary btn-block track-cta" href={`/track/${state.track}`}>
+              تتبّع طلبك وفعّل الإشعارات
+            </a>
+          </>
         )}
         {state.ref && <p className="muted">احتفظ برقم الطلب في حال احتجت للتواصل معنا.</p>}
+        {state.track && <InstallCard compact />}
+        {state.track && p.vapidKey && <NotifyConsent vapidKey={p.vapidKey} delay={2200} />}
         <button
           type="button"
           className="btn btn-ghost"

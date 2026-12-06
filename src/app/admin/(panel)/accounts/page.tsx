@@ -1,4 +1,5 @@
-import { requirePerm } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { can, requireStaff } from "@/lib/auth";
 import { driverStats, listStaff } from "@/lib/ops";
 import { EMPLOYEE_PERMS, ROLE_SHORT, manageableRoles } from "@/lib/roles";
 import { AdminForm } from "../../AdminForm";
@@ -8,12 +9,16 @@ import { createAccount, removeAccount, updateAccount } from "../../staff-actions
 import { fmtDate } from "../../fmt";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
-  const me = await requirePerm("staff.manage");
+  const me = await requireStaff();
+  // owner / developer: the team; a delivery company: its own drivers
+  if (!can(me, "staff.manage") && !can(me, "delivery.manage")) redirect("/admin");
   const roles = manageableRoles(me.role);
   const [all, dstats] = await Promise.all([listStaff(), driverStats().catch(() => [])]);
-  const list = all.filter((u) => roles.includes(u.role));
+  const list = all.filter((u) => roles.includes(u.role) && (me.role !== "delivery" || u.parentId === me.id));
+  const companies = me.role === "delivery" ? [] : all.filter((u) => u.role === "delivery").map((u) => ({ id: u.id, name: u.name }));
+  const companyName = new Map(all.map((u) => [u.id, u.name]));
   const created = Number((await searchParams).created) || 0;
-  const order = ["developer", "owner", "employee", "driver"];
+  const order = ["developer", "owner", "employee", "supplier", "delivery", "driver"];
   list.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.id - b.id);
 
   return (
@@ -21,7 +26,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       <div className="page-head">
         <div>
           <p className="eyebrow">الفريق</p>
-          <h1>الحسابات</h1>
+          <h1>{me.role === "delivery" ? "سائقو الشركة" : "الحسابات"}</h1>
         </div>
       </div>
       <p className="lead">
@@ -37,7 +42,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       <section className="card">
         <h2>حساب جديد</h2>
         <AdminForm action={createAccount} submitLabel="إنشاء الحساب">
-          <AccountFields roles={roles} idPrefix="new-" />
+          <AccountFields roles={roles} idPrefix="new-" companies={companies} />
         </AdminForm>
       </section>
 
@@ -78,11 +83,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 <p className="a-hint">
                   أُنشئ {fmtDate(u.createdAt)}
                   {u.role === "employee" && ` · الصلاحيات: ${u.perms.map((p) => EMPLOYEE_PERMS.find((x) => x.key === p)?.label).filter(Boolean).join("، ") || "لا شيء"}`}
+                  {u.role === "driver" && u.parentId > 0 && me.role !== "delivery" && ` · ${companyName.get(u.parentId) ?? ""}`}
                   {u.role === "driver" && ds && ` · مفتوحة ${ds.open} · تم توصيلها ${ds.delivered} · فشلت ${ds.failed}`}
                 </p>
                 <AdminForm action={updateAccount} submitLabel="حفظ التغييرات">
                   <input type="hidden" name="id" value={u.id} />
-                  <AccountFields roles={roles} idPrefix={`u${u.id}-`} initial={{ name: u.name, username: u.username, role: u.role, perms: u.perms, active: u.active }} />
+                  <AccountFields roles={roles} idPrefix={`u${u.id}-`} companies={companies} initial={{ name: u.name, username: u.username, role: u.role, perms: u.perms, active: u.active, parentId: u.parentId }} />
                 </AdminForm>
                 {u.id !== me.id && (
                   <form action={removeAccount} className="dev-delete">

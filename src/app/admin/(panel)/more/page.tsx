@@ -2,11 +2,12 @@ import Link from "next/link";
 import { can, requireStaff } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/roles";
 import { logout } from "../../actions";
-import { IcChart, IcGear, IcKey, IcLogout, IcShield, IcStore, IcUsers } from "../../icons";
+import { IcBox, IcChart, IcGear, IcKey, IcLogout, IcShield, IcStore, IcUsers } from "../../icons";
 
 export default async function MorePage() {
   const me = await requireStaff();
   const items = [
+    can(me, "orders.prepare") && { href: "/admin/warehouse", label: "المخزن والتجهيز", Icon: IcBox },
     can(me, "customers.manage") && { href: "/admin/customers", label: "الزبائن", Icon: IcUsers },
     can(me, "staff.manage") && { href: "/admin/accounts", label: "الحسابات", Icon: IcKey },
     can(me, "reports.view") && { href: "/admin/reports", label: "التقارير", Icon: IcChart },

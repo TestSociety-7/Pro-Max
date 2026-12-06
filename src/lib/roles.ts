@@ -1,13 +1,15 @@
 // Account roles and permissions. Safe to import from client components (no secrets here).
 // The server decides everything; the client only uses this to hide buttons.
 
-export const ROLES = ["developer", "owner", "employee", "driver"] as const;
+export const ROLES = ["developer", "owner", "employee", "supplier", "delivery", "driver"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
   developer: "مطوّر (صلاحيات كاملة)",
-  owner: "مالك",
+  owner: "مالك (البيع والتسويق)",
   employee: "موظف",
+  supplier: "المورّد / المخزن (تجهيز الطلبات)",
+  delivery: "شركة التوصيل (تدير سائقيها)",
   driver: "سائق توصيل",
 };
 
@@ -15,6 +17,8 @@ export const ROLE_SHORT: Record<Role, string> = {
   developer: "مطوّر",
   owner: "مالك",
   employee: "موظف",
+  supplier: "مورّد",
+  delivery: "شركة توصيل",
   driver: "سائق",
 };
 
@@ -47,9 +51,12 @@ export type ManagerPerm =
   | "settings.manage";
 
 /** Developer only. */
+/** The supplier (warehouse) and the delivery company. */
+export type PartnerPerm = "orders.prepare" | "delivery.manage" | "stock.manage";
+
 export type DeveloperPerm = "orders.create" | "orders.editAll" | "orders.delete" | "accounts.all";
 
-export type Perm = EmployeePerm | ManagerPerm | DeveloperPerm;
+export type Perm = EmployeePerm | ManagerPerm | PartnerPerm | DeveloperPerm;
 
 const MANAGER: Perm[] = [
   ...EMPLOYEE_PERMS.map((p) => p.key),
@@ -61,6 +68,8 @@ const MANAGER: Perm[] = [
   "reports.view",
   "audit.view",
   "settings.manage",
+  "orders.prepare",
+  "stock.manage",
 ];
 const DEVELOPER: Perm[] = [...MANAGER, "orders.create", "orders.editAll", "orders.delete", "accounts.all"];
 
@@ -73,17 +82,23 @@ export function permsFor(role: Role, employeePerms: string[] = []): Perm[] {
   if (role === "developer") return DEVELOPER;
   if (role === "owner") return MANAGER;
   if (role === "employee") return employeePerms.filter(isEmployeePerm);
+  if (role === "supplier") return ["orders.prepare", "stock.manage"];
+  if (role === "delivery") return ["delivery.manage", "customers.call"];
   return []; // drivers only see their own deliveries
 }
 
 /** Where each account lands after signing in. */
 export function homeFor(role: Role): string {
-  return role === "driver" ? "/admin/driver" : "/admin";
+  if (role === "driver") return "/admin/driver";
+  if (role === "supplier") return "/admin/warehouse";
+  if (role === "delivery") return "/admin/delivery";
+  return "/admin";
 }
 
 /** Which roles an account may create or change. */
 export function manageableRoles(role: Role): Role[] {
-  if (role === "developer") return ["developer", "owner", "employee", "driver"];
-  if (role === "owner") return ["employee", "driver"];
+  if (role === "developer") return ["developer", "owner", "employee", "supplier", "delivery", "driver"];
+  if (role === "owner") return ["employee", "supplier", "delivery", "driver"];
+  if (role === "delivery") return ["driver"]; // its own drivers only
   return [];
 }

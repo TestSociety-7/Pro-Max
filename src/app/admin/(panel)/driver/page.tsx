@@ -4,6 +4,7 @@ import { listOrders } from "@/lib/db";
 import { STATUS_LABEL, formatMoney } from "@/lib/content";
 import { SwipeOrders, type OrderRow } from "../../SwipeOrders";
 import { fmtDate } from "../../fmt";
+import { shopDayStart } from "@/lib/shoptime";
 
 export default async function DriverHome() {
   const me = await requireStaff();
@@ -28,6 +29,9 @@ export default async function DriverHome() {
   const done = mine.filter((o) => o.status === "delivered" || o.status === "cancelled");
   const toCollect = open.reduce((n, o) => n + o.totalCents, 0);
   const cur = mine[0]?.currency ?? "ILS";
+  const since = shopDayStart(0);
+  const today = mine.filter((o) => o.status === "delivered" && o.statusUpdatedAt >= since);
+  const collectedToday = today.reduce((n, o) => n + o.totalCents, 0);
 
   return (
     <>
@@ -49,9 +53,11 @@ export default async function DriverHome() {
           <span className="stat-foot">نقداً عند الاستلام</span>
         </div>
         <div className="stat">
-          <span className="stat-label">تم توصيله</span>
-          <span className="stat-value">{done.filter((o) => o.status === "delivered").length}</span>
-          <span className="stat-foot">من أصل {mine.length}</span>
+          <span className="stat-label">حصّلت اليوم</span>
+          <span className="stat-value stat-money">{formatMoney(collectedToday, cur)}</span>
+          <span className="stat-foot">
+            {today.length} طلب اليوم · {done.filter((o) => o.status === "delivered").length} منذ البداية
+          </span>
         </div>
       </section>
 

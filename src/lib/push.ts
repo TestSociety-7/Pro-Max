@@ -80,3 +80,15 @@ export async function notifyCustomer(orderId: number, payload: Payload): Promise
     return { devices: 0, sent: 0, removed: 0, failed: 0 };
   }
 }
+
+/** Every active account with this role (e.g. the warehouse when an order is confirmed). */
+export async function notifyRole(role: string, payload: Payload): Promise<PushResult> {
+  try {
+    const [subs, staff] = await Promise.all([listPushSubs(), listStaff()]);
+    const ids = new Set(staff.filter((u) => u.active && u.role === role).map((u) => String(u.id)));
+    return await sendAll(subs.filter((s) => ids.has(s.userId)), payload, deletePushSub);
+  } catch (err) {
+    console.warn("notifyRole failed", err);
+    return { devices: 0, sent: 0, removed: 0, failed: 0 };
+  }
+}

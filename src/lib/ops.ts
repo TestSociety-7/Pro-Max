@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { db, getOrder, type Order } from "./db";
+import { db, getOrder, makeShortCode, type Order } from "./db";
 import type { OrderStatus } from "./content";
 import { isRole, type Role } from "./roles";
 
@@ -20,6 +20,8 @@ export type StaffUser = {
   perms: string[];
   active: boolean;
   createdAt: string;
+  /** a driver's delivery company account (0 = works directly for the store) */
+  parentId: number;
 };
 type StaffRow = StaffUser & { passwordHash: string };
 
@@ -38,6 +40,7 @@ function rowToStaff(r: Row): StaffRow {
     perms,
     active: Number(r.active) === 1,
     createdAt: String(r.created_at),
+    parentId: Number(r.parent_id ?? 0) || 0,
     passwordHash: String(r.password_hash),
   };
 }
@@ -64,18 +67,19 @@ export async function findStaffForLogin(username: string): Promise<StaffRow | nu
   return rows.length ? rowToStaff(rows[0]) : null;
 }
 
-export async function createStaff(u: { name: string; username: string; passwordHash: string; role: Role; perms: string[] }): Promise<number> {
+export async function createStaff(u: { name: string; username: string; passwordHash: string; role: Role; perms: string[]; parentId?: number }): Promise<number> {
   const now = nowIso();
   const rows = await (await db()).query(
-    `INSERT INTO staff_users (name, username, password_hash, role, perms, active, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?) RETURNING id`,
-    [u.name, u.username.toLowerCase(), u.passwordHash, u.role, JSON.stringify(u.perms), now, now],
+    `INSERT INTO staff_users (name, username, password_hash, role, perms, active, created_at, updated_at, parent_id)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?) RETURNING id`,
+    [u.name, u.username.toLowerCase(), u.passwordHash, u.role, JSON.stringify(u.perms), now, now, u.parentId ?? 0],
   );
   return Number(rows[0].id);
 }
 
-export async function updateStaff(id: number, u: { name: string; username: string; role: Role; perms: string[]; active: boolean; passwordHash?: string }) {
+export async function updateStaff(id: number, u: { name: string; username: string; role: Role; perms: string[]; active: boolean; passwordHash?: string; parentId?: number }) {
   const c = await db();
+  if (u.parentId !== undefined) await c.query("UPDATE staff_users SET parent_id = ? WHERE id = ?", [u.parentId, id]);
   await c.query("UPDATE staff_users SET name = ?, username = ?, role = ?, perms = ?, active = ?, updated_at = ? WHERE id = ?", [
     u.name,
     u.username.toLowerCase(),
@@ -90,6 +94,8 @@ export async function updateStaff(id: number, u: { name: string; username: strin
 
 export async function deleteStaff(id: number) {
   const c = await db();
+  // a deleted delivery company's drivers stay, working directly for the store
+  await c.query("UPDATE staff_users SET parent_id = 0 WHERE parent_id = ?", [id]);
   await c.query("DELETE FROM staff_users WHERE id = ?", [id]);
   await c.query("DELETE FROM admin_sessions WHERE user_id = ?", [String(id)]);
   await c.query("DELETE FROM push_subs WHERE user_id = ?", [String(id)]);
@@ -214,6 +220,18 @@ export async function assignDriver(orderId: number, driverId: number) {
   await (await db()).query("UPDATE orders SET driver_id = ?, driver_accepted_at = '' WHERE id = ?", [driverId, orderId]);
 }
 
+export async function assignCompany(orderId: number, companyId: number) {
+  await (await db()).query("UPDATE orders SET company_id = ? WHERE id = ?", [companyId, orderId]);
+}
+
+export async function setReady(orderId: number, ready: boolean) {
+  await (await db()).query("UPDATE orders SET ready_at = ? WHERE id = ?", [ready ? nowIso() : "", orderId]);
+}
+
+export async function listDeliveryCompanies(): Promise<StaffUser[]> {
+  return (await listStaff()).filter((u) => u.role === "delivery");
+}
+
 export async function acceptAssignment(orderId: number, driverId: number): Promise<boolean> {
   const rows = await (await db()).query(
     "UPDATE orders SET driver_accepted_at = ? WHERE id = ? AND driver_id = ? AND driver_accepted_at = '' RETURNING id",
@@ -270,10 +288,15 @@ export async function driverStats(): Promise<DriverStats[]> {
   return [...map.values()];
 }
 
-/** For the driver's live refresh: a fingerprint of what is assigned to them. */
-export async function driverFingerprint(driverId: number): Promise<string> {
-  const rows = await (await db()).query("SELECT id, status FROM orders WHERE driver_id = ? ORDER BY id", [driverId]);
-  return rows.map((r) => `${r.id}:${r.status}`).join(",");
+/** For the live refresh of the driver / delivery company / warehouse screens: a fingerprint of their orders. */
+export async function pulseFingerprint(by: { driverId?: number; companyId?: number; warehouse?: boolean }): Promise<string> {
+  const c = await db();
+  const rows = by.driverId
+    ? await c.query("SELECT id, status, driver_id, ready_at FROM orders WHERE driver_id = ? ORDER BY id", [by.driverId])
+    : by.companyId
+      ? await c.query("SELECT id, status, driver_id, ready_at FROM orders WHERE company_id = ? ORDER BY id", [by.companyId])
+      : await c.query("SELECT id, status, driver_id, ready_at FROM orders WHERE status IN ('confirmed', 'preparing') ORDER BY id");
+  return rows.map((r) => `${r.id}:${r.status}:${r.driver_id}:${r.ready_at ? 1 : 0}`).join(",");
 }
 
 /* ------------------------------ tracking ------------------------------- */
@@ -391,4 +414,56 @@ export async function listCustomers(q = ""): Promise<CustomerSummary[]> {
 export async function ordersSince(iso: string): Promise<{ createdAt: string; status: string; totalCents: number; productName: string }[]> {
   const rows = await (await db()).query("SELECT created_at, status, total_cents, product_name FROM orders WHERE created_at >= ?", [iso]);
   return rows.map((r) => ({ createdAt: String(r.created_at), status: String(r.status), totalCents: Number(r.total_cents), productName: String(r.product_name) }));
+}
+
+/* ------------------------------ driver cash ---------------------------- */
+
+export type DriverCash = { driverId: number; orders: number; cents: number };
+
+/** Cash each driver collected (orders marked delivered) since the given time. */
+export async function cashByDriver(sinceIso: string, untilIso?: string): Promise<DriverCash[]> {
+  const args: (string | number)[] = [sinceIso];
+  let until = "";
+  if (untilIso) {
+    until = "AND status_updated_at < ?";
+    args.push(untilIso);
+  }
+  const rows = await (await db()).query(
+    `SELECT driver_id, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders
+     WHERE status = 'delivered' AND driver_id > 0 AND status_updated_at >= ? ${until} GROUP BY driver_id`,
+    args,
+  );
+  return rows.map((r) => ({ driverId: Number(r.driver_id), orders: Number(r.n), cents: Number(r.cents) }));
+}
+
+/** Orders marked delivered (cash collected) since a time, all drivers or none. */
+export async function deliveredSince(sinceIso: string): Promise<{ orders: number; cents: number }> {
+  const rows = await (await db()).query(
+    "SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders WHERE status = 'delivered' AND status_updated_at >= ?",
+    [sinceIso],
+  );
+  return { orders: Number(rows[0]?.n ?? 0), cents: Number(rows[0]?.cents ?? 0) };
+}
+
+/* --------------------------- short tracking link ------------------------ */
+
+export const SHORT_CODE_RE = /^[A-HJ-NP-Z2-9]{9}$/;
+
+/** The order's short link code; old orders get one (and a tracking token) when first needed. */
+export async function ensureShortLink(o: Order): Promise<string> {
+  if (SHORT_CODE_RE.test(o.shortCode) && TRACK_TOKEN_RE.test(o.trackToken)) return o.shortCode;
+  const c = await db();
+  if (!TRACK_TOKEN_RE.test(o.trackToken))
+    await c.query("UPDATE orders SET track_token = ? WHERE id = ? AND track_token = ''", [randomBytes(24).toString("base64url"), o.id]);
+  if (!SHORT_CODE_RE.test(o.shortCode)) await c.query("UPDATE orders SET short_code = ? WHERE id = ? AND short_code = ''", [makeShortCode(), o.id]);
+  const rows = await c.query("SELECT short_code FROM orders WHERE id = ?", [o.id]);
+  return String(rows[0]?.short_code ?? "");
+}
+
+export async function tokenForShortCode(code: string): Promise<string | null> {
+  const clean = code.toUpperCase();
+  if (!SHORT_CODE_RE.test(clean)) return null;
+  const rows = await (await db()).query("SELECT track_token FROM orders WHERE short_code = ?", [clean]);
+  const t = rows.length ? String(rows[0].track_token) : "";
+  return TRACK_TOKEN_RE.test(t) ? t : null;
 }

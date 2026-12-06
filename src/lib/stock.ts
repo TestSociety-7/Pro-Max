@@ -1,0 +1,72 @@
+import "server-only";
+import { getCustomProducts, getProduct, getRack, readContent, writeContent, type Order } from "./db";
+
+// Warehouse stock per product (and per colour for the salad maker). Kept in the
+// content table (row "stock"), so no new table. A unit leaves the stock when the
+// warehouse marks the order «جاهز للاستلام», and comes back if that is undone.
+
+export type StockItem = { key: string; label: string; qty: number; reserved: number };
+
+async function catalog() {
+  const [product, rack, extras] = await Promise.all([getProduct(), getRack(), getCustomProducts().catch(() => [])]);
+  const items = [
+    ...product.colors.map((c) => ({ key: `salad:${c.key}`, label: `${product.name} · ${c.label}`, colorLabel: c.label })),
+    { key: "rack", label: rack.name, colorLabel: "" },
+    ...extras.map((x) => ({ key: `x:${x.id}`, label: x.name, colorLabel: "" })),
+  ];
+  return { product, rack, extras, items };
+}
+
+type Catalog = Awaited<ReturnType<typeof catalog>>;
+
+/** Which stock items (and how many) one order takes out of the warehouse. */
+function itemsFor(o: Pick<Order, "productName" | "color" | "quantity">, cat: Catalog): { key: string; qty: number }[] {
+  const salad = (label: string) => cat.items.find((i) => i.key.startsWith("salad:") && i.colorLabel === label)?.key;
+  const extra = cat.extras.find((x) => x.name === o.productName);
+  if (extra) return [{ key: `x:${extra.id}`, qty: o.quantity }];
+  // bundle: "<offer> · <rack> + <salad maker>"
+  if (o.productName.includes(" + ")) {
+    const k = salad(o.color);
+    return [{ key: "rack", qty: 1 }, ...(k ? [{ key: k, qty: 1 }] : [])];
+  }
+  if (o.productName === cat.rack.name || o.productName.startsWith(`${cat.rack.name} ·`) || o.color === "—") return [{ key: "rack", qty: o.quantity }];
+  const k = salad(o.color);
+  return k ? [{ key: k, qty: o.quantity }] : [];
+}
+
+async function readStock(): Promise<Record<string, number>> {
+  const v = (await readContent("stock")) as { items?: Record<string, unknown> } | null;
+  const out: Record<string, number> = {};
+  for (const [k, n] of Object.entries(v?.items ?? {})) if (typeof n === "number" && Number.isFinite(n)) out[k] = Math.round(n);
+  return out;
+}
+
+/** Stock list for the warehouse: on hand, and still needed by confirmed orders not packed yet. */
+export async function stockOverview(openOrders: Order[]): Promise<StockItem[]> {
+  const [cat, stock] = await Promise.all([catalog(), readStock()]);
+  const reserved: Record<string, number> = {};
+  for (const o of openOrders) {
+    if (o.readyAt || (o.status !== "confirmed" && o.status !== "preparing")) continue;
+    for (const it of itemsFor(o, cat)) reserved[it.key] = (reserved[it.key] ?? 0) + it.qty;
+  }
+  return cat.items.map((i) => ({ key: i.key, label: i.label, qty: stock[i.key] ?? 0, reserved: reserved[i.key] ?? 0 }));
+}
+
+export async function stockKeys(): Promise<{ key: string; label: string }[]> {
+  return (await catalog()).items.map(({ key, label }) => ({ key, label }));
+}
+
+export async function setStock(key: string, qty: number) {
+  const stock = await readStock();
+  stock[key] = Math.max(0, Math.min(1_000_000, Math.round(qty)));
+  await writeContent("stock", { items: stock });
+}
+
+/** Take an order out of stock (sign -1) or put it back (+1). Returns a short description. */
+export async function moveStockFor(o: Order, sign: 1 | -1): Promise<string> {
+  const [cat, stock] = await Promise.all([catalog(), readStock()]);
+  const items = itemsFor(o, cat);
+  for (const it of items) stock[it.key] = Math.max(0, (stock[it.key] ?? 0) + sign * it.qty);
+  if (items.length) await writeContent("stock", { items: stock });
+  return items.map((it) => `${cat.items.find((c) => c.key === it.key)?.label ?? it.key} ${sign < 0 ? "−" : "+"}${it.qty}`).join("، ");
+}
