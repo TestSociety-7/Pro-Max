@@ -130,10 +130,13 @@ export function OrderForm(p: Props) {
     if (state.status === "success" && state.whatsappUrl) {
       // Hand the order to WhatsApp so the store gets it as a message too.
       // WhatsApp first: hand the order message over straight away
-      if (state.ref) markWaOpened(state.ref, p.idempotencyKey);
       // first a short reminder that the order only counts once the message is sent
       setRemind(true);
-      const t = setTimeout(() => window.location.assign(state.whatsappUrl), 3000);
+      const t = setTimeout(() => {
+        // mark "WhatsApp opened" only when WhatsApp is really opened, not when the order is saved
+        if (state.ref) markWaOpened(state.ref, p.idempotencyKey);
+        window.location.assign(state.whatsappUrl);
+      }, 3000);
       return () => clearTimeout(t);
     }
   }, [state]);
@@ -218,7 +221,10 @@ export function OrderForm(p: Props) {
               <h3 id="wa-remind-title">تذكير مهم</h3>
               <p>طلبك لا يكتمل إلا بعد إرسال الرسالة على واتساب. سيفتح واتساب الآن، اضغط «إرسال» هناك.</p>
               <span className="wa-remind-bar" aria-hidden />
-              <a className="btn btn-whatsapp btn-block" href={state.whatsappUrl} onClick={() => setRemind(false)}>
+              <a className="btn btn-whatsapp btn-block" href={state.whatsappUrl} onClick={() => {
+                  if (state.ref) markWaOpened(state.ref, p.idempotencyKey);
+                  setRemind(false);
+                }}>
                 <WhatsAppIcon /> افتح واتساب الآن
               </a>
             </div>
