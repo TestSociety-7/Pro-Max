@@ -337,6 +337,27 @@ export async function tokenForRefAndPhone(ref: string, phone: string): Promise<s
   return token;
 }
 
+/** Phone only (the person's choice, 2026-12-06) → every order placed with that phone, newest first. */
+export async function tokensForPhone(phone: string): Promise<{ t: string; ref: string }[]> {
+  const want = digits(phone);
+  if (want.length < 8) return [];
+  const c = await db();
+  const rows = await c.query("SELECT id, ref, phone, track_token FROM orders ORDER BY id DESC LIMIT 5000", []);
+  const out: { t: string; ref: string }[] = [];
+  for (const r of rows) {
+    if (digits(String(r.phone)) !== want) continue;
+    let token = String(r.track_token ?? "");
+    if (!TRACK_TOKEN_RE.test(token)) {
+      token = randomBytes(24).toString("base64url");
+      await c.query("UPDATE orders SET track_token = ? WHERE id = ? AND track_token = ''", [token, Number(r.id)]);
+      token = String((await c.query("SELECT track_token FROM orders WHERE id = ?", [Number(r.id)]))[0].track_token);
+    }
+    out.push({ t: token, ref: String(r.ref) });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 /** A tiny fingerprint so the tracking page only reloads when something changed. */
 export async function trackVersion(orderId: number): Promise<string> {
   const c = await db();

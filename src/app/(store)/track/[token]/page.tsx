@@ -25,7 +25,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
         </a>
         <section className="track-card">
           <h1>لم نجد هذا الطلب</h1>
-          <p className="track-muted">الرابط غير صحيح أو انتهت صلاحيته. يمكنك البحث برقم الطلب ورقم الهاتف.</p>
+          <p className="track-muted">الرابط غير صحيح أو انتهت صلاحيته. يمكنك البحث برقم الهاتف الذي طلبت به.</p>
           <a href="/track" className="btn btn-primary btn-block">
             البحث عن طلبي
           </a>

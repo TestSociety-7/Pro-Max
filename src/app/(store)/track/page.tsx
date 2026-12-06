@@ -13,8 +13,8 @@ export default function TrackLookupPage() {
       <SavedOrders />
       <section className="track-card">
         <p className="track-eyebrow">بدون حساب وبدون كلمة مرور</p>
-        <h2>ابحث عن طلب</h2>
-        <p className="track-muted">اكتب رقم الطلب (مثل PM-ABC234) ورقم الهاتف الذي طلبت به.</p>
+        <h2>ابحث عن طلبك</h2>
+        <p className="track-muted">اكتب رقم الهاتف الذي طلبت به، وتظهر كل طلباتك.</p>
         <LookupForm />
       </section>
       <InstallCard />

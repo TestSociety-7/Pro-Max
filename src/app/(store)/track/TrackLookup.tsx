@@ -2,11 +2,22 @@
 
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { lookupOrder, type LookupState } from "./actions";
-import { savedOrders } from "../customer";
+import { rememberOrder, savedOrders } from "../customer";
 import { MiniProgress, OrderStage, type StagePic } from "../OrderStage";
 
 export function LookupForm() {
   const [state, action, pending] = useActionState<LookupState, FormData>(lookupOrder, {});
+  // found orders join «طلباتي» on this phone; one order opens directly
+  useEffect(() => {
+    const f = state.found;
+    if (!f?.length) return;
+    [...f].reverse().forEach((o) => rememberOrder(o));
+    if (f.length === 1) window.location.href = `/track/${f[0].t}`;
+    else {
+      window.scrollTo({ top: 0 });
+      window.location.reload();
+    }
+  }, [state.found]);
   return (
     <form
       action={action}
@@ -21,10 +32,6 @@ export function LookupForm() {
       noValidate
     >
       <label>
-        <span>رقم الطلب</span>
-        <input name="ref" dir="ltr" autoCapitalize="characters" autoComplete="off" placeholder="PM-XXXXXX" maxLength={20} required />
-      </label>
-      <label>
         <span>رقم الهاتف</span>
         <input name="phone" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="05X XXX XXXX" maxLength={30} required />
       </label>
@@ -34,7 +41,7 @@ export function LookupForm() {
         </p>
       )}
       <button type="submit" className="btn btn-primary btn-block" disabled={pending} aria-busy={pending}>
-        {pending ? "جارٍ البحث…" : "عرض حالة الطلب"}
+        {pending || state.found?.length ? "جارٍ البحث…" : "عرض طلباتي"}
       </button>
     </form>
   );
