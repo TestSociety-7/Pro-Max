@@ -1602,40 +1602,6 @@ fieldset.card legend + * {
 .swipe-row .order-row {
   background: linear-gradient(160deg, #18161a, #111013);
 }
-.o-del {
-  position: absolute;
-  inset-inline-end: 62px;
-  top: 50%;
-  transform: translateY(-50%) scale(0.8);
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 107, 94, 0.35);
-  background: rgba(255, 107, 94, 0.1);
-  color: var(--err);
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.2s,
-    transform 0.2s var(--ease);
-}
-.swipe-row:hover .o-del,
-.o-del:focus-visible {
-  opacity: 1;
-  transform: translateY(-50%) scale(1);
-}
-@media (hover: none) {
-  .o-del {
-    display: none;
-  }
-}
-@media (hover: hover) {
-  .swipe-row:hover .order-row {
-    padding-inline-end: 116px;
-  }
-}
 .undo-bar {
   position: fixed;
   z-index: 40;
@@ -1968,10 +1934,6 @@ html, body.admin { overflow-x: clip; max-width: 100%; }
 .o-copy:active { transform: translateY(-50%) scale(0.92); }
 .o-copy.is-done,
 .a-btn-copy.is-done { background: rgba(62, 207, 142, 0.14); border-color: rgba(62, 207, 142, 0.4); color: var(--ok); }
-.swipe-row .o-del { inset-inline-end: 112px; }
-@media (hover: hover) {
-  .swipe-row:hover .order-row { padding-inline-end: 164px; }
-}
 .a-btn-copy { border-color: rgba(242, 103, 34, 0.35); background: rgba(242, 103, 34, 0.1); color: var(--accent-2); }
 .quick-actions { flex-wrap: wrap; }
 .copy-preview {

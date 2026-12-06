@@ -2,8 +2,6 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { formatMoney } from "@/lib/content";
 import { findDuplicateGroups } from "@/lib/duplicates";
-import { removeDuplicateOrders } from "../../../actions";
-import { DupDelete } from "../../../DupDelete";
 import { IcArrow } from "../../../icons";
 import { fmtDate } from "../../../fmt";
 
@@ -36,11 +34,8 @@ export default async function DuplicatesPage() {
           <div className="soft-card">
             <p>
               وجدنا {groups.length} مجموعة فيها {extraCount} طلب مكرر (نفس رقم الهاتف ونفس المنتج واللون والكمية والسعر
-              خلال 24 ساعة). عند الحذف يبقى أول طلب من كل مجموعة ويُحذف الباقي.
+              خلال 24 ساعة).
             </p>
-            <form action={removeDuplicateOrders} style={{ marginTop: 12 }}>
-              <DupDelete label={`حذف كل المكرر (${extraCount})`} />
-            </form>
           </div>
 
           {groups.map((g) => (
@@ -52,19 +47,14 @@ export default async function DuplicatesPage() {
               </p>
               <ul style={{ margin: "10px 0", paddingInlineStart: 18, lineHeight: 1.9 }}>
                 <li>
-                  <Link href={`/admin/orders/${g.keep.id}`}>{g.keep.ref}</Link> · {fmtDate(g.keep.createdAt)} ·{" "}
-                  <strong>يبقى</strong>
+                  <Link href={`/admin/orders/${g.keep.id}`}>{g.keep.ref}</Link> · {fmtDate(g.keep.createdAt)}
                 </li>
                 {g.extra.map((o) => (
                   <li key={o.id}>
-                    <Link href={`/admin/orders/${o.id}`}>{o.ref}</Link> · {fmtDate(o.createdAt)} · يُحذف
+                    <Link href={`/admin/orders/${o.id}`}>{o.ref}</Link> · {fmtDate(o.createdAt)}
                   </li>
                 ))}
               </ul>
-              <form action={removeDuplicateOrders}>
-                <input type="hidden" name="key" value={g.key} />
-                <DupDelete label={`حذف المكرر (${g.extra.length}) وإبقاء واحد`} />
-              </form>
             </div>
           ))}
         </>

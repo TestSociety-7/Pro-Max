@@ -497,12 +497,6 @@ export async function updateOrderStatus(id: number, status: OrderStatus, adminNo
   ]);
 }
 
-export async function deleteOrders(ids: number[]) {
-  const clean = ids.filter((n) => Number.isInteger(n) && n > 0).slice(0, 100);
-  if (!clean.length) return;
-  await (await db()).query(`DELETE FROM orders WHERE id IN (${clean.map(() => "?").join(",")})`, clean);
-}
-
 /* --------------------------- admin sessions ---------------------------- */
 // Each login gets a random id stored here, so logging out (or "sign out everywhere")
 // really ends the session on the server, not just in the browser.
