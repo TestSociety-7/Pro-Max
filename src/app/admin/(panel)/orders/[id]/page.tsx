@@ -1,29 +1,42 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
 import { getCustomProducts, getOrder, getRack } from "@/lib/db";
-import { ORDER_STATUSES, STATUS_LABEL, formatMoney, orderWhatsappText } from "@/lib/content";
+import { listDrivers, listOrderEvents, getStaff } from "@/lib/ops";
+import { ORDER_STATUSES, STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney, orderWhatsappText } from "@/lib/content";
+import { ROLE_SHORT, isRole } from "@/lib/roles";
 import { CopyOrder } from "../../../CopyOrder";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "../../../AdminForm";
 import { setOrderStatus } from "../../../actions";
+import { assignOrder, deleteOrderForever, editCustomer, editOrderItems, sendCustomerMessage } from "../../../staff-actions";
+import { ConfirmDelete } from "../../../ConfirmDelete";
+import { ContactLink } from "../../../ContactLink";
 import { IcArrow, IcPhone } from "../../../icons";
 import { fmtDate } from "../../../fmt";
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  const me = await requirePerm("orders.view");
   const { id } = await params;
   const n = Number(id);
   if (!Number.isInteger(n) || n < 1) notFound();
   const o = await getOrder(n);
   if (!o) notFound();
-  const [rack, extras] = await Promise.all([getRack(), getCustomProducts().catch(() => [])]);
+  const [rack, extras, events, drivers, driver] = await Promise.all([
+    getRack(),
+    getCustomProducts().catch(() => []),
+    listOrderEvents(o.id).catch(() => []),
+    can(me, "orders.assign") ? listDrivers().catch(() => []) : Promise.resolve([]),
+    o.driverId ? getStaff(o.driverId).catch(() => null) : Promise.resolve(null),
+  ]);
   const waText = orderWhatsappText(o, rack, extras);
   const m = (c: number) => formatMoney(c, o.currency);
   // bundles are saved as "product · offer title"
   const isOffer = o.productName.includes(" · ");
   const wa = o.phone.replace(/[^\d]/g, "");
-  const step = ORDER_STATUSES.indexOf(o.status);
+  const step = flowStep(o.status);
+  const side = o.status === "delayed" || o.status === "failed";
+  const reminder = `تذكير: طلبك رقم ${o.ref} قيد المتابعة لدينا، وسنتواصل معك قريباً.`;
 
   return (
     <>
@@ -35,30 +48,33 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <p className="eyebrow">طلب {o.ref}</p>
           <h1 dir="auto">{o.customerName}</h1>
         </div>
-        <span className={`badge badge-lg badge-${o.status}`}>{STATUS_LABEL[o.status]}</span>
+        <span className={`badge badge-lg badge-${o.status}`}>{STATUS_LABEL[o.status] ?? o.status}</span>
       </div>
 
       {o.status !== "cancelled" && (
         <ol className="timeline" aria-label="مراحل الطلب">
-          {ORDER_STATUSES.filter((s) => s !== "cancelled").map((s, i) => (
+          {STATUS_FLOW.map((s, i) => (
             <li key={s} className={i <= step ? "done" : ""} aria-current={i === step ? "step" : undefined}>
               <span className="tl-dot" aria-hidden />
-              {STATUS_LABEL[s]}
+              {side && i === step ? STATUS_LABEL[o.status] : STATUS_LABEL[s]}
             </li>
           ))}
         </ol>
       )}
 
       <div className="quick-actions">
-        <a href={`tel:${o.phone}`} className="a-btn a-btn-primary">
-          <IcPhone /> اتصال
-        </a>
-        {wa && (
-          <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="a-btn a-btn-wa">
-            واتساب
-          </a>
+        {can(me, "customers.call") && (
+          <ContactLink orderId={o.id} how="call" href={`tel:${o.phone}`} className="a-btn a-btn-primary">
+            <IcPhone /> اتصال
+          </ContactLink>
         )}
-        <CopyOrder text={waText} />
+        {can(me, "customers.whatsapp") && wa && (
+          <ContactLink orderId={o.id} how="whatsapp" href={`https://wa.me/${wa}`} external className="a-btn a-btn-wa">
+            واتساب
+          </ContactLink>
+        )}
+        {can(me, "orders.copy") && <CopyOrder text={waText} />}
+        {can(me, "orders.assign") && o.trackToken && <CopyOrder text={`/track/${o.trackToken}`} absolute label="نسخ رابط التتبّع" />}
       </div>
 
       <div className="detail-grid">
@@ -69,7 +85,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dd dir="auto">{o.customerName}</dd>
             <dt>الهاتف</dt>
             <dd dir="ltr" className="ltr-cell">
-              <a href={`tel:${o.phone}`}>{o.phone}</a>
+              {can(me, "customers.call") ? <a href={`tel:${o.phone}`}>{o.phone}</a> : o.phone}
             </dd>
             <dt>العنوان</dt>
             <dd dir="auto">{o.address}</dd>
@@ -78,6 +94,29 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dt>ملاحظة التوصيل</dt>
             <dd dir="auto">{o.note || "—"}</dd>
           </dl>
+          {can(me, "orders.edit") && (
+            <details className="fold">
+              <summary>تعديل معلومات الزبون</summary>
+              <AdminForm action={editCustomer} submitLabel="حفظ">
+                <input type="hidden" name="id" value={o.id} />
+                <Field name="customerName" label="الاسم">
+                  <input {...f("customerName")} defaultValue={o.customerName} dir="auto" maxLength={80} />
+                </Field>
+                <Field name="phone" label="الهاتف">
+                  <input {...f("phone")} defaultValue={o.phone} dir="ltr" type="tel" maxLength={30} />
+                </Field>
+                <Field name="area" label="المدينة / المنطقة">
+                  <input {...f("area")} defaultValue={o.area} dir="auto" maxLength={120} />
+                </Field>
+                <Field name="address" label="العنوان">
+                  <input {...f("address")} defaultValue={o.address} dir="auto" maxLength={300} />
+                </Field>
+                <Field name="note" label="ملاحظة التوصيل">
+                  <textarea {...f("note")} defaultValue={o.note} dir="auto" rows={2} maxLength={500} />
+                </Field>
+              </AdminForm>
+            </details>
+          )}
         </section>
 
         <section className="card">
@@ -105,17 +144,36 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dt>التوصيل</dt>
             <dd>{o.deliveryFeeCents ? m(o.deliveryFeeCents) : isOffer ? "مشمول في العرض" : "مجاني"}</dd>
             <dt>الدفع</dt>
-            <dd>نقداً عند الاستلام</dd>
-            <dt>واتساب</dt>
+            <dd>نقداً عند الاستلام{o.status === "delivered" ? " · تم التحصيل" : ""}</dd>
+            <dt>السائق</dt>
             <dd>
-              {o.waStatus === "opened" ? (
-                <span className="wa-state yes">فُتح واتساب برسالة الطلب</span>
-              ) : o.waStatus === "not_opened" ? (
-                <span className="wa-state no">لم يفتح واتساب</span>
-              ) : (
-                <span className="wa-state">غير معروف (طلب قديم)</span>
-              )}
+              {o.driverId ? (driver?.name ?? "سائق محذوف") : "غير مُسند"}
+              {o.driverId ? (o.driverAcceptedAt ? " · قَبِل التوصيل" : " · بانتظار القبول") : ""}
             </dd>
+            {o.deliveryNote && (
+              <>
+                <dt>ملاحظة السائق</dt>
+                <dd dir="auto">{o.deliveryNote}</dd>
+              </>
+            )}
+            {o.status === "failed" && o.failReason && (
+              <>
+                <dt>سبب فشل التوصيل</dt>
+                <dd dir="auto">{o.failReason}</dd>
+              </>
+            )}
+            {o.waStatus !== "unknown" && (
+              <>
+                <dt>واتساب</dt>
+                <dd>
+                  {o.waStatus === "opened" ? (
+                    <span className="wa-state yes">فُتح واتساب برسالة الطلب</span>
+                  ) : (
+                    <span className="wa-state no">لم يفتح واتساب</span>
+                  )}
+                </dd>
+              </>
+            )}
           </dl>
           <div className="total-line">
             <span>المبلغ المطلوب تحصيله</span>
@@ -123,25 +181,166 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </div>
         </section>
 
+        {can(me, "orders.status") && (
+          <section className="card">
+            <h2>تحديث الحالة</h2>
+            <AdminForm action={setOrderStatus} submitLabel="حفظ الحالة">
+              <input type="hidden" name="id" value={o.id} />
+              <Field name="status" label="الحالة">
+                <select {...f("status")} defaultValue={o.status}>
+                  {ORDER_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field name="failReason" label="سبب فشل التوصيل" hint="مطلوب فقط عند اختيار «فشل التوصيل».">
+                <input {...f("failReason")} defaultValue={o.failReason} dir="auto" maxLength={400} />
+              </Field>
+              <Field name="customerMessage" label="رسالة للزبون (اختياري)" hint="تظهر للزبون في صفحة تتبّع الطلب مع الإشعار.">
+                <input {...f("customerMessage")} dir="auto" maxLength={400} placeholder="مثال: سيصلك الطلب غداً صباحاً" />
+              </Field>
+              <Field name="adminNote" label="ملاحظة داخلية" hint="تظهر للفريق فقط، ولا يراها العميل.">
+                <textarea {...f("adminNote")} rows={3} defaultValue={o.adminNote} maxLength={1000} dir="auto" />
+              </Field>
+            </AdminForm>
+            <p className="a-hint">آخر تحديث: {fmtDate(o.statusUpdatedAt, true)}</p>
+          </section>
+        )}
+
+        {can(me, "orders.assign") && (
+          <section className="card">
+            <h2>سائق التوصيل</h2>
+            {drivers.length === 0 ? (
+              <p className="muted">
+                لا يوجد سائقون بعد. <Link href="/admin/accounts">أنشئ حساب سائق</Link>.
+              </p>
+            ) : (
+              <AdminForm action={assignOrder} submitLabel={o.driverId ? "إعادة الإسناد" : "إسناد"}>
+                <input type="hidden" name="id" value={o.id} />
+                <Field name="driverId" label="السائق" hint="يرى السائق هذا الطلب فقط بعد إسناده إليه، ويصله إشعار.">
+                  <select {...f("driverId")} defaultValue={String(o.driverId)}>
+                    <option value="0">بدون سائق</option>
+                    {drivers
+                      .filter((d) => d.active || d.id === o.driverId)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                          {d.active ? "" : " (موقوف)"}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              </AdminForm>
+            )}
+          </section>
+        )}
+
+        {(can(me, "customers.remind") || can(me, "customers.contact")) && (
+          <section className="card">
+            <h2>مراسلة الزبون</h2>
+            <p className="a-hint" style={{ marginTop: -6 }}>
+              تظهر الرسالة في صفحة تتبّع الطلب لدى الزبون ويصله إشعار إن فعّله. لا تحتاج واتساب.
+            </p>
+            <AdminForm action={sendCustomerMessage} submitLabel="إرسال">
+              <input type="hidden" name="id" value={o.id} />
+              <Field name="kind" label="النوع">
+                <select {...f("kind")} defaultValue={can(me, "customers.remind") ? "remind" : "message"}>
+                  {can(me, "customers.remind") && <option value="remind">تذكير</option>}
+                  {can(me, "customers.contact") && <option value="message">رسالة بخصوص المنتج</option>}
+                </select>
+              </Field>
+              <Field name="text" label="النص">
+                <textarea {...f("text")} rows={3} maxLength={500} dir="auto" defaultValue={can(me, "customers.remind") ? reminder : ""} />
+              </Field>
+            </AdminForm>
+          </section>
+        )}
+
         <section className="card">
-          <h2>تحديث الحالة</h2>
-          <AdminForm action={setOrderStatus} submitLabel="حفظ الحالة">
-            <input type="hidden" name="id" value={o.id} />
-            <Field name="status" label="الحالة">
-              <select {...f("status")} defaultValue={o.status}>
-                {ORDER_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field name="adminNote" label="ملاحظة داخلية" hint="تظهر لك فقط، ولا يراها العميل.">
-              <textarea {...f("adminNote")} rows={3} defaultValue={o.adminNote} maxLength={1000} dir="auto" />
-            </Field>
-          </AdminForm>
-          <p className="a-hint">آخر تحديث: {fmtDate(o.statusUpdatedAt, true)}</p>
+          <h2>سجل الطلب</h2>
+          {events.length === 0 ? (
+            <p className="muted">لا يوجد سجل لهذا الطلب (طلب قديم).</p>
+          ) : (
+            <ol className="history">
+              {events.map((e) => (
+                <li key={e.id} className={`h-${e.kind}`}>
+                  <span className="h-dot" aria-hidden />
+                  <div>
+                    <strong>
+                      {e.kind === "created"
+                        ? "إنشاء الطلب"
+                        : e.kind === "status"
+                          ? STATUS_LABEL[e.status as keyof typeof STATUS_LABEL] ?? e.status
+                          : e.kind === "assign"
+                            ? "إسناد سائق"
+                            : e.kind === "accept"
+                              ? "قبول التوصيل"
+                              : e.kind === "remind"
+                                ? "تذكير للزبون"
+                                : e.kind === "message"
+                                  ? "رسالة للزبون"
+                                  : e.kind === "edit"
+                                    ? "تعديل"
+                                    : "ملاحظة"}
+                    </strong>
+                    <small>
+                      {fmtDate(e.at, true)}
+                      {e.actorName ? ` · ${e.actorName}` : e.actorRole === "customer" ? " · الزبون" : ""}
+                      {isRole(e.actorRole) ? ` (${ROLE_SHORT[e.actorRole]})` : ""}
+                    </small>
+                    {e.detail && <p dir="auto">{e.detail}</p>}
+                    {e.publicText && (
+                      <p dir="auto" className="h-public">
+                        للزبون: {e.publicText}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
+
+        {can(me, "orders.editAll") && (
+          <section className="card dev-card">
+            <h2>أدوات المطوّر</h2>
+            <details className="fold">
+              <summary>تعديل المنتج والكمية والأسعار</summary>
+              <AdminForm action={editOrderItems} submitLabel="حفظ التفاصيل">
+                <input type="hidden" name="id" value={o.id} />
+                <Field name="productName" label="المنتج">
+                  <input {...f("productName")} defaultValue={o.productName} dir="auto" maxLength={200} />
+                </Field>
+                <div className="grid-2">
+                  <Field name="color" label="اللون">
+                    <input {...f("color")} defaultValue={o.color} dir="auto" maxLength={40} />
+                  </Field>
+                  <Field name="quantity" label="الكمية">
+                    <input {...f("quantity")} defaultValue={o.quantity} inputMode="numeric" />
+                  </Field>
+                  <Field name="unitPrice" label="سعر القطعة">
+                    <input {...f("unitPrice")} defaultValue={o.unitPriceCents / 100} inputMode="decimal" />
+                  </Field>
+                  <Field name="deliveryFee" label="التوصيل">
+                    <input {...f("deliveryFee")} defaultValue={o.deliveryFeeCents / 100} inputMode="decimal" />
+                  </Field>
+                </div>
+                <Field name="total" label="الإجمالي المطلوب تحصيله">
+                  <input {...f("total")} defaultValue={o.totalCents / 100} inputMode="decimal" />
+                </Field>
+              </AdminForm>
+            </details>
+            {can(me, "orders.delete") && (
+              <form action={deleteOrderForever} className="dev-delete">
+                <input type="hidden" name="id" value={o.id} />
+                <p className="a-hint">الحذف نهائي ولا يمكن التراجع عنه. تبقى نسخة منه في سجل التدقيق.</p>
+                <ConfirmDelete label="حذف الطلب نهائياً" />
+              </form>
+            )}
+          </section>
+        )}
       </div>
     </>
   );

@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { getProduct } from "@/lib/db";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "@/app/admin/AdminForm";
@@ -6,7 +6,7 @@ import { updateProduct } from "@/app/admin/actions";
 import { ProductSwitch } from "./ProductSwitch";
 
 export default async function ProductPage() {
-  await requireAdmin();
+  await requirePerm("products.manage");
   const p = await getProduct();
   const faqText = p.faqs.map((f) => `${f.q}\n${f.a}`).join("\n\n");
 

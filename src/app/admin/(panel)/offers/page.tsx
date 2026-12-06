@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { getBundle, getOffers, getProduct, getSettings } from "@/lib/db";
 import { formatMoney, toCents } from "@/lib/content";
 import { OffersEditor } from "@/app/admin/OffersEditor";
@@ -7,7 +7,7 @@ import { f } from "@/app/admin/fieldProps";
 import { updateBundle } from "@/app/admin/actions";
 
 export default async function OffersPage() {
-  await requireAdmin();
+  await requirePerm("products.manage");
   const [offers, product, settings, bundle] = await Promise.all([getOffers(), getProduct(), getSettings(), getBundle()]);
   return (
     <>

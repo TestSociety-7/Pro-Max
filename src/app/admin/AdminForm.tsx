@@ -65,11 +65,14 @@ export function Field({
   label,
   hint,
   children,
+  htmlId,
 }: {
   name: string;
   label: string;
   hint?: string;
   children: React.ReactNode;
+  /** the input's id when it differs from its name (several forms on one page) */
+  htmlId?: string;
 }) {
   // Children come from server components and may arrive lazily, so they are
   // rendered as-is (never cloned). Pages wire id/name/aria via f(name).
@@ -77,7 +80,7 @@ export function Field({
   const err = errors[name];
   return (
     <div className={err ? "a-field has-err" : "a-field"}>
-      <label htmlFor={name}>{label}</label>
+      <label htmlFor={htmlId ?? name}>{label}</label>
       {children}
       {hint && (
         <p className="a-hint" id={`${name}-hint`}>

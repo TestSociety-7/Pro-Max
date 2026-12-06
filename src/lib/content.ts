@@ -130,16 +130,53 @@ export const DEFAULT_PRODUCT: ProductContent = {
   ],
 };
 
-export const ORDER_STATUSES = ["new", "confirmed", "shipped", "delivered", "cancelled"] as const;
+/**
+ * Checkout no longer depends on WhatsApp: the order is saved and confirmed on the site,
+ * and the customer follows it on the tracking page (person's choice, 2026-12-06).
+ * Flip to true to bring back the WhatsApp step (the admin switch then applies again).
+ */
+export const CHECKOUT_WHATSAPP_ENABLED = false;
+export function checkoutUsesWhatsapp(s: { whatsappCheckout: boolean }): boolean {
+  return CHECKOUT_WHATSAPP_ENABLED && s.whatsappCheckout;
+}
+
+export const ORDER_STATUSES = ["new", "confirmed", "preparing", "shipped", "delayed", "delivered", "failed", "cancelled"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   new: "جديد",
   confirmed: "مؤكَّد",
-  shipped: "قيد الشحن",
+  preparing: "قيد التجهيز",
+  shipped: "في الطريق",
+  delayed: "متأخر",
   delivered: "تم التوصيل",
+  failed: "فشل التوصيل",
   cancelled: "ملغي",
 };
+
+/** The normal path of an order, for the progress line (delayed / failed / cancelled are side states). */
+export const STATUS_FLOW: OrderStatus[] = ["new", "confirmed", "preparing", "shipped", "delivered"];
+
+/** Where a side state sits on the progress line. */
+export function flowStep(s: OrderStatus): number {
+  if (s === "delayed" || s === "failed") return STATUS_FLOW.indexOf("shipped");
+  return STATUS_FLOW.indexOf(s);
+}
+
+/** What the customer sees (and is notified with) when their order reaches a status. */
+export const STATUS_CUSTOMER_TEXT: Record<OrderStatus, string> = {
+  new: "استلمنا طلبك وسنؤكده قريباً.",
+  confirmed: "تم قبول طلبك ✅",
+  preparing: "طلبك قيد التجهيز الآن.",
+  shipped: "طلبك في الطريق إليك 🚚",
+  delayed: "نعتذر، تأخر طلبك قليلاً وسيصلك قريباً.",
+  delivered: "تم توصيل طلبك. شكراً لك!",
+  failed: "تعذّر توصيل طلبك. سنتواصل معك لترتيب موعد جديد.",
+  cancelled: "تم إلغاء طلبك.",
+};
+
+/** Statuses a driver may set on an order assigned to them. */
+export const DRIVER_STATUSES: OrderStatus[] = ["preparing", "shipped", "delayed", "delivered", "failed", "cancelled"];
 
 export function isStatus(v: unknown): v is OrderStatus {
   return typeof v === "string" && (ORDER_STATUSES as readonly string[]).includes(v);

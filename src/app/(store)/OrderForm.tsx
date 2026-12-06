@@ -142,6 +142,17 @@ export function OrderForm(p: Props) {
   }, [state]);
 
   useEffect(() => {
+    // remember the order on this phone, so «تتبّع طلبك» can list it later without any account
+    if (state.status === "success" && state.track) {
+      try {
+        const list = JSON.parse(localStorage.getItem("pm_orders") || "[]") as { ref: string; t: string; at: number }[];
+        if (!list.some((x) => x.t === state.track))
+          localStorage.setItem("pm_orders", JSON.stringify([{ ref: state.ref, t: state.track, at: Date.now() }, ...list].slice(0, 20)));
+      } catch {}
+    }
+  }, [state]);
+
+  useEffect(() => {
     if (state.status === "success") successRef.current?.focus();
     if (state.status === "error") {
       const first = FIELD_ORDER.find((f) => state.fieldErrors?.[f]);
@@ -301,6 +312,11 @@ export function OrderForm(p: Props) {
           سنتصل بك على الرقم <bdi dir="ltr">{state.phone}</bdi> لتأكيد الطلب والعنوان
           {p.deliveryEstimate ? `، والتوصيل المتوقع: ${p.deliveryEstimate}.` : "."} ستدفع نقداً عند الاستلام.
         </p>
+        {state.track && (
+          <a className="btn btn-primary btn-block track-cta" href={`/track/${state.track}`}>
+            تتبّع طلبك وفعّل الإشعارات
+          </a>
+        )}
         {state.ref && <p className="muted">احتفظ برقم الطلب في حال احتجت للتواصل معنا.</p>}
         <button
           type="button"

@@ -1,0 +1,65 @@
+"use client";
+
+import { useState } from "react";
+import { EMPLOYEE_PERMS, ROLE_LABEL, type Role } from "@/lib/roles";
+import { Field } from "./AdminForm";
+import { f } from "./fieldProps";
+
+/** Name, username, password, role (+ the employee's permission switches). */
+export function AccountFields({
+  roles,
+  initial,
+  idPrefix = "",
+}: {
+  roles: Role[];
+  initial?: { name: string; username: string; role: Role; perms: string[]; active: boolean };
+  idPrefix?: string;
+}) {
+  const [role, setRole] = useState<Role>(initial?.role ?? (roles.includes("employee") ? "employee" : roles[0]));
+  const id = (k: string) => ({ ...f(k), id: `${idPrefix}${k}` });
+  return (
+    <>
+      <div className="grid-2">
+        <Field name="name" htmlId={`${idPrefix}name`} label="الاسم">
+          <input {...id("name")} defaultValue={initial?.name} dir="auto" maxLength={60} autoComplete="off" />
+        </Field>
+        <Field name="username" htmlId={`${idPrefix}username`} label="اسم المستخدم" hint="أحرف إنجليزية صغيرة وأرقام، يُستخدم لتسجيل الدخول.">
+          <input {...id("username")} defaultValue={initial?.username} dir="ltr" maxLength={32} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" />
+        </Field>
+        <Field name="password" htmlId={`${idPrefix}password`} label={initial ? "كلمة مرور جديدة (اختياري)" : "كلمة المرور"} hint={initial ? "اتركها فارغة لإبقاء كلمة المرور الحالية." : "8 أحرف على الأقل."}>
+          <input {...id("password")} type="password" dir="ltr" autoComplete="new-password" maxLength={200} />
+        </Field>
+        <Field name="role" htmlId={`${idPrefix}role`} label="الدور">
+          <select {...id("role")} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            {roles.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABEL[r]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      {role === "employee" && (
+        <fieldset className="perm-grid">
+          <legend>صلاحيات الموظف</legend>
+          {EMPLOYEE_PERMS.map((p) => (
+            <label key={p.key} className="switch">
+              <input type="checkbox" name="perms" value={p.key} defaultChecked={initial ? initial.perms.includes(p.key) : p.key === "orders.view"} />
+              <span aria-hidden />
+              {p.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {role === "driver" && <p className="a-hint">السائق يرى فقط الطلبات المُسندة إليه، ولا يصل لأي إدارة.</p>}
+      {role === "owner" && <p className="a-hint">المالك يدير كل شيء ما عدا الحذف النهائي للطلبات.</p>}
+      {initial && (
+        <label className="switch" style={{ marginTop: 8 }}>
+          <input type="checkbox" name="active" defaultChecked={initial.active} />
+          <span aria-hidden />
+          الحساب فعّال (عند الإيقاف يُسجَّل خروجه فوراً)
+        </label>
+      )}
+    </>
+  );
+}

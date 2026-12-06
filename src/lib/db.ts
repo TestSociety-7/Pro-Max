@@ -47,6 +47,14 @@ export function resolveDbConfig(): DbConfig {
   const env = process.env;
   const keys = Object.keys(env);
 
+  // 0. Preview deployments can use their own copy of the database (set PREVIEW_DATABASE_URL
+  //    for the Preview environment only), so testing never touches live orders.
+  if (env.VERCEL_ENV === "preview" && env.PREVIEW_DATABASE_URL) {
+    const u = env.PREVIEW_DATABASE_URL;
+    if (isPg(u)) return { kind: "postgres", url: u, source: "PREVIEW_DATABASE_URL" };
+    if (isLibsql(u)) return { kind: "libsql", url: u, authToken: env.PREVIEW_DATABASE_AUTH_TOKEN || undefined, source: "PREVIEW_DATABASE_URL" };
+  }
+
   // 1. Explicit
   if (isPg(env.DATABASE_URL)) return { kind: "postgres", url: env.DATABASE_URL!, source: "DATABASE_URL" };
   if (env.DATABASE_URL && (isLibsql(env.DATABASE_URL) || env.DATABASE_URL.startsWith("file:")))
@@ -94,6 +102,8 @@ async function makeStore(): Promise<Store> {
       // the next request opens a fresh one instead of failing on a dead socket
       // (that failure used to sign the admin out every few hours).
       idle_timeout: 20,
+      // "already exists, skipping" notices from the startup checks are not errors
+      onnotice: () => {},
     });
     return {
       kind: "postgres",
@@ -179,6 +189,59 @@ async function migrate(s: Store) {
       created_at TEXT NOT NULL
     )`,
   ];
+  // staff accounts, order history, audit log and customer notifications (all additive:
+  // the live site keeps working on the same database before and after this code ships)
+  stmts.push(
+    `CREATE TABLE IF NOT EXISTS staff_users (
+      id ${pk},
+      name TEXT NOT NULL,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      perms TEXT NOT NULL DEFAULT '[]',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS order_events (
+      id ${pk},
+      order_id INTEGER NOT NULL,
+      at TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT '',
+      actor_id INTEGER NOT NULL DEFAULT 0,
+      actor_name TEXT NOT NULL DEFAULT '',
+      actor_role TEXT NOT NULL DEFAULT '',
+      public_text TEXT NOT NULL DEFAULT '',
+      detail TEXT NOT NULL DEFAULT ''
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_order_events ON order_events(order_id, id)`,
+    `CREATE TABLE IF NOT EXISTS audit_log (
+      id ${pk},
+      at TEXT NOT NULL,
+      actor_id INTEGER NOT NULL DEFAULT 0,
+      actor_name TEXT NOT NULL DEFAULT '',
+      actor_role TEXT NOT NULL DEFAULT '',
+      action TEXT NOT NULL,
+      target TEXT NOT NULL DEFAULT '',
+      detail TEXT NOT NULL DEFAULT '',
+      ip TEXT NOT NULL DEFAULT ''
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at)`,
+    `CREATE TABLE IF NOT EXISTS customer_push_subs (
+      endpoint TEXT PRIMARY KEY,
+      order_id INTEGER NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_customer_push ON customer_push_subs(order_id)`,
+    `CREATE TABLE IF NOT EXISTS rate_hits (
+      id ${pk},
+      hit_key TEXT NOT NULL,
+      hit_at ${big} NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_rate_hits ON rate_hits(hit_key, hit_at)`,
+  );
   for (const q of stmts) await s.query(q);
   // the exact WhatsApp message of each order, for the admin's copy button
   // and whether WhatsApp opened after checkout (wa_track = 1 for orders placed since this was saved)
@@ -186,16 +249,32 @@ async function migrate(s: Store) {
     ["wa_text", "TEXT NOT NULL DEFAULT ''"],
     ["wa_track", "INTEGER NOT NULL DEFAULT 0"],
     ["wa_opened_at", "TEXT NOT NULL DEFAULT ''"],
+    // secure tracking link for the customer (random, unguessable)
+    ["track_token", "TEXT NOT NULL DEFAULT ''"],
+    ["driver_id", "INTEGER NOT NULL DEFAULT 0"],
+    ["driver_accepted_at", "TEXT NOT NULL DEFAULT ''"],
+    ["delivery_note", "TEXT NOT NULL DEFAULT ''"],
+    ["fail_reason", "TEXT NOT NULL DEFAULT ''"],
+    ["payment_method", "TEXT NOT NULL DEFAULT 'cod'"],
   ];
+  await addColumns(s, "orders", added);
+  // which account a sign-in / a phone with notifications belongs to ('' = the main developer login)
+  await addColumns(s, "admin_sessions", [["user_id", "TEXT NOT NULL DEFAULT ''"]]);
+  await addColumns(s, "push_subs", [["user_id", "TEXT NOT NULL DEFAULT ''"]]);
+  await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_track ON orders(track_token)`);
+  await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_driver ON orders(driver_id, status)`);
+}
+
+async function addColumns(s: Store, table: string, cols: string[][]) {
   if (s.kind === "postgres") {
-    for (const [c, t] of added) await s.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS ${c} ${t}`);
+    for (const [c, t] of cols) await s.query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${c} ${t}`);
   } else {
-    const cols = await s.query(`PRAGMA table_info(orders)`);
-    for (const [c, t] of added) if (!cols.some((x) => x.name === c)) await s.query(`ALTER TABLE orders ADD COLUMN ${c} ${t}`);
+    const have = await s.query(`PRAGMA table_info(${table})`);
+    for (const [c, t] of cols) if (!have.some((x) => x.name === c)) await s.query(`ALTER TABLE ${table} ADD COLUMN ${c} ${t}`);
   }
 }
 
-async function db(): Promise<Store> {
+export async function db(): Promise<Store> {
   if (!store) store = await makeStore();
   const s = store;
   if (!ready) {
@@ -327,6 +406,14 @@ export type Order = {
   waText: string;
   /** "unknown" = order from before this was tracked (or WhatsApp checkout off) */
   waStatus: "opened" | "not_opened" | "unknown";
+  /** secret part of the customer's tracking link ("" until first needed for old orders) */
+  trackToken: string;
+  /** assigned driver account (0 = none) */
+  driverId: number;
+  driverAcceptedAt: string;
+  deliveryNote: string;
+  failReason: string;
+  paymentMethod: string;
 };
 
 function rowToOrder(r: Record<string, unknown>): Order {
@@ -351,6 +438,12 @@ function rowToOrder(r: Record<string, unknown>): Order {
     adminNote: String(r.admin_note ?? ""),
     waText: String(r.wa_text ?? ""),
     waStatus: r.wa_opened_at ? "opened" : Number(r.wa_track) === 1 ? "not_opened" : "unknown",
+    trackToken: String(r.track_token ?? ""),
+    driverId: Number(r.driver_id ?? 0) || 0,
+    driverAcceptedAt: String(r.driver_accepted_at ?? ""),
+    deliveryNote: String(r.delivery_note ?? ""),
+    failReason: String(r.fail_reason ?? ""),
+    paymentMethod: String(r.payment_method ?? "cod") || "cod",
   };
 }
 
@@ -363,11 +456,14 @@ function makeRef(): string {
   return `PM-${s}`;
 }
 
-export type NewOrder = Omit<Order, "id" | "ref" | "createdAt" | "status" | "statusUpdatedAt" | "adminNote" | "waText" | "waStatus"> & {
+type ServerFields = "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod";
+export type NewOrder = Omit<Order, "id" | "ref" | "createdAt" | "status" | "statusUpdatedAt" | "adminNote" | "waText" | "waStatus" | ServerFields> & {
   waText?: string;
   /** WhatsApp checkout is on, so whether it opens is recorded */
   waTrack?: boolean;
   idempotencyKey: string;
+  /** set when staff add the order from the admin */
+  createdBy?: { name: string; role: string };
 };
 
 /**
@@ -385,8 +481,8 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
     try {
       const rows = await c.query(
         `INSERT INTO orders (ref, idempotency_key, created_at, customer_name, phone, address, area, note, color,
-                quantity, unit_price_cents, delivery_fee_cents, total_cents, currency, product_name, status, status_updated_at, wa_text, wa_track)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?) RETURNING *`,
+                quantity, unit_price_cents, delivery_fee_cents, total_cents, currency, product_name, status, status_updated_at, wa_text, wa_track, track_token)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?) RETURNING *`,
         [
           ref,
           o.idempotencyKey,
@@ -406,9 +502,15 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
           now,
           o.waText ?? "",
           o.waTrack ? 1 : 0,
+          randomBytes(24).toString("base64url"),
         ],
       );
-      return { order: rowToOrder(rows[0]), duplicate: false };
+      const order = rowToOrder(rows[0]);
+      await c.query(
+        "INSERT INTO order_events (order_id, at, kind, status, actor_name, actor_role, public_text) VALUES (?, ?, 'created', 'new', ?, ?, ?)",
+        [order.id, now, o.createdBy?.name ?? "", o.createdBy ? o.createdBy.role : "customer", "استلمنا طلبك وسنؤكده قريباً."],
+      ).catch((e) => console.error("order event", e));
+      return { order, duplicate: false };
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
       const again = await c.query("SELECT * FROM orders WHERE idempotency_key = ?", [o.idempotencyKey]);
@@ -433,9 +535,13 @@ export async function countWhatsappNotOpened(): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-export async function listOrders(opts: { status?: OrderStatus | "all"; q?: string; limit?: number; waMissing?: boolean }) {
+export async function listOrders(opts: { status?: OrderStatus | "all"; q?: string; limit?: number; waMissing?: boolean; driverId?: number }) {
   const where: string[] = [];
   const args: (string | number)[] = [];
+  if (opts.driverId) {
+    where.push("driver_id = ?");
+    args.push(opts.driverId);
+  }
   if (opts.waMissing) where.push("wa_track = 1 AND wa_opened_at = ''");
   if (opts.status && opts.status !== "all") {
     where.push("status = ?");
@@ -500,34 +606,43 @@ export async function updateOrderStatus(id: number, status: OrderStatus, adminNo
 export async function deleteOrders(ids: number[]) {
   const clean = ids.filter((n) => Number.isInteger(n) && n > 0).slice(0, 100);
   if (!clean.length) return;
-  await (await db()).query(`DELETE FROM orders WHERE id IN (${clean.map(() => "?").join(",")})`, clean);
+  const c = await db();
+  const marks = clean.map(() => "?").join(",");
+  await c.query(`DELETE FROM orders WHERE id IN (${marks})`, clean);
+  await c.query(`DELETE FROM customer_push_subs WHERE order_id IN (${marks})`, clean);
 }
 
 /* --------------------------- admin sessions ---------------------------- */
 // Each login gets a random id stored here, so logging out (or "sign out everywhere")
 // really ends the session on the server, not just in the browser.
 
-export async function createAdminSession(id: string, expiresAt: number, agent: string) {
+export async function createAdminSession(id: string, expiresAt: number, agent: string, userId = "") {
   const c = await db();
   const now = Date.now();
   await c.query("DELETE FROM admin_sessions WHERE expires_at < ?", [now]);
-  await c.query("INSERT INTO admin_sessions (id, created_at, expires_at, last_seen, agent) VALUES (?, ?, ?, ?, ?)", [
+  await c.query("INSERT INTO admin_sessions (id, created_at, expires_at, last_seen, agent, user_id) VALUES (?, ?, ?, ?, ?, ?)", [
     id,
     now,
     expiresAt,
     now,
     agent.slice(0, 160),
+    userId,
   ]);
 }
 
-export async function adminSessionValid(id: string): Promise<boolean> {
+/** The account of a live session ("" = main developer login), or null when it ended. */
+export async function adminSessionUser(id: string): Promise<string | null> {
   const c = await db();
   const now = Date.now();
-  const rows = await c.query("SELECT last_seen FROM admin_sessions WHERE id = ? AND expires_at > ?", [id, now]);
-  if (!rows.length) return false;
+  const rows = await c.query("SELECT last_seen, user_id FROM admin_sessions WHERE id = ? AND expires_at > ?", [id, now]);
+  if (!rows.length) return null;
   // remember activity at most once a minute
   if (now - Number(rows[0].last_seen) > 60_000) await c.query("UPDATE admin_sessions SET last_seen = ? WHERE id = ?", [now, id]);
-  return true;
+  return String(rows[0].user_id ?? "");
+}
+
+export async function deleteUserSessions(userId: string) {
+  await (await db()).query("DELETE FROM admin_sessions WHERE user_id = ?", [userId]);
 }
 
 export async function deleteAdminSession(id: string) {
@@ -592,11 +707,11 @@ export async function getVapidKeys(create: () => { publicKey: string; privateKey
   return (await readContent("vapid")) as { publicKey: string; privateKey: string };
 }
 
-export async function savePushSub(endpoint: string, data: string) {
+export async function savePushSub(endpoint: string, data: string, userId = "") {
   await (await db()).query(
-    `INSERT INTO push_subs (endpoint, data, created_at) VALUES (?, ?, ?)
-     ON CONFLICT (endpoint) DO UPDATE SET data = excluded.data`,
-    [endpoint, data, new Date().toISOString()],
+    `INSERT INTO push_subs (endpoint, data, created_at, user_id) VALUES (?, ?, ?, ?)
+     ON CONFLICT (endpoint) DO UPDATE SET data = excluded.data, user_id = excluded.user_id`,
+    [endpoint, data, new Date().toISOString(), userId],
   );
 }
 
@@ -604,9 +719,9 @@ export async function deletePushSub(endpoint: string) {
   await (await db()).query("DELETE FROM push_subs WHERE endpoint = ?", [endpoint]);
 }
 
-export async function listPushSubs(): Promise<{ endpoint: string; data: string }[]> {
-  const rows = await (await db()).query("SELECT endpoint, data FROM push_subs");
-  return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data) }));
+export async function listPushSubs(): Promise<{ endpoint: string; data: string; userId: string }[]> {
+  const rows = await (await db()).query("SELECT endpoint, data, user_id FROM push_subs");
+  return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data), userId: String(r.user_id ?? "") }));
 }
 
 // ---- live visitors -------------------------------------------------------

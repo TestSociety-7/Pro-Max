@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { getRack } from "@/lib/db";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "@/app/admin/AdminForm";
@@ -6,7 +6,7 @@ import { updateRack } from "@/app/admin/actions";
 import { ProductSwitch } from "../ProductSwitch";
 
 export default async function RackPage() {
-  await requireAdmin();
+  await requirePerm("products.manage");
   const r = await getRack();
 
   return (

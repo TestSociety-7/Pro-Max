@@ -1,0 +1,394 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { db, getOrder, type Order } from "./db";
+import type { OrderStatus } from "./content";
+import { isRole, type Role } from "./roles";
+
+// Staff accounts, order history (status timeline), driver assignments,
+// the audit log, customer tracking and customer notification subscriptions.
+
+type Row = Record<string, unknown>;
+const nowIso = () => new Date().toISOString();
+
+/* ------------------------------ staff ---------------------------------- */
+
+export type StaffUser = {
+  id: number;
+  name: string;
+  username: string;
+  role: Role;
+  perms: string[];
+  active: boolean;
+  createdAt: string;
+};
+type StaffRow = StaffUser & { passwordHash: string };
+
+function rowToStaff(r: Row): StaffRow {
+  let perms: string[] = [];
+  try {
+    const p = JSON.parse(String(r.perms ?? "[]"));
+    if (Array.isArray(p)) perms = p.filter((x) => typeof x === "string");
+  } catch {}
+  const role = String(r.role);
+  return {
+    id: Number(r.id),
+    name: String(r.name),
+    username: String(r.username),
+    role: isRole(role) ? role : "employee",
+    perms,
+    active: Number(r.active) === 1,
+    createdAt: String(r.created_at),
+    passwordHash: String(r.password_hash),
+  };
+}
+const strip = ({ passwordHash: _p, ...u }: StaffRow): StaffUser => u;
+
+export const USERNAME_RE = /^[a-z0-9._-]{3,32}$/;
+/** Reserved for the main (developer) login that uses ADMIN_PASSWORD_HASH. */
+export const MAIN_USERNAME = "admin";
+
+export async function listStaff(): Promise<StaffUser[]> {
+  const rows = await (await db()).query("SELECT * FROM staff_users ORDER BY id ASC");
+  return rows.map((r) => strip(rowToStaff(r)));
+}
+
+export async function getStaff(id: number): Promise<StaffUser | null> {
+  if (!Number.isInteger(id) || id < 1) return null;
+  const rows = await (await db()).query("SELECT * FROM staff_users WHERE id = ?", [id]);
+  return rows.length ? strip(rowToStaff(rows[0])) : null;
+}
+
+/** With the password hash, for signing in only. */
+export async function findStaffForLogin(username: string): Promise<StaffRow | null> {
+  const rows = await (await db()).query("SELECT * FROM staff_users WHERE username = ?", [username.toLowerCase()]);
+  return rows.length ? rowToStaff(rows[0]) : null;
+}
+
+export async function createStaff(u: { name: string; username: string; passwordHash: string; role: Role; perms: string[] }): Promise<number> {
+  const now = nowIso();
+  const rows = await (await db()).query(
+    `INSERT INTO staff_users (name, username, password_hash, role, perms, active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?) RETURNING id`,
+    [u.name, u.username.toLowerCase(), u.passwordHash, u.role, JSON.stringify(u.perms), now, now],
+  );
+  return Number(rows[0].id);
+}
+
+export async function updateStaff(id: number, u: { name: string; username: string; role: Role; perms: string[]; active: boolean; passwordHash?: string }) {
+  const c = await db();
+  await c.query("UPDATE staff_users SET name = ?, username = ?, role = ?, perms = ?, active = ?, updated_at = ? WHERE id = ?", [
+    u.name,
+    u.username.toLowerCase(),
+    u.role,
+    JSON.stringify(u.perms),
+    u.active ? 1 : 0,
+    nowIso(),
+    id,
+  ]);
+  if (u.passwordHash) await c.query("UPDATE staff_users SET password_hash = ? WHERE id = ?", [u.passwordHash, id]);
+}
+
+export async function deleteStaff(id: number) {
+  const c = await db();
+  await c.query("DELETE FROM staff_users WHERE id = ?", [id]);
+  await c.query("DELETE FROM admin_sessions WHERE user_id = ?", [String(id)]);
+  await c.query("DELETE FROM push_subs WHERE user_id = ?", [String(id)]);
+}
+
+export async function listDrivers(): Promise<StaffUser[]> {
+  return (await listStaff()).filter((u) => u.role === "driver");
+}
+
+/* ------------------------------ audit ---------------------------------- */
+
+export type Actor = { id: number; name: string; role: string; ip?: string };
+
+export async function audit(actor: Actor, action: string, target = "", detail = "") {
+  try {
+    await (await db()).query(
+      "INSERT INTO audit_log (at, actor_id, actor_name, actor_role, action, target, detail, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [nowIso(), actor.id, actor.name.slice(0, 80), actor.role, action.slice(0, 60), target.slice(0, 120), detail.slice(0, 4000), (actor.ip ?? "").slice(0, 40)],
+    );
+  } catch (e) {
+    console.error("audit log write failed", e);
+  }
+}
+
+export type AuditEntry = { id: number; at: string; actorName: string; actorRole: string; action: string; target: string; detail: string };
+
+export async function listAudit(opts: { q?: string; limit?: number }): Promise<AuditEntry[]> {
+  const args: (string | number)[] = [];
+  let where = "";
+  const q = opts.q?.trim().replace(/[%_]/g, "");
+  if (q) {
+    where = "WHERE actor_name LIKE ? OR action LIKE ? OR target LIKE ? OR detail LIKE ?";
+    args.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  args.push(Math.min(Math.max(opts.limit ?? 200, 1), 1000));
+  const rows = await (await db()).query(`SELECT * FROM audit_log ${where} ORDER BY id DESC LIMIT ?`, args);
+  return rows.map((r) => ({
+    id: Number(r.id),
+    at: String(r.at),
+    actorName: String(r.actor_name),
+    actorRole: String(r.actor_role),
+    action: String(r.action),
+    target: String(r.target),
+    detail: String(r.detail),
+  }));
+}
+
+/* --------------------------- order history ------------------------------ */
+
+export type OrderEvent = {
+  id: number;
+  at: string;
+  kind: string; // created | status | assign | accept | note | edit | message | remind
+  status: string;
+  actorName: string;
+  actorRole: string;
+  /** shown to the customer on the tracking page ("" = staff only) */
+  publicText: string;
+  detail: string;
+};
+
+function rowToEvent(r: Row): OrderEvent {
+  return {
+    id: Number(r.id),
+    at: String(r.at),
+    kind: String(r.kind),
+    status: String(r.status ?? ""),
+    actorName: String(r.actor_name ?? ""),
+    actorRole: String(r.actor_role ?? ""),
+    publicText: String(r.public_text ?? ""),
+    detail: String(r.detail ?? ""),
+  };
+}
+
+export async function addOrderEvent(orderId: number, e: { kind: string; status?: string; actor?: Actor; publicText?: string; detail?: string }) {
+  await (await db()).query(
+    "INSERT INTO order_events (order_id, at, kind, status, actor_id, actor_name, actor_role, public_text, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [
+      orderId,
+      nowIso(),
+      e.kind,
+      e.status ?? "",
+      e.actor?.id ?? 0,
+      e.actor?.name ?? "",
+      e.actor?.role ?? "",
+      (e.publicText ?? "").slice(0, 600),
+      (e.detail ?? "").slice(0, 2000),
+    ],
+  );
+}
+
+export async function listOrderEvents(orderId: number, publicOnly = false): Promise<OrderEvent[]> {
+  const rows = await (await db()).query(
+    `SELECT * FROM order_events WHERE order_id = ? ${publicOnly ? "AND public_text <> ''" : ""} ORDER BY id ASC`,
+    [orderId],
+  );
+  return rows.map(rowToEvent);
+}
+
+/* ----------------------------- order changes ---------------------------- */
+
+/** Change the status; returns false when nothing changed. Final states stay final unless forced by a manager. */
+export async function setStatus(orderId: number, status: OrderStatus, fields: { failReason?: string } = {}) {
+  const c = await db();
+  const now = nowIso();
+  if (status === "failed") {
+    await c.query("UPDATE orders SET status = ?, status_updated_at = ?, fail_reason = ? WHERE id = ?", [status, now, fields.failReason ?? "", orderId]);
+  } else {
+    await c.query("UPDATE orders SET status = ?, status_updated_at = ? WHERE id = ?", [status, now, orderId]);
+  }
+}
+
+export async function setAdminNote(orderId: number, note: string) {
+  await (await db()).query("UPDATE orders SET admin_note = ? WHERE id = ?", [note, orderId]);
+}
+
+export async function setDeliveryNote(orderId: number, note: string) {
+  await (await db()).query("UPDATE orders SET delivery_note = ? WHERE id = ?", [note, orderId]);
+}
+
+export async function assignDriver(orderId: number, driverId: number) {
+  await (await db()).query("UPDATE orders SET driver_id = ?, driver_accepted_at = '' WHERE id = ?", [driverId, orderId]);
+}
+
+export async function acceptAssignment(orderId: number, driverId: number): Promise<boolean> {
+  const rows = await (await db()).query(
+    "UPDATE orders SET driver_accepted_at = ? WHERE id = ? AND driver_id = ? AND driver_accepted_at = '' RETURNING id",
+    [nowIso(), orderId, driverId],
+  );
+  return rows.length > 0;
+}
+
+/** Customer details any permitted staff member may correct. */
+export async function updateCustomerInfo(orderId: number, f: { customerName: string; phone: string; address: string; area: string; note: string }) {
+  // the saved WhatsApp text no longer matches, so it is rebuilt from the order next time
+  await (await db()).query("UPDATE orders SET customer_name = ?, phone = ?, address = ?, area = ?, note = ?, wa_text = '' WHERE id = ?", [
+    f.customerName,
+    f.phone,
+    f.address,
+    f.area,
+    f.note,
+    orderId,
+  ]);
+}
+
+/** Developer: product, quantity and prices too. */
+export async function updateOrderItems(orderId: number, f: { productName: string; color: string; quantity: number; unitPriceCents: number; deliveryFeeCents: number; totalCents: number }) {
+  await (await db()).query(
+    "UPDATE orders SET product_name = ?, color = ?, quantity = ?, unit_price_cents = ?, delivery_fee_cents = ?, total_cents = ?, wa_text = '' WHERE id = ?",
+    [f.productName, f.color, f.quantity, f.unitPriceCents, f.deliveryFeeCents, f.totalCents, orderId],
+  );
+}
+
+export async function deleteOrderEvents(orderIds: number[]) {
+  const clean = orderIds.filter((n) => Number.isInteger(n) && n > 0);
+  if (!clean.length) return;
+  await (await db()).query(`DELETE FROM order_events WHERE order_id IN (${clean.map(() => "?").join(",")})`, clean);
+}
+
+/* ------------------------------ drivers -------------------------------- */
+
+export type DriverStats = { driverId: number; open: number; delivered: number; failed: number };
+
+export async function driverStats(): Promise<DriverStats[]> {
+  const rows = await (await db()).query(
+    "SELECT driver_id, status, COUNT(*) AS n FROM orders WHERE driver_id > 0 GROUP BY driver_id, status",
+  );
+  const map = new Map<number, DriverStats>();
+  for (const r of rows) {
+    const id = Number(r.driver_id);
+    const s = map.get(id) ?? { driverId: id, open: 0, delivered: 0, failed: 0 };
+    const n = Number(r.n);
+    if (r.status === "delivered") s.delivered += n;
+    else if (r.status === "failed") s.failed += n;
+    else if (r.status !== "cancelled") s.open += n;
+    map.set(id, s);
+  }
+  return [...map.values()];
+}
+
+/** For the driver's live refresh: a fingerprint of what is assigned to them. */
+export async function driverFingerprint(driverId: number): Promise<string> {
+  const rows = await (await db()).query("SELECT id, status FROM orders WHERE driver_id = ? ORDER BY id", [driverId]);
+  return rows.map((r) => `${r.id}:${r.status}`).join(",");
+}
+
+/* ------------------------------ tracking ------------------------------- */
+
+export const TRACK_TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
+
+export async function orderByToken(token: string): Promise<Order | null> {
+  if (!TRACK_TOKEN_RE.test(token)) return null;
+  const rows = await (await db()).query("SELECT id FROM orders WHERE track_token = ?", [token]);
+  return rows.length ? getOrder(Number(rows[0].id)) : null;
+}
+
+const digits = (p: string) => p.replace(/\D/g, "").replace(/^(972|970)/, "0").replace(/^0+/, "");
+
+/** Order number + phone (what the customer already has) → the tracking token. Old orders get one now. */
+export async function tokenForRefAndPhone(ref: string, phone: string): Promise<string | null> {
+  const clean = ref.trim().toUpperCase().replace(/\s/g, "");
+  const r = /^PM-[A-Z0-9]{6}$/.test(clean) ? clean : /^[A-Z0-9]{6}$/.test(clean) ? `PM-${clean}` : "";
+  if (!r) return null;
+  const c = await db();
+  const rows = await c.query("SELECT id, phone, track_token FROM orders WHERE ref = ?", [r]);
+  if (!rows.length) return null;
+  const want = digits(phone);
+  if (want.length < 6 || digits(String(rows[0].phone)) !== want) return null;
+  let token = String(rows[0].track_token ?? "");
+  if (!TRACK_TOKEN_RE.test(token)) {
+    token = randomBytes(24).toString("base64url");
+    await c.query("UPDATE orders SET track_token = ? WHERE id = ? AND track_token = ''", [token, Number(rows[0].id)]);
+    const again = await c.query("SELECT track_token FROM orders WHERE id = ?", [Number(rows[0].id)]);
+    token = String(again[0].track_token);
+  }
+  return token;
+}
+
+/** A tiny fingerprint so the tracking page only reloads when something changed. */
+export async function trackVersion(orderId: number): Promise<string> {
+  const c = await db();
+  const o = await c.query("SELECT status, status_updated_at FROM orders WHERE id = ?", [orderId]);
+  const e = await c.query("SELECT MAX(id) AS m FROM order_events WHERE order_id = ? AND public_text <> ''", [orderId]);
+  if (!o.length) return "gone";
+  return `${o[0].status}|${o[0].status_updated_at}|${Number(e[0]?.m ?? 0)}`;
+}
+
+/* ------------------------ customer notifications ----------------------- */
+
+export async function saveCustomerSub(orderId: number, endpoint: string, data: string): Promise<boolean> {
+  const c = await db();
+  const n = await c.query("SELECT COUNT(*) AS n FROM customer_push_subs WHERE order_id = ?", [orderId]);
+  const exists = await c.query("SELECT 1 FROM customer_push_subs WHERE endpoint = ?", [endpoint]);
+  if (!exists.length && Number(n[0]?.n ?? 0) >= 5) return false; // a few devices per order at most
+  await c.query(
+    `INSERT INTO customer_push_subs (endpoint, order_id, data, created_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (endpoint) DO UPDATE SET order_id = excluded.order_id, data = excluded.data`,
+    [endpoint, orderId, data, nowIso()],
+  );
+  return true;
+}
+
+export async function deleteCustomerSub(endpoint: string, orderId: number) {
+  await (await db()).query("DELETE FROM customer_push_subs WHERE endpoint = ? AND order_id = ?", [endpoint, orderId]);
+}
+
+export async function listCustomerSubs(orderId: number): Promise<{ endpoint: string; data: string }[]> {
+  const rows = await (await db()).query("SELECT endpoint, data FROM customer_push_subs WHERE order_id = ?", [orderId]);
+  return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data) }));
+}
+
+export async function removeCustomerSubByEndpoint(endpoint: string) {
+  await (await db()).query("DELETE FROM customer_push_subs WHERE endpoint = ?", [endpoint]);
+}
+
+/* ------------------------------ throttling ----------------------------- */
+
+/** Shared, database-backed rate limit (works across serverless instances). */
+export async function rateLimited(key: string, max: number, windowMs: number): Promise<boolean> {
+  const c = await db();
+  const now = Date.now();
+  const since = now - windowMs;
+  if (Math.random() < 0.05) await c.query("DELETE FROM rate_hits WHERE hit_at < ?", [now - 24 * 3600_000]);
+  const rows = await c.query("SELECT COUNT(*) AS n FROM rate_hits WHERE hit_key = ? AND hit_at >= ?", [key, since]);
+  if (Number(rows[0]?.n ?? 0) >= max) return true;
+  await c.query("INSERT INTO rate_hits (hit_key, hit_at) VALUES (?, ?)", [key, now]);
+  return false;
+}
+
+/* ------------------------------ customers ------------------------------ */
+
+export type CustomerSummary = { phone: string; name: string; orders: number; deliveredCents: number; openOrders: number; lastAt: string; area: string; currency: string };
+
+export async function listCustomers(q = ""): Promise<CustomerSummary[]> {
+  const rows = await (await db()).query(
+    "SELECT customer_name, phone, area, status, total_cents, currency, created_at FROM orders ORDER BY created_at ASC",
+  );
+  const map = new Map<string, CustomerSummary>();
+  for (const r of rows) {
+    const key = digits(String(r.phone)) || String(r.phone);
+    const c = map.get(key) ?? { phone: String(r.phone), name: "", orders: 0, deliveredCents: 0, openOrders: 0, lastAt: "", area: "", currency: String(r.currency) };
+    c.name = String(r.customer_name);
+    c.phone = String(r.phone);
+    c.area = String(r.area ?? "");
+    c.lastAt = String(r.created_at);
+    c.orders++;
+    if (r.status === "delivered") c.deliveredCents += Number(r.total_cents);
+    else if (r.status !== "cancelled" && r.status !== "failed") c.openOrders++;
+    map.set(key, c);
+  }
+  let list = [...map.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  const t = q.trim();
+  if (t) list = list.filter((c) => c.name.includes(t) || c.phone.replace(/\D/g, "").includes(t.replace(/\D/g, "") || "\u0000") || c.area.includes(t));
+  return list;
+}
+
+/* ------------------------------- reports ------------------------------- */
+
+export async function ordersSince(iso: string): Promise<{ createdAt: string; status: string; totalCents: number; productName: string }[]> {
+  const rows = await (await db()).query("SELECT created_at, status, total_cents, product_name FROM orders WHERE created_at >= ?", [iso]);
+  return rows.map((r) => ({ createdAt: String(r.created_at), status: String(r.status), totalCents: Number(r.total_cents), productName: String(r.product_name) }));
+}

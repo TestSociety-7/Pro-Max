@@ -1,7 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
-import { customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee } from "@/lib/content";
+import { customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
 import { OrderForm } from "./OrderForm";
 import { ColorShowcase, RevealController, StickyOrder } from "./client";
 import { ProductPicture } from "./ProductPicture";
@@ -528,7 +528,7 @@ export default async function Home() {
                 offers={offerViews}
                 saladOpen={saladOpen}
                 rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: rack.includesDelivery } : null}
-                whatsappCheckout={settings.whatsappCheckout && whatsapp.length >= 8}
+                whatsappCheckout={checkoutUsesWhatsapp(settings) && whatsapp.length >= 8}
                 bundle={bundleView ? { title: bundleView.title, priceCents: bundleView.priceCents, includesDelivery: bundleView.includesDelivery } : null}
                 extras={extraViews.map((v) => ({
                   id: v.x.id,
@@ -565,6 +565,9 @@ export default async function Home() {
           </svg>
           <span>تابعنا على إنستغرام</span>
           <span dir="ltr" className="footer-ig-handle">@p.max.co00</span>
+        </a>
+        <a className="footer-track" href="/track">
+          تتبّع طلبك
         </a>
         <p className="muted">
           © {new Date().getFullYear()} {settings.storeName}

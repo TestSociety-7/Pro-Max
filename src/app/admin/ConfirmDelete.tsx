@@ -10,11 +10,16 @@ export function ConfirmDelete({ label = "حذف الطلب" }: { label?: string 
   const { pending } = useFormStatus();
   return (
     <button
-      type={armed ? "submit" : "button"}
+      // always a plain button: the form is sent only on the second tap
+      // (switching it to type="submit" could send the form on the first tap)
+      type="button"
       className={`a-btn a-btn-danger${armed ? " armed" : ""}`}
       disabled={pending}
-      onClick={() => {
-        if (armed) return;
+      onClick={(e) => {
+        if (armed) {
+          e.currentTarget.form?.requestSubmit();
+          return;
+        }
         setArmed(true);
         setTimeout(() => setArmed(false), 4000);
       }}

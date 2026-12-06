@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { getCustomProducts } from "@/lib/db";
 import { ProductEditor } from "../../../../ProductEditor";
 import { ConfirmDelete } from "../../../../ConfirmDelete";
@@ -7,7 +7,7 @@ import { deleteCustomProduct } from "../../../../actions";
 import { ProductSwitch } from "../../ProductSwitch";
 
 export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ added?: string }> }) {
-  await requireAdmin();
+  await requirePerm("products.manage");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const p = (await getCustomProducts()).find((x) => x.id === id);
   if (!p) notFound();

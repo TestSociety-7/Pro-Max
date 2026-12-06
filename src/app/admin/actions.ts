@@ -3,14 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  actorOf,
   authConfigProblem,
+  checkLogin,
   clientKey,
+  currentStaff,
   endSession,
   endAllSessions,
-  requireAdmin,
+  requirePerm,
+  requireStaff,
   startSession,
-  verifyPassword,
 } from "@/lib/auth";
+import { audit } from "@/lib/ops";
+import { changeStatus } from "@/lib/orderflow";
+import { homeFor } from "@/lib/roles";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import {
   countLiveVisitors,
@@ -27,7 +33,7 @@ import {
   saveOffers,
   saveSettings,
   tooManyLoginFailures,
-  updateOrderStatus,
+  getOrder,
   getRack,
   saveRack,
   saveBundle,
@@ -55,7 +61,7 @@ import {
   MAX_PRODUCT_IMAGES,
 } from "@/lib/content";
 import { randomBytes } from "node:crypto";
-import { notifyAdmins, vapidPublicKey } from "@/lib/push";
+import { notifyUser, vapidPublicKey } from "@/lib/push";
 
 export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string> };
 
@@ -96,25 +102,32 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
     return { message: "محاولات خاطئة كثيرة. انتظر 15 دقيقة ثم حاول مجدداً." };
   }
   const password = typeof fd.get("password") === "string" ? String(fd.get("password")) : "";
+  const username = typeof fd.get("username") === "string" ? String(fd.get("username")).trim().slice(0, 40) : "";
   const bot = typeof fd.get("username_hp") === "string" && String(fd.get("username_hp")) !== "";
-  if (bot || !password || password.length > 200 || !verifyPassword(password)) {
+  const staff = bot || !password || password.length > 200 ? null : await checkLogin(username, password);
+  if (!staff) {
     await recordLoginFailure(key);
+    await audit({ id: 0, name: username || "admin", role: "", ip: key }, "login.failed", username || "admin");
     // slow every wrong guess down a little
     await new Promise((r) => setTimeout(r, 700 + Math.random() * 500));
-    return { message: "كلمة المرور غير صحيحة." };
+    return { message: "اسم المستخدم أو كلمة المرور غير صحيحة." };
   }
   await clearLoginFailures(key);
-  await startSession();
-  redirect("/admin?welcome=1");
+  await startSession(staff);
+  await audit({ id: staff.id, name: staff.name, role: staff.role, ip: key }, "login", staff.username);
+  redirect(staff.role === "driver" ? homeFor("driver") : "/admin?welcome=1");
 }
 
 export async function logoutEverywhere() {
-  await requireAdmin();
+  const me = await requirePerm("accounts.all");
+  await audit(await actorOf(me), "sessions.revokeAll");
   await endAllSessions();
   redirect("/admin/login");
 }
 
 export async function logout() {
+  const me = await currentStaff().catch(() => null);
+  if (me) await audit(await actorOf(me), "logout", me.username);
   await endSession();
   redirect("/admin/login");
 }
@@ -122,11 +135,24 @@ export async function logout() {
 /* ------------------------------- orders -------------------------------- */
 
 export async function setOrderStatus(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requirePerm("orders.status");
   const id = Number(fd.get("id"));
   const status = fd.get("status");
   if (!Number.isInteger(id) || id < 1 || !isStatus(status)) return { message: "تحديث غير صالح." };
-  await updateOrderStatus(id, status, s(fd, "adminNote", 1000));
+  const o = await getOrder(id);
+  if (!o) return { message: "هذا الطلب لم يعد موجوداً." };
+  const actor = await actorOf(me);
+  const note = s(fd, "adminNote", 1000);
+  const message = s(fd, "customerMessage", 400);
+  const failReason = s(fd, "failReason", 400);
+  if (status === "failed" && !failReason) return { message: "اكتب سبب فشل التوصيل.", errors: { failReason: "اكتب السبب." } };
+  if (status !== o.status || message) await changeStatus(o, status, actor, { message, failReason });
+  if (note !== o.adminNote) {
+    const { setAdminNote, addOrderEvent } = await import("@/lib/ops");
+    await setAdminNote(id, note);
+    await addOrderEvent(id, { kind: "note", actor, detail: "ملاحظة داخلية: " + note });
+    await audit(actor, "order.note", o.ref, note);
+  }
   revalidatePath("/admin");
   revalidatePath(`/admin/orders/${id}`);
   return { ok: true, message: "تم تحديث الطلب." };
@@ -134,11 +160,16 @@ export async function setOrderStatus(_prev: FormState, fd: FormData): Promise<Fo
 
 /** Delete the extra copies of duplicate orders (keeps the first order of each group). */
 export async function removeDuplicateOrders(fd: FormData) {
-  await requireAdmin();
+  // permanent deletion: developer only
+  const me = await requirePerm("orders.delete");
   const only = String(fd.get("key") ?? "");
   const groups = await findDuplicateGroups();
-  const ids = groups.filter((g) => !only || g.key === only).flatMap((g) => g.extra.map((o) => o.id));
+  const extra = groups.filter((g) => !only || g.key === only).flatMap((g) => g.extra);
+  const ids = extra.map((o) => o.id);
   for (let i = 0; i < ids.length; i += 100) await deleteOrders(ids.slice(i, i + 100));
+  const { deleteOrderEvents } = await import("@/lib/ops");
+  await deleteOrderEvents(ids);
+  if (ids.length) await audit(await actorOf(me), "order.deleteDuplicates", extra.map((o) => o.ref).join(", "), JSON.stringify(extra).slice(0, 4000));
   revalidatePath("/admin");
   revalidatePath("/admin/orders/duplicates");
 }
@@ -146,7 +177,7 @@ export async function removeDuplicateOrders(fd: FormData) {
 /* ------------------------------- product ------------------------------- */
 
 export async function updateProduct(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requirePerm("products.manage");
   const errors: Record<string, string> = {};
   const current = await getProduct();
 
@@ -186,12 +217,13 @@ export async function updateProduct(_prev: FormState, fd: FormData): Promise<For
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
 
   await saveProduct(next);
+  await audit(await actorOf(me), "product.save", "ماكنة السلطة", `السعر ${next.price} · ${next.availability}`);
   revalidatePath("/", "layout");
   return { ok: true, message: "تم حفظ المنتج وتحديث صفحة المتجر." };
 }
 
 export async function updateRack(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requirePerm("products.manage");
   const errors: Record<string, string> = {};
   const current = await getRack();
   const availability = s(fd, "availability") as Availability;
@@ -212,6 +244,7 @@ export async function updateRack(_prev: FormState, fd: FormData): Promise<FormSt
   };
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
   await saveRack(next);
+  await audit(await actorOf(me), "product.save", next.name, `السعر ${next.price} · ${next.availability}`);
   revalidatePath("/", "layout");
   return { ok: true, message: "تم حفظ المنشر وتحديث صفحة المتجر." };
 }
@@ -219,7 +252,7 @@ export async function updateRack(_prev: FormState, fd: FormData): Promise<FormSt
 /* ------------------------------- settings ------------------------------ */
 
 export async function updateSettings(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requirePerm("settings.manage");
   const errors: Record<string, string> = {};
   const current = await getSettings();
 
@@ -262,6 +295,7 @@ export async function updateSettings(_prev: FormState, fd: FormData): Promise<Fo
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
 
   await saveSettings(next);
+  await audit(await actorOf(me), "settings.save", "إعدادات المتجر");
   revalidatePath("/", "layout");
   return { ok: true, message: "تم حفظ الإعدادات وتحديث صفحة المتجر." };
 }
@@ -269,12 +303,12 @@ export async function updateSettings(_prev: FormState, fd: FormData): Promise<Fo
 /* ---------------------------- notifications ---------------------------- */
 
 export async function getPushKey(): Promise<string> {
-  await requireAdmin();
+  await requireStaff();
   return vapidPublicKey();
 }
 
 export async function subscribePush(sub: string): Promise<boolean> {
-  await requireAdmin();
+  const me = await requireStaff();
   let parsed: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
   try {
     parsed = JSON.parse(sub);
@@ -284,12 +318,12 @@ export async function subscribePush(sub: string): Promise<boolean> {
   const ep = parsed.endpoint;
   if (typeof ep !== "string" || !/^https:\/\//.test(ep) || ep.length > 1000) return false;
   if (typeof parsed.keys?.p256dh !== "string" || typeof parsed.keys?.auth !== "string") return false;
-  await savePushSub(ep, JSON.stringify({ endpoint: ep, keys: { p256dh: parsed.keys.p256dh, auth: parsed.keys.auth } }));
+  await savePushSub(ep, JSON.stringify({ endpoint: ep, keys: { p256dh: parsed.keys.p256dh, auth: parsed.keys.auth } }), me.main ? "" : String(me.id));
   return true;
 }
 
 export async function unsubscribePush(endpoint: string): Promise<void> {
-  await requireAdmin();
+  await requireStaff();
   if (typeof endpoint === "string" && endpoint.length <= 1000) await deletePushSub(endpoint);
 }
 
@@ -297,7 +331,7 @@ export type NewOrderAlert = { id: number; ref: string; name: string; summary: st
 
 /** Live alerts while the admin is open: orders created after `afterId`. Pass 0 to just get the current latest id. */
 export async function liveVisitors(): Promise<{ total: number; ordering: number }> {
-  await requireAdmin();
+  await requirePerm("reports.view");
   try {
     return await countLiveVisitors();
   } catch {
@@ -306,7 +340,7 @@ export async function liveVisitors(): Promise<{ total: number; ordering: number 
 }
 
 export async function checkNewOrders(afterId: number): Promise<{ latest: number; orders: NewOrderAlert[] }> {
-  await requireAdmin();
+  await requirePerm("orders.view");
   if (!Number.isInteger(afterId) || afterId < 1) return { latest: await latestOrderId(), orders: [] };
   const rows = await ordersAfter(afterId);
   return {
@@ -321,7 +355,7 @@ export async function checkNewOrders(afterId: number): Promise<{ latest: number;
 }
 
 export async function updateOffers(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requirePerm("products.manage");
   let parsed: unknown;
   try {
     parsed = JSON.parse(s(fd, "offers", 20000) || "[]");
@@ -333,6 +367,7 @@ export async function updateOffers(_prev: FormState, fd: FormData): Promise<Form
   if (bad >= 0) return { ok: false, message: `العرض رقم ${bad + 1}: اكتب اسم العرض وسعره قبل تفعيله.` };
   try {
     await saveOffers(offers);
+    await audit(await actorOf(me), "offers.save", "العروض", `${offers.filter((o) => o.active).length} مفعّل`);
   } catch {
     return { ok: false, message: "تعذّر الحفظ الآن. حاول مرة أخرى بعد قليل." };
   }
@@ -342,8 +377,8 @@ export async function updateOffers(_prev: FormState, fd: FormData): Promise<Form
 
 /** Admin → Settings: send a test notification to every device with alerts on. */
 export async function sendTestPush(): Promise<string> {
-  await requireAdmin();
-  const r = await notifyAdmins({
+  const me = await requireStaff();
+  const r = await notifyUser(me.id, {
     title: "✅ الإشعارات تعمل",
     body: "هكذا سيصلك تنبيه كل طلب جديد.",
     url: "/admin",
@@ -357,7 +392,7 @@ export async function sendTestPush(): Promise<string> {
 
 /** Admin → Offers: the rack + salad maker bundle. */
 export async function updateBundle(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requirePerm("products.manage");
   const errors: Record<string, string> = {};
   const endsAt = s(fd, "endsAt", 10);
   const next: BundleContent = {
@@ -373,6 +408,7 @@ export async function updateBundle(_prev: FormState, fd: FormData): Promise<Form
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
   try {
     await saveBundle(next);
+    await audit(await actorOf(me), "offers.save", next.title || "عرض المنشر + ماكنة السلطة", next.active ? "مفعّل" : "متوقف");
   } catch {
     return { ok: false, message: "تعذّر الحفظ الآن. حاول مرة أخرى بعد قليل." };
   }
@@ -402,7 +438,7 @@ async function storeImage(f: FormDataEntryValue | null, maxBytes: number): Promi
 
 /** One photo from the product form: the phone shrinks it first and sends a large and a small copy. */
 export async function uploadProductImage(fd: FormData): Promise<{ ok: true; image: ProductImage } | { ok: false; message: string }> {
-  await requireAdmin();
+  const me = await requirePerm("products.manage");
   try {
     const full = await storeImage(fd.get("full"), 3_000_000);
     if (!full) return { ok: false, message: "الصورة غير صالحة أو كبيرة جداً. جرّب صورة أخرى." };
@@ -417,7 +453,7 @@ export async function uploadProductImage(fd: FormData): Promise<{ ok: true; imag
 }
 
 export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requirePerm("products.manage");
   const errors: Record<string, string> = {};
   const list = await getCustomProducts();
   const id = s(fd, "id", 30);
@@ -455,6 +491,7 @@ export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise
   const saved = existing ? list.map((p) => (p.id === existing.id ? next : p)) : [...list, next];
   try {
     await saveCustomProducts(saved);
+    await audit(await actorOf(me), existing ? "product.save" : "product.add", next.name, `السعر ${next.price} · ${next.availability}`);
   } catch {
     return { ok: false, message: "تعذّر الحفظ الآن. حاول مرة أخرى بعد قليل." };
   }
@@ -470,12 +507,13 @@ export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise
 }
 
 export async function deleteCustomProduct(fd: FormData) {
-  await requireAdmin();
+  const me = await requirePerm("products.manage");
   const id = String(fd.get("id") ?? "");
   const list = await getCustomProducts();
   const p = list.find((x) => x.id === id);
   if (p) {
     await saveCustomProducts(list.filter((x) => x.id !== id));
+    await audit(await actorOf(me), "product.delete", p.name);
     await deleteMedia(p.images.flatMap((i) => [i.full, i.thumb])).catch(() => {});
     revalidatePath("/", "layout");
   }

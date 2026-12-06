@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { login, type FormState } from "../actions";
-import { IcLock } from "../icons";
+import { IcLock, IcUser } from "../icons";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(login, {});
@@ -18,6 +18,25 @@ export function LoginForm() {
         aria-hidden
         style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none", insetInlineStart: -9999 }}
       />
+      <label htmlFor="username" className="sr-only">
+        اسم المستخدم
+      </label>
+      <div className={`pw pw-user ${state.message ? "pw-err" : ""}`}>
+        <IcUser />
+        <input
+          id="username"
+          name="username"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="اسم المستخدم"
+          dir="ltr"
+          maxLength={40}
+          autoFocus
+        />
+      </div>
       <label htmlFor="password" className="sr-only">
         كلمة المرور
       </label>
@@ -31,7 +50,6 @@ export function LoginForm() {
           placeholder="كلمة المرور"
           dir="ltr"
           required
-          autoFocus
           aria-invalid={!!state.message}
           aria-describedby={state.message ? "login-err" : undefined}
         />

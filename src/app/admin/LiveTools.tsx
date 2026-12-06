@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
+import { driverPulse } from "./staff-actions";
 import {
   checkNewOrders,
   getPushKey,
@@ -60,7 +61,7 @@ type PushState =
  * Header tools: live new-order alerts (sound + toast + app badge while the panel is open),
  * phone notifications via Web Push, and the "install app" button.
  */
-export function LiveTools() {
+export function LiveTools({ mode = "orders" }: { mode?: "orders" | "driver" | "none" }) {
   const router = useRouter();
   const [toasts, setToasts] = useState<NewOrderAlert[]>([]);
   const [push, setPush] = useState<PushState>("busy");
@@ -73,9 +74,26 @@ export function LiveTools() {
   useEffect(() => setMounted(true), []);
   const latest = useRef(0);
   const unseen = useRef(0);
+  const pulse = useRef("");
 
   // ---- live polling -------------------------------------------------------
   const poll = useCallback(async () => {
+    if (mode === "none") return;
+    if (mode === "driver") {
+      // drivers: refresh their list when an order is assigned to them or changes
+      try {
+        const f = await driverPulse();
+        if (pulse.current && f !== pulse.current) {
+          chime();
+          if ("vibrate" in navigator) navigator.vibrate?.([120, 60, 120]);
+          router.refresh();
+        }
+        pulse.current = f;
+      } catch {
+        /* offline: try again next tick */
+      }
+      return;
+    }
     try {
       const r = await checkNewOrders(latest.current);
       if (latest.current && r.orders.length) {
@@ -96,7 +114,7 @@ export function LiveTools() {
     } catch {
       /* offline or signed out: try again next tick */
     }
-  }, [router]);
+  }, [router, mode]);
 
   useEffect(() => {
     poll();
@@ -204,7 +222,7 @@ export function LiveTools() {
 
   const bellLabel: Record<PushState, string> = {
     on: "الإشعارات مفعّلة",
-    off: "فعّل إشعارات الطلبات",
+    off: mode === "driver" ? "فعّل إشعارات التوصيل" : "فعّل إشعارات الطلبات",
     busy: "جارٍ التحقق…",
     denied: "فعّل إشعارات الطلبات",
     unsupported: "الإشعارات غير مدعومة هنا",

@@ -27,11 +27,13 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /** Copies the order's WhatsApp message (the exact same text the customer sends). */
-export function CopyOrder({ text, compact = false, label = "نسخ الطلب" }: { text: string; compact?: boolean; label?: string }) {
+export function CopyOrder({ text: raw, compact = false, label = "نسخ الطلب", absolute = false }: { text: string; compact?: boolean; label?: string; absolute?: boolean }) {
   const [done, setDone] = useState(false);
   const onClick = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    // a site path (e.g. the tracking link) is copied as a full address
+    const text = absolute ? window.location.origin + raw : raw;
     if (await copyText(text)) {
       setDone(true);
       if (navigator.vibrate) navigator.vibrate(12);

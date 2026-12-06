@@ -1,4 +1,5 @@
-import { requireAdmin } from "@/lib/auth";
+import { can, requireAdmin } from "@/lib/auth";
+import { CHECKOUT_WHATSAPP_ENABLED } from "@/lib/content";
 import { countAdminSessions, getSettings } from "@/lib/db";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "@/app/admin/AdminForm";
@@ -6,7 +7,7 @@ import { logoutEverywhere, updateSettings } from "@/app/admin/actions";
 import { TestPush } from "@/app/admin/TestPush";
 
 export default async function SettingsPage() {
-  await requireAdmin();
+  const me = await requireAdmin();
   const [s, sessions] = await Promise.all([getSettings(), countAdminSessions().catch(() => 1)]);
 
   return (
@@ -46,13 +47,18 @@ export default async function SettingsPage() {
             <Field name="whatsappNumber" label="رقم واتساب (تصله الطلبات)" hint="بعد كل طلب يُفتح واتساب العميل برسالة فيها كل تفاصيل الطلب إلى هذا الرقم. اكتبه دولياً، مثال: 972599123456+">
               <input {...f("whatsappNumber")} type="tel" defaultValue={s.whatsappNumber} dir="ltr" />
             </Field>
-            <div className="a-field toggles">
-              <label className="switch">
-                <input type="checkbox" name="whatsappCheckout" defaultChecked={s.whatsappCheckout} />
-                <span aria-hidden />
-                بعد الطلب افتح واتساب برسالة الطلب إليّ
-              </label>
-            </div>
+            {CHECKOUT_WHATSAPP_ENABLED ? (
+              <div className="a-field toggles">
+                <label className="switch">
+                  <input type="checkbox" name="whatsappCheckout" defaultChecked={s.whatsappCheckout} />
+                  <span aria-hidden />
+                  بعد الطلب افتح واتساب برسالة الطلب إليّ
+                </label>
+              </div>
+            ) : (
+              // checkout is site-only now; keep the stored choice unchanged
+              s.whatsappCheckout && <input type="hidden" name="whatsappCheckout" value="on" />
+            )}
             <Field name="supportHours" label="ساعات الدعم">
               <input {...f("supportHours")} defaultValue={s.supportHours} dir="auto" placeholder="مثال: يومياً من 10 صباحاً حتى 10 مساءً" />
             </Field>
@@ -126,6 +132,7 @@ export default async function SettingsPage() {
         <TestPush />
       </section>
 
+      {can(me, "accounts.all") && (
       <section className="card danger-card security-card">
         <h2>الأمان</h2>
         <p>
@@ -138,6 +145,7 @@ export default async function SettingsPage() {
           </button>
         </form>
       </section>
+      )}
     </>
   );
 }

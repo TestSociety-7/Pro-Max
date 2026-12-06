@@ -18,16 +18,18 @@ export type OrderRow = {
   /** the exact WhatsApp order message, for the copy button */
   waText: string;
   waStatus: "opened" | "not_opened" | "unknown";
+  /** assigned driver's name ("" = none or hidden) */
+  driver?: string;
 };
 
 /** Order cards (read-only list; orders can't be deleted from the admin). */
-export function SwipeOrders({ rows }: { rows: OrderRow[] }) {
+export function SwipeOrders({ rows, canCopy = true, canCall = true, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; hrefBase?: string }) {
   return (
     <ul className="order-list">
       {rows.map((o, i) => (
         <li key={o.id} className="swipe-row" style={{ ["--i" as string]: Math.min(i, 12) }}>
           <div className="swipe-card">
-            <Link href={`/admin/orders/${o.id}`} className="order-row" draggable={false}>
+            <Link href={`${hrefBase}/${o.id}`} className="order-row" draggable={false}>
               <span className="o-main">
                 <span className="o-name" dir="auto">
                   {o.name}
@@ -42,6 +44,7 @@ export function SwipeOrders({ rows }: { rows: OrderRow[] }) {
                   ) : null}
                 </span>
                 {o.waStatus === "not_opened" && <span className="wa-flag">لم يفتح واتساب</span>}
+                {o.driver && <span className="driver-flag">🚚 {o.driver}</span>}
               </span>
               <span className="o-item" dir="auto">
                 {o.item}
@@ -49,10 +52,12 @@ export function SwipeOrders({ rows }: { rows: OrderRow[] }) {
               <span className="o-total">{o.total}</span>
               <span className={`badge badge-${o.status}`}>{o.statusLabel}</span>
             </Link>
-            <CopyOrder text={o.waText} compact />
-            <a href={`tel:${o.phone}`} className="o-call" aria-label={`اتصل بـ ${o.name}`}>
-              <IcPhone />
-            </a>
+            {canCopy && <CopyOrder text={o.waText} compact />}
+            {canCall && (
+              <a href={`tel:${o.phone}`} className="o-call" aria-label={`اتصل بـ ${o.name}`}>
+                <IcPhone />
+              </a>
+            )}
           </div>
         </li>
       ))}

@@ -1,0 +1,80 @@
+import { redirect } from "next/navigation";
+import { requireStaff } from "@/lib/auth";
+import { listOrders } from "@/lib/db";
+import { STATUS_LABEL, formatMoney } from "@/lib/content";
+import { SwipeOrders, type OrderRow } from "../../SwipeOrders";
+import { fmtDate } from "../../fmt";
+
+export default async function DriverHome() {
+  const me = await requireStaff();
+  if (me.role !== "driver") redirect("/admin");
+  // only orders assigned to this driver are ever loaded
+  const mine = await listOrders({ driverId: me.id, limit: 500 });
+  const row = (o: (typeof mine)[number]): OrderRow => ({
+    id: o.id,
+    ref: o.ref,
+    name: o.customerName,
+    meta: fmtDate(o.createdAt),
+    area: o.area,
+    item: `${o.quantity} × ${o.color === "—" ? o.productName : o.color}`,
+    total: formatMoney(o.totalCents, o.currency),
+    status: o.status,
+    statusLabel: o.driverAcceptedAt || o.status === "delivered" || o.status === "cancelled" ? STATUS_LABEL[o.status] : "بانتظار قبولك",
+    phone: o.phone,
+    waText: "",
+    waStatus: "unknown",
+  });
+  const open = mine.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
+  const done = mine.filter((o) => o.status === "delivered" || o.status === "cancelled");
+  const toCollect = open.reduce((n, o) => n + o.totalCents, 0);
+  const cur = mine[0]?.currency ?? "ILS";
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">مرحباً {me.name}</p>
+          <h1>توصيلاتي</h1>
+        </div>
+      </div>
+      <section className="stats" aria-label="ملخص">
+        <div className="stat stat-hot">
+          <span className="stat-label">بانتظار التوصيل</span>
+          <span className="stat-value">{open.length}</span>
+          <span className="stat-foot">{open.filter((o) => !o.driverAcceptedAt).length} بانتظار قبولك</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">للتحصيل</span>
+          <span className="stat-value stat-money">{formatMoney(toCollect, cur)}</span>
+          <span className="stat-foot">نقداً عند الاستلام</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">تم توصيله</span>
+          <span className="stat-value">{done.filter((o) => o.status === "delivered").length}</span>
+          <span className="stat-foot">من أصل {mine.length}</span>
+        </div>
+      </section>
+
+      {open.length === 0 ? (
+        <div className="empty">
+          <div className="empty-art" aria-hidden>
+            <span />
+            <span />
+            <span />
+          </div>
+          <h2>لا توجد توصيلات الآن</h2>
+          <p>عندما يُسند إليك طلب يظهر هنا فوراً، مع إشعار إن فعّلت الجرس 🔔.</p>
+        </div>
+      ) : (
+        <SwipeOrders rows={open.map(row)} canCopy={false} hrefBase="/admin/driver" />
+      )}
+
+      {done.length > 0 && (
+        <>
+          <h2 className="section-title">المنتهية</h2>
+          <SwipeOrders rows={done.slice(0, 50).map(row)} canCopy={false} canCall={false} hrefBase="/admin/driver" />
+        </>
+      )}
+    </>
+  );
+}

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
+import { listStaff } from "@/lib/ops";
+import { IcPlus } from "../icons";
 import { countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import { ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, orderWhatsappText } from "@/lib/content";
@@ -22,17 +24,19 @@ export default async function OrdersPage({
     wa?: string;
   }>;
 }) {
-  await requireAdmin();
+  const me = await requirePerm("orders.view");
+  const manager = can(me, "reports.view");
   const sp = await searchParams;
   const status = isStatus(sp.status) ? sp.status : "all";
-  const q = (sp.q ?? "").slice(0, 80);
+  // searching is its own permission for employees
+  const q = can(me, "orders.search") ? (sp.q ?? "").slice(0, 80) : "";
   const waMissing = sp.wa === "0";
   const PAGE = 200;
   const shown = Math.max(PAGE, Math.floor(Number(sp.n) || PAGE));
 
   let data;
   try {
-    const [stats, orders, product, settings, rack, extras, waMissingCount] = await Promise.all([
+    const [stats, orders, product, settings, rack, extras, waMissingCount, staff] = await Promise.all([
       orderStats(new Date(Date.now() - 2 * 86400000).toISOString()),
       listOrders({ status, q, limit: shown + 1, waMissing }),
       getProduct(),
@@ -40,11 +44,14 @@ export default async function OrdersPage({
       getRack(),
       getCustomProducts().catch(() => []),
       countWhatsappNotOpened().catch(() => 0),
+      manager ? listStaff().catch(() => []) : Promise.resolve([]),
     ]);
-    const dupExtra = await findDuplicateGroups()
-      .then((g) => g.reduce((n, x) => n + x.extra.length, 0))
-      .catch(() => 0);
-    data = { stats, orders, product, settings, dupExtra, rack, extras, waMissingCount };
+    const dupExtra = manager
+      ? await findDuplicateGroups()
+          .then((g) => g.reduce((n, x) => n + x.extra.length, 0))
+          .catch(() => 0)
+      : 0;
+    data = { stats, orders, product, settings, dupExtra, rack, extras, waMissingCount, staff };
   } catch (err) {
     console.error("admin orders", err);
     return (
@@ -54,7 +61,8 @@ export default async function OrdersPage({
       </div>
     );
   }
-  const { stats, product, settings, dupExtra, rack, extras, waMissingCount } = data;
+  const { stats, product, settings, dupExtra, rack, extras, waMissingCount, staff } = data;
+  const driverName = new Map(staff.map((u) => [u.id, u.name]));
   const hasMore = data.orders.length > shown;
   const orders = hasMore ? data.orders.slice(0, shown) : data.orders;
   const counts = stats.counts;
@@ -97,10 +105,15 @@ export default async function OrdersPage({
           <p className="eyebrow">نظرة عامة</p>
           <h1>الطلبات</h1>
         </div>
-        <LiveVisitors />
+        {manager && <LiveVisitors />}
+        {can(me, "orders.create") && (
+          <Link href="/admin/orders/new" className="a-btn a-btn-primary">
+            <IcPlus /> طلب جديد
+          </Link>
+        )}
       </div>
 
-      {orderingClosed && (
+      {manager && orderingClosed && (
         <Link href="/admin/product" className="nudge">
           <span className="nudge-dot" aria-hidden />
           أضف سعر المنتج لفتح الطلبات في المتجر
@@ -113,13 +126,14 @@ export default async function OrdersPage({
       {dupExtra > 0 && (
         <Link href="/admin/orders/duplicates" className="nudge">
           <span className="nudge-dot" aria-hidden />
-          يوجد {dupExtra} طلب مكرر، اضغط لمراجعتها وحذف الزائد
+          يوجد {dupExtra} طلب مكرر، اضغط لمراجعتها{can(me, "orders.delete") ? " وحذف الزائد" : ""}
           <span className="nudge-go" aria-hidden>
             ←
           </span>
         </Link>
       )}
 
+      {manager && (
       <section className="stats" aria-label="ملخص">
         <Tilt className="stat stat-hot">
           <span className="stat-label">طلبات جديدة</span>
@@ -146,6 +160,7 @@ export default async function OrdersPage({
           <span className="stat-foot">{counts.delivered ?? 0} طلب تم توصيله</span>
         </Tilt>
       </section>
+      )}
 
       <div className="toolbar">
         <nav className="chips" aria-label="تصفية حسب الحالة">
@@ -175,6 +190,7 @@ export default async function OrdersPage({
             </Link>
           ))}
         </nav>
+        {can(me, "orders.search") && (
         <form className="search" role="search" action="/admin">
           {status !== "all" && <input type="hidden" name="status" value={status} />}
           {waMissing && <input type="hidden" name="wa" value="0" />}
@@ -184,6 +200,7 @@ export default async function OrdersPage({
           <IcSearch />
           <LiveSearch initial={q} placeholder="ابحث بالاسم أو الهاتف أو رقم الطلب" />
         </form>
+        )}
       </div>
 
       {orders.length === 0 ? (
@@ -210,6 +227,8 @@ export default async function OrdersPage({
       ) : (
         <>
           <SwipeOrders
+            canCopy={can(me, "orders.copy")}
+            canCall={can(me, "customers.call")}
             rows={orders.map((o) => ({
               id: o.id,
               ref: o.ref,
@@ -223,6 +242,7 @@ export default async function OrdersPage({
               phone: o.phone,
               waText: orderWhatsappText(o, rack, extras),
               waStatus: o.waStatus,
+              driver: manager && o.driverId ? driverName.get(o.driverId) ?? "سائق محذوف" : "",
             }))}
           />
           {hasMore && (

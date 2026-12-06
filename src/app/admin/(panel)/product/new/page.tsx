@@ -1,10 +1,10 @@
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { newCustomProduct } from "@/lib/content";
 import { ProductEditor } from "../../../ProductEditor";
 import { ProductSwitch } from "../ProductSwitch";
 
 export default async function NewProductPage() {
-  await requireAdmin();
+  await requirePerm("products.manage");
   return (
     <>
       <div className="page-head">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
 import { formatMoney } from "@/lib/content";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import { removeDuplicateOrders } from "../../../actions";
@@ -10,7 +10,8 @@ import { fmtDate } from "../../../fmt";
 export const dynamic = "force-dynamic";
 
 export default async function DuplicatesPage() {
-  await requireAdmin();
+  const me = await requirePerm("orders.status");
+  const canDelete = can(me, "orders.delete");
   const groups = await findDuplicateGroups();
   const extraCount = groups.reduce((n, g) => n + g.extra.length, 0);
 
@@ -38,9 +39,13 @@ export default async function DuplicatesPage() {
               وجدنا {groups.length} مجموعة فيها {extraCount} طلب مكرر (نفس رقم الهاتف ونفس المنتج واللون والكمية والسعر
               خلال 24 ساعة). عند الحذف يبقى أول طلب من كل مجموعة ويُحذف الباقي.
             </p>
-            <form action={removeDuplicateOrders} style={{ marginTop: 12 }}>
-              <DupDelete label={`حذف كل المكرر (${extraCount})`} />
-            </form>
+            {canDelete ? (
+              <form action={removeDuplicateOrders} style={{ marginTop: 12 }}>
+                <DupDelete label={`حذف كل المكرر (${extraCount})`} />
+              </form>
+            ) : (
+              <p className="muted" style={{ marginTop: 8 }}>الحذف النهائي للطلبات متاح لحساب المطوّر فقط.</p>
+            )}
           </div>
 
           {groups.map((g) => (
@@ -61,10 +66,12 @@ export default async function DuplicatesPage() {
                   </li>
                 ))}
               </ul>
-              <form action={removeDuplicateOrders}>
-                <input type="hidden" name="key" value={g.key} />
-                <DupDelete label={`حذف المكرر (${g.extra.length}) وإبقاء واحد`} />
-              </form>
+              {canDelete && (
+                <form action={removeDuplicateOrders}>
+                  <input type="hidden" name="key" value={g.key} />
+                  <DupDelete label={`حذف المكرر (${g.extra.length}) وإبقاء واحد`} />
+                </form>
+              )}
             </div>
           ))}
         </>

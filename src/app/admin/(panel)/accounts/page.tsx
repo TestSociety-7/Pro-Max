@@ -1,0 +1,101 @@
+import { requirePerm } from "@/lib/auth";
+import { driverStats, listStaff } from "@/lib/ops";
+import { EMPLOYEE_PERMS, ROLE_SHORT, manageableRoles } from "@/lib/roles";
+import { AdminForm } from "../../AdminForm";
+import { AccountFields } from "../../AccountFields";
+import { ConfirmDelete } from "../../ConfirmDelete";
+import { createAccount, removeAccount, updateAccount } from "../../staff-actions";
+import { fmtDate } from "../../fmt";
+
+export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
+  const me = await requirePerm("staff.manage");
+  const roles = manageableRoles(me.role);
+  const [all, dstats] = await Promise.all([listStaff(), driverStats().catch(() => [])]);
+  const list = all.filter((u) => roles.includes(u.role));
+  const created = Number((await searchParams).created) || 0;
+  const order = ["developer", "owner", "employee", "driver"];
+  list.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.id - b.id);
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">الفريق</p>
+          <h1>الحسابات</h1>
+        </div>
+      </div>
+      <p className="lead">
+        أنشئ حساباً بالاسم واسم المستخدم وكلمة المرور والدور. كل حساب يرى لوحته وصلاحياته فقط بعد تسجيل الدخول من نفس صفحة الدخول.
+      </p>
+
+      {created > 0 && (
+        <p className="a-msg a-msg-ok" role="status" style={{ marginBottom: 14 }}>
+          تم إنشاء الحساب. أرسل له اسم المستخدم وكلمة المرور ورابط لوحة التحكم.
+        </p>
+      )}
+
+      <section className="card">
+        <h2>حساب جديد</h2>
+        <AdminForm action={createAccount} submitLabel="إنشاء الحساب">
+          <AccountFields roles={roles} idPrefix="new-" />
+        </AdminForm>
+      </section>
+
+      <ul className="account-list">
+        {me.role === "developer" && (
+          <li className="account-card">
+            <div className="account-head">
+              <span className="acc-avatar" aria-hidden>
+                ★
+              </span>
+              <span>
+                <strong>الحساب الرئيسي</strong>
+                <small dir="ltr">admin</small>
+              </span>
+              <span className="role-chip role-developer">{ROLE_SHORT.developer}</span>
+            </div>
+            <p className="a-hint">كلمة مروره في إعدادات Vercel (ADMIN_PASSWORD_HASH). صلاحيات كاملة.</p>
+          </li>
+        )}
+        {list.map((u) => {
+          const ds = dstats.find((d) => d.driverId === u.id);
+          return (
+            <li key={u.id} className={`account-card${u.active ? "" : " is-off"}`}>
+              <details open={u.id === created}>
+                <summary className="account-head">
+                  <span className="acc-avatar" aria-hidden>
+                    {u.name.trim().charAt(0) || "؟"}
+                  </span>
+                  <span>
+                    <strong dir="auto">{u.name}</strong>
+                    <small dir="ltr">{u.username}</small>
+                  </span>
+                  <span className={`role-chip role-${u.role}`}>
+                    {ROLE_SHORT[u.role]}
+                    {u.active ? "" : " · موقوف"}
+                  </span>
+                </summary>
+                <p className="a-hint">
+                  أُنشئ {fmtDate(u.createdAt)}
+                  {u.role === "employee" && ` · الصلاحيات: ${u.perms.map((p) => EMPLOYEE_PERMS.find((x) => x.key === p)?.label).filter(Boolean).join("، ") || "لا شيء"}`}
+                  {u.role === "driver" && ds && ` · مفتوحة ${ds.open} · تم توصيلها ${ds.delivered} · فشلت ${ds.failed}`}
+                </p>
+                <AdminForm action={updateAccount} submitLabel="حفظ التغييرات">
+                  <input type="hidden" name="id" value={u.id} />
+                  <AccountFields roles={roles} idPrefix={`u${u.id}-`} initial={{ name: u.name, username: u.username, role: u.role, perms: u.perms, active: u.active }} />
+                </AdminForm>
+                {u.id !== me.id && (
+                  <form action={removeAccount} className="dev-delete">
+                    <input type="hidden" name="id" value={u.id} />
+                    <ConfirmDelete label="حذف الحساب" />
+                  </form>
+                )}
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+      {list.length === 0 && <p className="muted">لا توجد حسابات بعد.</p>}
+    </>
+  );
+}

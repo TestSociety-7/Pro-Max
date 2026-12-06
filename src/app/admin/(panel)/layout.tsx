@@ -1,4 +1,6 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
+import { ROLE_SHORT } from "@/lib/roles";
+import { navFor } from "../nav";
 import { getSettings } from "@/lib/db";
 import { logout } from "../actions";
 import { LiveTools } from "../LiveTools";
@@ -6,7 +8,9 @@ import { NavLinks } from "../NavLinks";
 import { IcLogout } from "../icons";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const me = await requireStaff();
+  const nav = navFor(me);
+  const liveMode = me.role === "driver" ? "driver" : me.perms.includes("orders.view") ? "orders" : "none";
   let storeName = "Pro Max";
   try {
     storeName = (await getSettings()).storeName || storeName;
@@ -22,10 +26,12 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           </span>
           <span>
             <strong dir="auto">{storeName}</strong>
-            <small>لوحة التحكم</small>
+            <small>
+              {me.name} · {ROLE_SHORT[me.role]}
+            </small>
           </span>
         </div>
-        <NavLinks />
+        <NavLinks items={nav.side} />
         <form action={logout} className="side-out">
           <button type="submit" className="nav-link">
             <IcLogout />
@@ -42,7 +48,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             </span>
             <strong dir="auto">{storeName}</strong>
           </div>
-          <LiveTools />
+          <LiveTools mode={liveMode} />
           <form action={logout} className="top-out">
             <button type="submit" className="icon-btn" aria-label="تسجيل الخروج">
               <IcLogout />
@@ -53,7 +59,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       </div>
 
       <nav className="tabbar" aria-label="التنقل">
-        <NavLinks compact />
+        <NavLinks items={nav.tabs} compact />
       </nav>
     </div>
   );

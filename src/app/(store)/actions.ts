@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { createOrder, type NewOrder, type Order, getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
 import { notifyAdmins } from "@/lib/push";
 import { after } from "next/server";
-import { bundleLive, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers, orderingOpen, rackOrderable, rackSubtotalCents, toCents, type RackContent, type StoreSettings, whatsappOrderLines, customOrderable, customSubtotalCents, type CustomProduct } from "@/lib/content";
+import { bundleLive, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers, orderingOpen, rackOrderable, rackSubtotalCents, toCents, type RackContent, type StoreSettings, whatsappOrderLines, checkoutUsesWhatsapp, customOrderable, customSubtotalCents, type CustomProduct } from "@/lib/content";
 import { cleanPhone, normalizeDigits, validateOrder, type FieldErrors, type OrderInput } from "@/lib/validation";
 
 export type OrderState =
@@ -20,6 +20,8 @@ export type OrderState =
       phone: string;
       /** wa.me link with the order pre-written, to the store's WhatsApp number (empty if none is set). */
       whatsappUrl: string;
+      /** secret part of the customer's tracking page link */
+      track: string;
     };
 
 // Light per-process throttle against scripted spam. Serverless instances do not
@@ -140,7 +142,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
         currency: settings.currencyCode,
         productName: `${bundle.title} · ${rack.name} + ${product.name}`,
         waText,
-      waTrack: settings.whatsappCheckout && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
+      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
       });
       if (!duplicate) {
         after(() =>
@@ -160,7 +162,8 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
         color: order.color,
         name: order.customerName,
         phone: order.phone,
-        whatsappUrl: !settings.whatsappCheckout ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
+        track: order.trackToken,
+        whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
       };
     } catch (err) {
       console.error("placeOrder: bundle insert failed", err);
@@ -240,7 +243,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
       currency: settings.currencyCode,
       productName: offer ? `${product.name} · ${offer.title}` : product.name,
       waText,
-      waTrack: settings.whatsappCheckout && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
+      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
     });
     if (!duplicate) {
       // send after the customer gets their confirmation, so ordering never waits on push
@@ -265,8 +268,9 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
       color: order.color,
       name: order.customerName,
       phone: order.phone,
+      track: order.trackToken,
       // Short format the owner asked for, e.g. "ماكنه سلطه بيج" then name / phone / town / address.
-      whatsappUrl: !settings.whatsappCheckout ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
+      whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
     };
   } catch (err) {
     console.error("placeOrder: insert failed", err);
@@ -324,7 +328,7 @@ async function placeRackOrder(
       currency: settings.currencyCode,
       productName: rack.name,
       waText,
-      waTrack: settings.whatsappCheckout && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
+      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
     });
     if (!duplicate) {
       after(() =>
@@ -344,7 +348,8 @@ async function placeRackOrder(
       color: order.color,
       name: order.customerName,
       phone: order.phone,
-      whatsappUrl: !settings.whatsappCheckout ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
+      track: order.trackToken,
+      whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
     };
   } catch (err) {
     console.error("placeOrder: rack insert failed", err);
@@ -401,7 +406,7 @@ async function placeCustomOrder(
       currency: settings.currencyCode,
       productName: p.name,
       waText,
-      waTrack: settings.whatsappCheckout && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
+      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
     });
     if (!duplicate) {
       after(() =>
@@ -421,7 +426,8 @@ async function placeCustomOrder(
       color: order.color,
       name: order.customerName,
       phone: order.phone,
-      whatsappUrl: !settings.whatsappCheckout ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
+      track: order.trackToken,
+      whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
     };
   } catch (err) {
     console.error("placeOrder: custom product insert failed", err);

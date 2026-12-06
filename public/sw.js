@@ -1,4 +1,4 @@
-/* Pro Max admin service worker: shows new-order notifications. No offline caching. */
+/* Pro Max service worker: admin new-order / delivery notifications and customer order updates. No offline caching. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
@@ -33,8 +33,10 @@ self.addEventListener("notificationclick", (event) => {
   if (url.origin !== self.location.origin) return;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      // reuse an open window of the same part of the site (admin or order tracking)
+      const area = url.pathname.startsWith("/track") ? "/track" : "/admin";
       for (const c of list) {
-        if (new URL(c.url).pathname.startsWith("/admin") && "focus" in c) {
+        if (new URL(c.url).pathname.startsWith(area) && "focus" in c) {
           c.navigate(url.href);
           return c.focus();
         }

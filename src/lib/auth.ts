@@ -1,11 +1,16 @@
 import "server-only";
 import { createHmac, scryptSync, timingSafeEqual, createHash, randomBytes } from "node:crypto";
-import { adminSessionValid, createAdminSession, deleteAdminSession, deleteAllAdminSessions } from "./db";
+import { adminSessionUser, createAdminSession, deleteAdminSession, deleteAllAdminSessions } from "./db";
+import { findStaffForLogin, getStaff, MAIN_USERNAME, type Actor } from "./ops";
+import { homeFor, permsFor, type Perm, type Role } from "./roles";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-// Single-owner admin. The password hash and the cookie-signing secret live only
-// in server environment variables; nothing here is sent to the browser.
+// Staff sign-in. The main login (username "admin" or empty + ADMIN_PASSWORD_HASH from the
+// environment) is the developer account with full access. Owner, employee and driver
+// accounts live in the staff_users table with scrypt password hashes. Every page and
+// server action checks the account's permissions on the server.
 
 // "__Host-" cookies can only be set over HTTPS, for this exact host, on path "/".
 const COOKIE = process.env.NODE_ENV === "production" ? "__Host-pm_admin" : "pm_admin";
@@ -31,7 +36,22 @@ export function authConfigProblem(): string | null {
 }
 
 export function verifyPassword(password: string): boolean {
-  const stored = process.env.ADMIN_PASSWORD_HASH ?? "";
+  return verifyHash(password, process.env.ADMIN_PASSWORD_HASH ?? "");
+}
+
+const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  const key = scryptSync(password, salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: 64 * 1024 * 1024 });
+  return ["scrypt", SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString("base64url"), key.toString("base64url")].join(":");
+}
+
+// used for unknown usernames so a wrong username takes as long as a wrong password
+let dummyHash = "";
+const DUMMY_HASH = () => (dummyHash ||= hashPassword(randomBytes(8).toString("hex")));
+
+export function verifyHash(password: string, stored: string): boolean {
   const parts = stored.split(":");
   if (parts.length !== 6 || parts[0] !== "scrypt") return false;
   const [, nS, rS, pS, saltS, keyS] = parts;
@@ -56,12 +76,42 @@ function sign(payload: string): string {
   return createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-export async function startSession() {
+export type Staff = {
+  /** 0 = the main developer login */
+  id: number;
+  name: string;
+  username: string;
+  role: Role;
+  perms: Perm[];
+  main: boolean;
+};
+
+const MAIN_STAFF: Staff = {
+  id: 0,
+  name: "المطوّر",
+  username: MAIN_USERNAME,
+  role: "developer",
+  perms: permsFor("developer"),
+  main: true,
+};
+
+/** Check a username + password. Returns the account, or null. */
+export async function checkLogin(username: string, password: string): Promise<Staff | null> {
+  const u = username.trim().toLowerCase();
+  if (!u || u === MAIN_USERNAME) return verifyPassword(password) ? MAIN_STAFF : null;
+  const row = await findStaffForLogin(u);
+  const ok = verifyHash(password, row?.passwordHash ?? DUMMY_HASH());
+  if (!row || !ok || !row.active) return null;
+  return { id: row.id, name: row.name, username: row.username, role: row.role, perms: permsFor(row.role, row.perms), main: false };
+}
+
+export async function startSession(staff: Staff = MAIN_STAFF) {
   const exp = Date.now() + SESSION_HOURS * 3600 * 1000;
   const sid = randomBytes(24).toString("base64url");
   const agent = (await headers()).get("user-agent") ?? "";
-  await createAdminSession(sid, exp, agent);
-  const payload = Buffer.from(JSON.stringify({ exp, v: credentialVersion(), sid })).toString("base64url");
+  await createAdminSession(sid, exp, agent, staff.main ? "" : String(staff.id));
+  const v = staff.main ? credentialVersion() : "s";
+  const payload = Buffer.from(JSON.stringify({ exp, v, sid, u: staff.id })).toString("base64url");
   const value = `${payload}.${sign(payload)}`;
   (await cookies()).set(COOKIE, value, {
     httpOnly: true,
@@ -75,7 +125,9 @@ export async function startSession() {
   });
 }
 
-async function readSession(): Promise<{ exp: number; v: string; sid: string } | null> {
+type SessionData = { exp: number; v: string; sid: string; u: number };
+
+async function readSession(): Promise<SessionData | null> {
   if (authConfigProblem()) return null;
   const raw = (await cookies()).get(COOKIE)?.value;
   if (!raw || raw.length > 600) return null;
@@ -85,9 +137,13 @@ async function readSession(): Promise<{ exp: number; v: string; sid: string } | 
   const given = Buffer.from(sig);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as { exp: number; v: string; sid: string };
-    if (!(data.exp > Date.now() && data.v === credentialVersion() && typeof data.sid === "string")) return null;
-    return data;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as SessionData;
+    // sessions from before accounts existed have no "u": they are the main login
+    const u = data.u === undefined ? 0 : data.u;
+    if (!Number.isInteger(u) || u < 0) return null;
+    if (!(data.exp > Date.now() && typeof data.sid === "string")) return null;
+    if (u === 0 && data.v !== credentialVersion()) return null;
+    return { ...data, u };
   } catch {
     return null;
   }
@@ -105,22 +161,55 @@ export async function endAllSessions() {
   (await cookies()).delete(COOKIE);
 }
 
-export async function isAdmin(): Promise<boolean> {
+/** The signed-in account for this request (or null). */
+export const currentStaff = cache(async (): Promise<Staff | null> => {
   const s = await readSession();
-  if (!s) return false;
+  if (!s) return null;
+  let sessionUser: string | null;
   try {
-    return await adminSessionValid(s.sid);
+    sessionUser = await adminSessionUser(s.sid);
   } catch (e) {
-    // A brief database hiccup must not sign the owner out. The cookie is signed
-    // and unexpired, so keep them in; a real logout still deletes the cookie.
-    console.error("admin session check failed, keeping signed-in cookie:", e);
-    return true;
+    // A brief database hiccup must not sign the main account out. The cookie is signed
+    // and unexpired, so keep it in; other accounts need the database to know their role.
+    console.error("admin session check failed:", e);
+    return s.u === 0 ? MAIN_STAFF : null;
   }
+  if (sessionUser === null || sessionUser !== (s.u === 0 ? "" : String(s.u))) return null;
+  if (s.u === 0) return MAIN_STAFF;
+  const u = await getStaff(s.u).catch(() => null);
+  if (!u || !u.active) return null;
+  return { id: u.id, name: u.name, username: u.username, role: u.role, perms: permsFor(u.role, u.perms), main: false };
+});
+
+export async function isAdmin(): Promise<boolean> {
+  return !!(await currentStaff());
 }
 
-/** Call at the top of every admin page and every admin server action. */
-export async function requireAdmin() {
-  if (!(await isAdmin())) redirect("/admin/login");
+/** Any signed-in account (pages for every role). */
+export async function requireStaff(): Promise<Staff> {
+  const s = await currentStaff();
+  if (!s) redirect("/admin/login");
+  return s;
+}
+
+export function can(s: Staff, p: Perm): boolean {
+  return s.perms.includes(p);
+}
+
+/** Call at the top of admin pages and server actions. Without the permission the account goes to its own home. */
+export async function requirePerm(p: Perm): Promise<Staff> {
+  const s = await requireStaff();
+  if (!can(s, p)) redirect(s.role === "driver" ? homeFor(s.role) : p === "orders.view" ? "/admin/no-access" : "/admin");
+  return s;
+}
+
+/** Owner / developer pages (products, offers, settings…). Kept for the existing pages. */
+export async function requireAdmin(): Promise<Staff> {
+  return requirePerm("settings.manage");
+}
+
+export async function actorOf(s: Staff): Promise<Actor> {
+  return { id: s.id, name: s.name, role: s.role, ip: await clientKey().catch(() => "") };
 }
 
 export async function clientKey(): Promise<string> {
