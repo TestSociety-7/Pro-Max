@@ -551,6 +551,21 @@ export default async function Home() {
           <strong dir="ltr">{settings.storeName}</strong>
           {settings.tagline && <span> — {settings.tagline}</span>}
         </div>
+        <a
+          className="footer-ig"
+          href="https://www.instagram.com/p.max.co00/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="تابعنا على إنستغرام"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="5" />
+            <circle cx="12" cy="12" r="4" />
+            <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+          </svg>
+          <span>تابعنا على إنستغرام</span>
+          <span dir="ltr" className="footer-ig-handle">@p.max.co00</span>
+        </a>
         <p className="muted">
           © {new Date().getFullYear()} {settings.storeName}
         </p>

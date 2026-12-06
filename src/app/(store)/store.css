@@ -1926,6 +1926,24 @@ h2 {
   line-height: 1.6;
 }
 
+.footer-ig {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 4px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 103, 34, 0.45);
+  background: rgba(242, 103, 34, 0.08);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .2s var(--ease), border-color .2s var(--ease), transform .2s var(--ease);
+}
+.footer-ig svg { color: var(--accent); }
+.footer-ig-handle { color: var(--muted); font-weight: 500; font-size: .85em; }
+.footer-ig:hover { background: rgba(242, 103, 34, 0.16); border-color: var(--accent); transform: translateY(-1px); }
 .footer-credit { margin-top: .4rem; font-size: .82rem; opacity: .75; direction: ltr; }
 .footer-credit a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .footer-credit a:hover { opacity: 1; color: var(--beige, #d8c3a5); }
