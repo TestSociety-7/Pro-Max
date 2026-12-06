@@ -261,6 +261,8 @@ async function migrate(s: Store) {
     ["ready_at", "TEXT NOT NULL DEFAULT ''"],
     // short tracking link /t/<code> for the customer
     ["short_code", "TEXT NOT NULL DEFAULT ''"],
+    // «سلتي»: the products of a cart order as JSON ('' = a single-product order)
+    ["cart_items", "TEXT NOT NULL DEFAULT ''"],
   ];
   await addColumns(s, "orders", added);
   // which account a sign-in / a phone with notifications belongs to ('' = the main developer login)
@@ -428,7 +430,26 @@ export type Order = {
   shortCode: string;
   /** when the supplier marked it ready for pickup ("" = not yet) */
   readyAt: string;
+  /** «سلتي» orders: each product in the cart (empty for a single-product order) */
+  cartItems: CartLine[];
 };
+
+/** One product line of a cart order. key = "salad:<color>", "rack" or "x:<id>". */
+export type CartLine = { key: string; name: string; qty: number; color: string };
+
+function parseCart(v: unknown): CartLine[] {
+  if (!v) return [];
+  try {
+    const a = JSON.parse(String(v));
+    return Array.isArray(a)
+      ? a
+          .filter((l) => l && typeof l.key === "string" && Number.isInteger(l.qty) && l.qty > 0)
+          .map((l) => ({ key: String(l.key), name: String(l.name ?? ""), qty: Number(l.qty), color: String(l.color ?? "") }))
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 function rowToOrder(r: Record<string, unknown>): Order {
   return {
@@ -461,6 +482,7 @@ function rowToOrder(r: Record<string, unknown>): Order {
     companyId: Number(r.company_id ?? 0) || 0,
     readyAt: String(r.ready_at ?? ""),
     shortCode: String(r.short_code ?? ""),
+    cartItems: parseCart(r.cart_items),
   };
 }
 
@@ -481,12 +503,13 @@ function makeRef(): string {
   return `PM-${s}`;
 }
 
-type ServerFields = "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod" | "companyId" | "readyAt" | "shortCode";
+type ServerFields = "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod" | "companyId" | "readyAt" | "shortCode" | "cartItems";
 export type NewOrder = Omit<Order, "id" | "ref" | "createdAt" | "status" | "statusUpdatedAt" | "adminNote" | "waText" | "waStatus" | ServerFields> & {
   waText?: string;
   /** WhatsApp checkout is on, so whether it opens is recorded */
   waTrack?: boolean;
   idempotencyKey: string;
+  cartItems?: CartLine[];
   /** set when staff add the order from the admin */
   createdBy?: { name: string; role: string };
 };
@@ -506,8 +529,8 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
     try {
       const rows = await c.query(
         `INSERT INTO orders (ref, idempotency_key, created_at, customer_name, phone, address, area, note, color,
-                quantity, unit_price_cents, delivery_fee_cents, total_cents, currency, product_name, status, status_updated_at, wa_text, wa_track, track_token, short_code)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?) RETURNING *`,
+                quantity, unit_price_cents, delivery_fee_cents, total_cents, currency, product_name, status, status_updated_at, wa_text, wa_track, track_token, short_code, cart_items)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?) RETURNING *`,
         [
           ref,
           o.idempotencyKey,
@@ -529,6 +552,7 @@ export async function createOrder(o: NewOrder): Promise<{ order: Order; duplicat
           o.waTrack ? 1 : 0,
           randomBytes(24).toString("base64url"),
           makeShortCode(),
+          o.cartItems?.length ? JSON.stringify(o.cartItems) : "",
         ],
       );
       const order = rowToOrder(rows[0]);

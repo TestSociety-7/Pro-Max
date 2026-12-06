@@ -7,6 +7,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chooseItem, VIEW_EVENT } from "./rack";
 import { useOrderCount } from "./CustomerApp";
+import { useTilt } from "./offers";
+import { addToCart, openCart, useFavs } from "./cart";
+import { CartCount, CartIcon } from "./cartui";
 
 export type CatalogItem = {
   key: string;
@@ -24,6 +27,11 @@ export type CatalogItem = {
   cut: boolean;
   open: boolean;
   soldOut: boolean;
+  /** colour added to the cart by default (salad maker), "" for one-model products */
+  color: string;
+  max: number;
+  /** an offer is on: the card orders the offer directly (offers are not in the cart) */
+  direct?: boolean;
 };
 
 export type CatalogDeal = { title: string; price: string; note: string; item: string; imgs: string[] };
@@ -39,6 +47,8 @@ export function onOpenProduct(fn: (key: string) => void) {
   window.addEventListener(OPEN_EVENT, h);
   return () => window.removeEventListener(OPEN_EVENT, h);
 }
+
+export const FAV_VIEW = "promax:fav-view";
 
 function orderNow(key: string) {
   chooseItem(key);
@@ -129,19 +139,81 @@ function Featured({ items }: { items: CatalogItem[] }) {
   );
 }
 
+/** One product card: 3D tilt, floating product, heart, «أضف للسلة». */
+function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean; onFav: () => void }) {
+  const tilt = useTilt<HTMLLIElement>();
+  const [added, setAdded] = useState(false);
+  const canBuy = it.open && !it.soldOut;
+  return (
+    <li ref={tilt} className={`cat-card${fav ? " is-fav" : ""}`} style={{ "--i": i } as React.CSSProperties}>
+      <span className="cc-shine" aria-hidden />
+      <button type="button" className="cc-open" onClick={() => openProduct(it.key)} aria-label={`تفاصيل ${it.name}`}>
+        <Stage item={it} />
+      </button>
+      {(it.badge || it.soldOut) && <span className={`cc-badge${it.soldOut ? " is-out" : ""}`}>{it.soldOut ? "نفدت الكمية" : it.badge}</span>}
+      <button type="button" className={`cc-heart${fav ? " on" : ""}`} onClick={onFav} aria-pressed={fav} aria-label={fav ? "إزالة من المفضلة" : "أضف إلى المفضلة"}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+        </svg>
+      </button>
+      <div className="cc-body">
+        {it.note && it.price && <span className="cc-note">{it.note}</span>}
+        <h3>
+          <button type="button" onClick={() => openProduct(it.key)}>
+            {it.name}
+          </button>
+        </h3>
+        <strong className="cc-price">{it.price || "السعر يُعلن قريباً"}</strong>
+        {canBuy && it.direct ? (
+          <button type="button" className="btn btn-primary cc-buy" onClick={() => orderNow(it.key)}>
+            اطلب العرض
+          </button>
+        ) : canBuy ? (
+          <button
+            type="button"
+            className={`btn btn-primary cc-buy${added ? " is-done" : ""}`}
+            onClick={(e) => {
+              addToCart(it.key, it.color, 1, it.max, e.currentTarget.closest("li")!.querySelector(".cc-open")!.getBoundingClientRect());
+              setAdded(true);
+              setTimeout(() => setAdded(false), 1400);
+            }}
+          >
+            <CartIcon size={18} />
+            {added ? "أُضيف ✓" : "أضف للسلة"}
+          </button>
+        ) : (
+          <button type="button" className="btn btn-ghost cc-buy" onClick={() => openProduct(it.key)}>
+            التفاصيل
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
 export function Catalog({ items, deal, zones }: { items: CatalogItem[]; deal: CatalogDeal | null; zones: string }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"default" | "low" | "high">("default");
+  const [favs, toggleFav] = useFavs();
+  const [onlyFav, setOnlyFav] = useState(false);
+  useEffect(() => {
+    const on = () => {
+      setOnlyFav(true);
+      setTimeout(() => document.querySelector(".cat-head")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    };
+    window.addEventListener(FAV_VIEW, on);
+    return () => window.removeEventListener(FAV_VIEW, on);
+  }, []);
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const list = items.filter((it) => words.every((w) => `${it.name} ${it.line} ${it.badge}`.toLowerCase().includes(w)));
+    const list = items.filter((it) => (!onlyFav || favs.includes(it.key)) && words.every((w) => `${it.name} ${it.line} ${it.badge}`.toLowerCase().includes(w)));
     if (sort === "default") return list;
     return [...list].sort((a, b) => {
       // products without a price go last
       if (!a.amount !== !b.amount) return a.amount ? -1 : 1;
       return sort === "low" ? a.amount - b.amount : b.amount - a.amount;
     });
-  }, [items, q, sort]);
+  }, [items, q, sort, onlyFav, favs]);
 
   return (
     <div className="catalog">
@@ -221,11 +293,20 @@ export function Catalog({ items, deal, zones }: { items: CatalogItem[]; deal: Ca
 
       <div className="cat-head">
         <div>
-          <h2>{q ? "نتائج البحث" : "كل المنتجات"}</h2>
+          <h2>{q ? "نتائج البحث" : onlyFav ? "المفضلة" : "كل المنتجات"}</h2>
           <small>
             {shown.length} {shown.length === 1 ? "منتج" : shown.length === 2 ? "منتجان" : shown.length <= 10 ? "منتجات" : "منتجاً"}
           </small>
         </div>
+        <div className="cat-tools">
+          <div className="cat-filter" role="tablist" aria-label="عرض">
+            <button type="button" role="tab" aria-selected={!onlyFav} onClick={() => setOnlyFav(false)}>
+              الكل
+            </button>
+            <button type="button" role="tab" aria-selected={onlyFav} onClick={() => setOnlyFav(true)}>
+              ♥ المفضلة{favs.length ? ` ${favs.length}` : ""}
+            </button>
+          </div>
         <label className="cat-sort">
           <span className="sr-only">الترتيب</span>
           <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
@@ -234,45 +315,23 @@ export function Catalog({ items, deal, zones }: { items: CatalogItem[]; deal: Ca
             <option value="high">السعر: الأعلى أولاً</option>
           </select>
         </label>
+        </div>
       </div>
 
       {shown.length ? (
         <ul className="cat-grid">
           {shown.map((it, i) => (
-            <li key={it.key} className="cat-card" style={{ "--i": i } as React.CSSProperties}>
-              <button type="button" className="cc-open" onClick={() => openProduct(it.key)} aria-label={`تفاصيل ${it.name}`}>
-                <Stage item={it} />
-                {(it.badge || it.soldOut) && <span className={`cc-badge${it.soldOut ? " is-out" : ""}`}>{it.soldOut ? "نفدت الكمية" : it.badge}</span>}
-              </button>
-              <div className="cc-body">
-                {it.note && it.price && <span className="cc-note">{it.note}</span>}
-                <h3>
-                  <button type="button" onClick={() => openProduct(it.key)}>
-                    {it.name}
-                  </button>
-                </h3>
-                <strong className="cc-price">{it.price || "السعر يُعلن قريباً"}</strong>
-                {it.open && !it.soldOut ? (
-                  <button type="button" className="btn btn-primary cc-buy" onClick={() => orderNow(it.key)}>
-                    اطلب الآن
-                  </button>
-                ) : (
-                  <button type="button" className="btn btn-ghost cc-buy" onClick={() => openProduct(it.key)}>
-                    التفاصيل
-                  </button>
-                )}
-              </div>
-            </li>
+            <Card key={it.key} it={it} i={i} fav={favs.includes(it.key)} onFav={() => toggleFav(it.key)} />
           ))}
         </ul>
       ) : (
-        <p className="cat-empty">لا يوجد منتج بهذا الاسم. جرّب كلمة أخرى.</p>
+        <p className="cat-empty">{onlyFav ? "لم تضف أي منتج إلى المفضلة بعد. اضغط ♡ على أي منتج." : "لا يوجد منتج بهذا الاسم. جرّب كلمة أخرى."}</p>
       )}
     </div>
   );
 }
 
-/** App-style bar at the bottom of the phone screen: home, products, my orders, order. */
+/** App-style bar at the bottom of the phone screen: home, favourites, cart, my orders, delivery. */
 export function AppBar() {
   const [view, setView] = useState("home");
   const n = useOrderCount();
@@ -281,37 +340,35 @@ export function AppBar() {
     window.addEventListener(VIEW_EVENT, h);
     return () => window.removeEventListener(VIEW_EVENT, h);
   }, []);
-  const goGrid = () => {
+  const home = () => {
     openProduct("home");
-    setTimeout(() => document.querySelector(".cat-head")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const favs = () => {
+    openProduct("home");
+    setTimeout(() => window.dispatchEvent(new Event(FAV_VIEW)), 30);
   };
   return (
     <nav className="app-bar" aria-label="التنقل">
-      <button type="button" className={view === "home" ? "on" : ""} onClick={() => openProduct("home")} aria-current={view === "home" ? "page" : undefined}>
+      <button type="button" className={view === "home" ? "on" : ""} onClick={home} aria-current={view === "home" ? "page" : undefined}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1H15v-6h-6v6H4.5a1 1 0 0 1-1-1z" />
         </svg>
         <span>الرئيسية</span>
       </button>
-      <button type="button" className={view !== "home" ? "on" : ""} onClick={goGrid}>
+      <button type="button" onClick={favs}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
-          <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
-          <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
-          <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
         </svg>
-        <span>المنتجات</span>
+        <span>المفضلة</span>
       </button>
-      <a href="#order" className="ab-order" onClick={(e) => { e.preventDefault(); document.getElementById("order")?.scrollIntoView({ behavior: "smooth" }); }}>
-        <span className="ab-fab">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L21 8H6.1" />
-            <circle cx="9.5" cy="20" r="1.3" />
-            <circle cx="17" cy="20" r="1.3" />
-          </svg>
+      <button type="button" className="ab-order" onClick={openCart}>
+        <span className="ab-fab" data-cart-target>
+          <CartIcon size={25} />
+          <CartCount className="ab-cart-count" />
         </span>
-        <span>اطلب</span>
-      </a>
+        <span>سلتي</span>
+      </button>
       <a href="/track">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M21 8.5 12 3 3 8.5v7L12 21l9-5.5z" />
@@ -320,13 +377,18 @@ export function AppBar() {
         <span>{n ? "طلباتي" : "تتبّع"}</span>
         {n > 0 && <span className="mo-count ab-count">{n}</span>}
       </a>
-      <a href="#delivery">
+      <button type="button" className={view !== "home" ? "on" : ""} onClick={() => {
+        openProduct("home");
+        setTimeout(() => document.querySelector(".cat-head")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      }}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M12 11v5M12 8h.01" />
+          <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+          <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+          <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
         </svg>
-        <span>التوصيل</span>
-      </a>
+        <span>المنتجات</span>
+      </button>
     </nav>
   );
 }

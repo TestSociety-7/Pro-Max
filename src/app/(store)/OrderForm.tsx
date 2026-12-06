@@ -10,6 +10,11 @@ import { CheckIcon, WhatsAppIcon } from "./icons";
 import { Celebration } from "./showcase";
 import { OFFER_EVENT, type OfferView } from "./offers";
 import { ITEM_EVENT } from "./rack";
+import { cartTotals } from "@/lib/cart";
+import { useCartLines, type CartInfo } from "./cartui";
+import { cartEntries, clearCart, openCart } from "./cart";
+
+const NO_CART: CartInfo = { products: {}, currency: "ILS", insideCents: 0, zoneFeeCents: 0, freeFromCents: 0 };
 
 type Props = {
   /** Generated on the server per page view; retries of the same submit reuse it. */
@@ -36,6 +41,8 @@ type Props = {
   bundle: { title: string; priceCents: number; includesDelivery: boolean } | null;
   /** products added from the admin */
   extras?: { id: string; name: string; img: string; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean }[];
+  /** «سلتي»: prices of every product, to order the whole cart at once */
+  cart?: CartInfo;
 };
 
 function money(cents: number, currency: string) {
@@ -124,12 +131,15 @@ export function OrderForm(p: Props) {
   const extra = item.startsWith("x:") ? extras.find((x) => x.id === item.slice(2) && x.orderable) : undefined;
   const isRack = item === "rack" && !!p.rack?.orderable;
   const isBundle = item === "bundle" && !!p.bundle;
+  const cartData = useCartLines(p.cart ?? NO_CART);
+  const isCart = item === "cart" && cartData.lines.length > 0;
   // a product added from the admin works like the rack: one model, no colors, no offers
-  const single = isRack || !!extra;
+  const single = isRack || !!extra || isCart;
   const offer = single || isBundle ? undefined : p.offers.find((o) => o.id === offerId);
-  const maxQty = isBundle ? 1 : extra ? extra.maxPerOrder : isRack ? p.rack!.maxPerOrder : p.maxPerOrder;
+  const maxQty = isBundle || isCart ? 1 : extra ? extra.maxPerOrder : isRack ? p.rack!.maxPerOrder : p.maxPerOrder;
   const pickItem = (next: string) => {
     if (next === "bundle" && !p.bundle) return;
+    if (next === "cart" && !cartEntries().length) return;
     if (next === "rack" && !p.rack?.orderable) return;
     if (next === "salad" && !p.saladOpen) return;
     if (next.startsWith("x:") && !extras.some((x) => x.id === next.slice(2) && x.orderable)) return;
@@ -153,7 +163,7 @@ export function OrderForm(p: Props) {
     };
     const onItem = (e: Event) => {
       const v = String((e as CustomEvent).detail ?? "");
-      if (v === "salad" || v === "rack" || v === "bundle") pickItem(v);
+      if (v === "salad" || v === "rack" || v === "bundle" || v === "cart") pickItem(v);
       else if (extras.some((x) => x.id === v)) pickItem(`x:${v}`);
     };
     window.addEventListener(OFFER_EVENT, on);
@@ -164,6 +174,10 @@ export function OrderForm(p: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.offers, p.rack, p.saladOpen, p.bundle, p.extras]);
+  useEffect(() => {
+    if (item === "cart" && !cartData.lines.length && state.status !== "success") setItem(p.rack?.orderable ? "rack" : "salad");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item, cartData.lines.length]);
   const key = p.idempotencyKey;
   const [remind, setRemind] = useState(false);
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
@@ -198,6 +212,7 @@ export function OrderForm(p: Props) {
 
   useEffect(() => {
     // remember the order and the name on this phone («طلباتي» and the welcome back), no account needed
+    if (state.status === "success" && item === "cart") clearCart();
     if (state.status === "success" && state.track) {
       rememberOrder({ ref: state.ref, t: state.track });
       rememberName(state.name);
@@ -224,7 +239,16 @@ export function OrderForm(p: Props) {
       : p.freeDeliveryFromCents > 0 && subtotal >= p.freeDeliveryFromCents
         ? 0
         : zoneFeeCents;
-  const total = subtotal + fee;
+  let total = subtotal + fee;
+  // «سلتي»: one delivery for the whole cart
+  const ct = cartTotals(
+    cartData.lines.map((l) => ({ qty: l.e.q, priceCents: l.p.priceCents, incl: l.p.incl, inclAll: l.p.inclAll })),
+    p.cart?.insideCents ?? 0,
+    zoneFeeCents,
+    p.freeDeliveryFromCents,
+  );
+  const cartFee = zone ? ct.deliveryCents : 0;
+  if (isCart) total = ct.goodsCents + cartFee;
 
   const values = state.status === "error" ? state.values ?? {} : {};
 
@@ -244,9 +268,9 @@ export function OrderForm(p: Props) {
   }
 
   const opts = useMemo(
-    () => ({ maxPerOrder: offer ? offer.quantity : maxQty, colors: isRack ? ["rack"] : extra ? ["one"] : available.map((c) => c.key) }),
+    () => ({ maxPerOrder: offer ? offer.quantity : maxQty, colors: isRack ? ["rack"] : extra || isCart ? ["one"] : available.map((c) => c.key) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [maxQty, p.colors, offer, isRack, extra],
+    [maxQty, p.colors, offer, isRack, extra, isCart],
   );
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -427,7 +451,36 @@ export function OrderForm(p: Props) {
         </label>
       </div>
 
-      {(p.rack || extras.length > 0) && (
+      {isCart && (
+        <div className="field cart-in-form">
+          <div className="cif-head">
+            <strong>سلتي · {ct.units} قطعة</strong>
+            <button type="button" className="cif-edit" onClick={openCart}>
+              تعديل السلة
+            </button>
+          </div>
+          <ul className="cif-lines">
+            {cartData.lines.map(({ e, p: cp }) => (
+              <li key={`${e.k}:${e.c}`}>
+                <span className={`cif-pic${cp.cut ? "" : " is-photo"}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={e.k === "salad" && e.c === "beige" ? "/product/cut-beige-700.webp" : cp.img} alt="" />
+                </span>
+                <span className="cif-name">
+                  {cp.name}
+                  {e.c && cp.colors.length > 1 && <small> · {cp.colors.find((c) => c.key === e.c)?.label}</small>}
+                </span>
+                <span className="cif-q">× {e.q}</span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="cif-single" onClick={() => pickItem(p.rack?.orderable ? "rack" : "salad")}>
+            أو اطلب منتجاً واحداً فقط
+          </button>
+          <input type="hidden" name="cart" value={JSON.stringify(cartData.lines.map(({ e }) => ({ k: e.k, c: e.c, q: e.q })))} />
+        </div>
+      )}
+      {!isCart && (p.rack || extras.length > 0) && (
         <fieldset className="field">
           <legend>اختر المنتج</legend>
           <div className={`item-options${p.bundle ? " n3" : ""}`}>
@@ -468,7 +521,8 @@ export function OrderForm(p: Props) {
           </div>
         </fieldset>
       )}
-      <input type="hidden" name="item" value={extra ? `x:${extra.id}` : isBundle ? "bundle" : isRack ? "rack" : "salad"} />
+      <input type="hidden" name="item" value={isCart ? "cart" : extra ? `x:${extra.id}` : isBundle ? "bundle" : isRack ? "rack" : "salad"} />
+      {isCart && <input type="hidden" name="color" value="one" />}
       {isRack && <input type="hidden" name="color" value="rack" />}
       {extra && <input type="hidden" name="color" value="one" />}
 
@@ -552,7 +606,7 @@ export function OrderForm(p: Props) {
       </fieldset>
       )}
 
-      {offer || isBundle ? (
+      {offer || isBundle || isCart ? (
         <input type="hidden" name="quantity" value={offer ? offer.quantity : 1} />
       ) : (
         <div className="field">
@@ -676,13 +730,19 @@ export function OrderForm(p: Props) {
 
       <div className="summary" aria-live="polite">
         <div>
-          <span>{extra ? `${extra.name} × ${qty}` : isBundle ? p.bundle!.title : offer ? offer.title : isRack ? `${p.rack!.name} × ${qty}` : `السعر × ${qty}`}</span>
-          <span>{money(subtotal, p.currency)}</span>
+          <span>{isCart ? `المنتجات (${ct.units} قطعة)` : extra ? `${extra.name} × ${qty}` : isBundle ? p.bundle!.title : offer ? offer.title : isRack ? `${p.rack!.name} × ${qty}` : `السعر × ${qty}`}</span>
+          <span>{money(isCart ? ct.fullCents : subtotal, p.currency)}</span>
         </div>
         <div>
           <span>التوصيل</span>
-          <span>{deliveryIncluded ? (offer || isBundle ? "مشمول في العرض" : "مشمول في السعر") : !zone ? "اختر المنطقة" : fee === 0 ? (zoneFeeCents === 0 ? "مشمول في السعر" : "مجاني لهذا الطلب") : money(fee, p.currency)}</span>
+          <span>{isCart ? (!zone ? "اختر المنطقة" : ct.extraDeliveryCents ? money(ct.extraDeliveryCents, p.currency) : ct.deliveryInPrice ? "مشمول في السعر" : "مجاني لهذا الطلب") : deliveryIncluded ? (offer || isBundle ? "مشمول في العرض" : "مشمول في السعر") : !zone ? "اختر المنطقة" : fee === 0 ? (zoneFeeCents === 0 ? "مشمول في السعر" : "مجاني لهذا الطلب") : money(fee, p.currency)}</span>
         </div>
+        {isCart && ct.savedCents > 0 && (
+          <div className="cs-save">
+            <span>توفير: توصيل واحد لكل الطلب</span>
+            <span>−{money(ct.savedCents, p.currency)}</span>
+          </div>
+        )}
         <div className="summary-total">
           <span>الإجمالي عند الاستلام</span>
           <strong>{money(total, p.currency)}</strong>

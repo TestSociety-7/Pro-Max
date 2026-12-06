@@ -5,6 +5,9 @@ import { createOrder, type NewOrder, type Order, getBundle, getCustomProducts, g
 import { notifyAdmins } from "@/lib/push";
 import { after } from "next/server";
 import { bundleLive, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers, orderingOpen, rackOrderable, rackSubtotalCents, toCents, type RackContent, type StoreSettings, whatsappOrderLines, checkoutUsesWhatsapp, customOrderable, customSubtotalCents, type CustomProduct } from "@/lib/content";
+import { cartTotals, parseCartEntries } from "@/lib/cart";
+import type { CartLine } from "@/lib/db";
+import { zoneFee } from "@/lib/content";
 import { cleanPhone, normalizeDigits, validateOrder, type FieldErrors, type OrderInput } from "@/lib/validation";
 
 export type OrderState =
@@ -88,6 +91,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
     return { status: "error", message: "الخدمة غير متاحة حالياً. حاول بعد قليل.", values };
   }
 
+  if (str(fd, "item") === "cart") return placeCartOrder(fd, input, values, idempotencyKey, product, rack, settings);
   if (str(fd, "item") === "rack") return placeRackOrder(input, values, idempotencyKey, rack, settings);
   if (str(fd, "item").startsWith("x:")) {
     const id = str(fd, "item").slice(2);
@@ -437,6 +441,133 @@ async function placeCustomOrder(
     };
   } catch (err) {
     console.error("placeOrder: custom product insert failed", err);
+    return { status: "error", message: "تعذّر حفظ الطلب. حاول مرة أخرى بعد قليل.", values };
+  }
+}
+
+/** «سلتي»: several products in one order, delivery charged once (person 2026-12-06). */
+async function placeCartOrder(
+  fd: FormData,
+  input: OrderInput,
+  values: Partial<Record<keyof OrderInput, string>>,
+  idempotencyKey: string,
+  product: Awaited<ReturnType<typeof getProduct>>,
+  rack: RackContent,
+  settings: StoreSettings,
+): Promise<OrderState> {
+  const entries = parseCartEntries(str(fd, "cart"));
+  if (!entries) return { status: "error", message: "السلة فارغة أو غير صالحة. أضف المنتجات من جديد.", values };
+  let extras: CustomProduct[] = [];
+  try {
+    extras = await getCustomProducts();
+  } catch (err) {
+    console.error("placeCartOrder: products load failed", err);
+    return { status: "error", message: "الخدمة غير متاحة حالياً. حاول بعد قليل.", values };
+  }
+  const fieldErrors = validateOrder({ ...input, color: "one", quantity: 1 }, { maxPerOrder: 1, colors: ["one"] });
+  if (Object.keys(fieldErrors).length) return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors, values };
+
+  type Resolved = { line: CartLine; title: string; priceCents: number; incl: boolean; inclAll: boolean; colorLabel: string };
+  const lines: Resolved[] = [];
+  const gone = (name: string) => ({ status: "error" as const, message: `«${name}» لم يعد متاحاً. احذفه من السلة وأكمل الطلب.`, values });
+  for (const e of entries) {
+    if (e.k === "salad") {
+      if (!orderingOpen(product, settings)) return gone(product.name);
+      const c = product.colors.find((x) => x.key === e.c && x.available) ?? product.colors.find((x) => x.available);
+      if (!c) return gone(product.name);
+      if (e.q > product.maxPerOrder) return { status: "error", message: `الحد الأقصى من ${product.name} هو ${product.maxPerOrder}.`, values };
+      lines.push({
+        line: { key: `salad:${c.key}`, name: `${product.name} · ${c.label}`, qty: e.q, color: c.label },
+        title: `ماكنه سلطه ${c.label}`,
+        priceCents: toCents(product.price),
+        incl: settings.priceIncludesDelivery,
+        inclAll: false,
+        colorLabel: c.label,
+      });
+    } else if (e.k === "rack") {
+      if (!rackOrderable(rack, settings)) return gone(rack.name);
+      if (e.q > rack.maxPerOrder) return { status: "error", message: `الحد الأقصى من ${rack.name} هو ${rack.maxPerOrder}.`, values };
+      lines.push({ line: { key: "rack", name: rack.name, qty: e.q, color: "" }, title: rack.whatsappTitle || rack.name, priceCents: toCents(rack.price), incl: rack.includesDelivery, inclAll: rack.includesDelivery, colorLabel: "" });
+    } else {
+      const x = extras.find((p) => p.id === e.k);
+      if (!x || !customOrderable(x, settings)) return gone(x?.name ?? "منتج");
+      if (e.q > x.maxPerOrder) return { status: "error", message: `الحد الأقصى من ${x.name} هو ${x.maxPerOrder}.`, values };
+      lines.push({ line: { key: `x:${x.id}`, name: x.name, qty: e.q, color: "" }, title: x.whatsappTitle.trim() || x.name.trim(), priceCents: toCents(x.price), incl: x.includesDelivery, inclAll: x.includesDelivery, colorLabel: "" });
+    }
+  }
+  // one line per product + colour
+  const merged: Resolved[] = [];
+  for (const l of lines) {
+    const m = merged.find((x) => x.line.key === l.line.key);
+    if (m) m.line.qty += l.line.qty;
+    else merged.push({ ...l, line: { ...l.line } });
+  }
+
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
+  if (throttled(ip)) return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
+
+  const zone = settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside";
+  const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;
+  const totals = cartTotals(
+    merged.map((l) => ({ qty: l.line.qty, priceCents: l.priceCents, incl: l.incl, inclAll: l.inclAll })),
+    toCents(settings.deliveryFee),
+    zoneFee(settings, zone),
+    toCents(settings.freeDeliveryFrom),
+  );
+  const times = (t: string, q: number) => (q > 1 ? `${t} × ${q}` : t);
+  // the same fixed 7 lines; the first line lists every product in the cart
+  const waText = whatsappOrderLines(
+    merged.map((l) => times(l.title, l.line.qty)).join(" + "),
+    { customerName: input.name.trim(), phone: cleanPhone(input.phone), address: input.address.trim(), totalCents: totals.totalCents },
+    input.area.trim(),
+    zoneLabel,
+  ).join("\n");
+  const productName = merged.map((l) => times(l.line.name, l.line.qty)).join(" + ");
+  const colors = merged.filter((l) => l.colorLabel).map((l) => l.colorLabel);
+  try {
+    const { order, duplicate } = await recordOrder(settings, {
+      idempotencyKey,
+      customerName: input.name.trim(),
+      phone: cleanPhone(input.phone),
+      address: input.address.trim(),
+      area: [zoneLabel, input.area.trim()].filter(Boolean).join(" · "),
+      note: input.note.trim(),
+      color: colors.length ? colors.join(" + ") : "—",
+      quantity: totals.units,
+      unitPriceCents: merged[0].priceCents,
+      deliveryFeeCents: totals.deliveryCents,
+      totalCents: totals.totalCents,
+      currency: settings.currencyCode,
+      productName: productName.slice(0, 480),
+      waText,
+      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
+      cartItems: merged.map((l) => l.line),
+    });
+    if (!duplicate) {
+      after(() =>
+        notifyAdmins({
+          title: `🛒 طلب جديد ${order.ref} · ${formatMoney(order.totalCents, order.currency)}`,
+          body: [`${order.customerName} · ${order.phone}`, productName, order.area].join("\n"),
+          url: `/admin/orders/${order.id}`,
+          tag: order.ref,
+        }),
+      );
+    }
+    return {
+      status: "success",
+      ref: order.ref,
+      total: formatMoney(order.totalCents, order.currency),
+      quantity: order.quantity,
+      color: order.color,
+      name: order.customerName,
+      phone: order.phone,
+      track: order.trackToken,
+      short: order.shortCode,
+      whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
+    };
+  } catch (err) {
+    console.error("placeOrder: cart insert failed", err);
     return { status: "error", message: "تعذّر حفظ الطلب. حاول مرة أخرى بعد قليل.", values };
   }
 }

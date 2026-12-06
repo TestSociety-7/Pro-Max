@@ -25,7 +25,8 @@ async function catalog() {
 type Catalog = Awaited<ReturnType<typeof catalog>>;
 
 /** Which stock items (and how many) one order takes out of the warehouse. */
-function itemsFor(o: Pick<Order, "productName" | "color" | "quantity">, cat: Catalog): { key: string; qty: number }[] {
+function itemsFor(o: Pick<Order, "productName" | "color" | "quantity"> & { cartItems?: Order["cartItems"] }, cat: Catalog): { key: string; qty: number }[] {
+  if (o.cartItems?.length) return o.cartItems.map((l) => ({ key: l.key, qty: l.qty }));
   const salad = (label: string) => cat.items.find((i) => i.key.startsWith("salad:") && i.colorLabel === label)?.key;
   const extra = cat.extras.find((x) => x.name === o.productName);
   if (extra) return [{ key: `x:${extra.id}`, qty: o.quantity }];
@@ -80,7 +81,7 @@ export async function moveStockFor(o: Order, sign: 1 | -1): Promise<string> {
 
 /** Product cut-out photos for an order (one per item, at most 2), for cards and the tracking page. */
 export type OrderPic = { src: string; cut: boolean };
-function picsFor(o: Pick<Order, "productName" | "color" | "quantity">, cat: Catalog): OrderPic[] {
+function picsFor(o: Pick<Order, "productName" | "color" | "quantity"> & { cartItems?: Order["cartItems"] }, cat: Catalog): OrderPic[] {
   const out: OrderPic[] = [];
   for (const it of itemsFor(o, cat)) {
     if (it.key.startsWith("salad:")) {
@@ -97,7 +98,7 @@ function picsFor(o: Pick<Order, "productName" | "color" | "quantity">, cat: Cata
   return out.slice(0, 2);
 }
 
-export async function orderPics<T extends Pick<Order, "id" | "productName" | "color" | "quantity">>(orders: T[]): Promise<Map<number, OrderPic[]>> {
+export async function orderPics<T extends Pick<Order, "id" | "productName" | "color" | "quantity"> & { cartItems?: Order["cartItems"] }>(orders: T[]): Promise<Map<number, OrderPic[]>> {
   const cat = await catalog();
   return new Map(orders.map((o) => [o.id, picsFor(o, cat)]));
 }

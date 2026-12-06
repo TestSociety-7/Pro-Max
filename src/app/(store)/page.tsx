@@ -5,6 +5,7 @@ import { customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bu
 import { vapidPublicKey } from "@/lib/push";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogDeal, type CatalogItem } from "./catalog";
+import { AddToCart, CartLayer, SaladAddToCart, TopCart, type CartInfo } from "./cartui";
 import { OrderForm } from "./OrderForm";
 import { ColorShowcase, RevealController, StickyOrder } from "./client";
 import { ProductPicture } from "./ProductPicture";
@@ -171,16 +172,28 @@ export default async function Home() {
   // the home page: every product as a card (person 2026-12-06, many products coming)
   const catalogItems: CatalogItem[] = [
     ...(showRack
-      ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: rack.includesDelivery ? "شامل التوصيل" : "", badge: rack.badge.trim(), img: "/product/rack/cut-open-700.webp", cut: true, open: rackOpen, soldOut: rack.availability === "sold_out" }]
+      ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: rack.includesDelivery ? "شامل التوصيل" : "", badge: rack.badge.trim(), img: "/product/rack/cut-open-700.webp", cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder }]
       : []),
     ...(dbError
       ? []
-      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: heroOffer?.includesDelivery ? "شامل التوصيل" : "", badge: heroOffer ? heroOffer.badge.trim() || heroOffer.title : "", img: "/product/cut-black-700.webp", cut: true, open: saladOpen, soldOut: product.availability === "sold_out" }]),
-    ...extraViews.map((v) => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: v.photos[0].thumb, cut: false, open: v.open, soldOut: v.x.availability === "sold_out" })),
+      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: heroOffer?.includesDelivery ? "شامل التوصيل" : "", badge: heroOffer ? heroOffer.badge.trim() || heroOffer.title : "", img: "/product/cut-black-700.webp", cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer }]),
+    ...extraViews.map((v) => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: v.photos[0].thumb, cut: false, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder })),
   ];
   const catalogDeal: CatalogDeal | null = bundleView
     ? { title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), note: bundleView.includesDelivery ? "شامل التوصيل" : "", item: "bundle", imgs: ["/product/rack/cut-open-700.webp", "/product/cut-black-700.webp"] }
     : null;
+  // «سلتي»: what the cart needs to price each product on the phone (same rule as the server)
+  const cartInfo: CartInfo = {
+    currency: settings.currencyCode,
+    insideCents: toCents(settings.deliveryFee),
+    zoneFeeCents: zones[0]?.feeCents ?? 0,
+    freeFromCents: toCents(settings.freeDeliveryFrom),
+    products: {
+      ...(showRack ? { rack: { name: rack.name, img: "/product/rack/cut-open-700.webp", cut: true, priceCents: toCents(rack.price), incl: rack.includesDelivery, inclAll: rack.includesDelivery, max: rack.maxPerOrder, orderable: rackOpen, colors: [] } } : {}),
+      ...(dbError ? {} : { salad: { name: product.name, img: "/product/cut-black-700.webp", cut: true, priceCents: toCents(product.price), incl: settings.priceIncludesDelivery, inclAll: false, max: product.maxPerOrder, orderable: saladOpen, colors: product.colors.filter((c) => c.available).map((c) => ({ key: c.key, label: c.label })) } }),
+      ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: v.photos[0].thumb, cut: false, priceCents: toCents(v.x.price), incl: v.x.includesDelivery, inclAll: v.x.includesDelivery, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
+    },
+  };
   const zoneText = `توصيل إلى ${zones.map((z) => z.label).join(" و")}`;
 
   return (
@@ -192,28 +205,32 @@ export default async function Home() {
 
       {settings.announcement && <div className="announce">{settings.announcement}</div>}
 
-      <header className="topbar">
-        <a href="#top" className="wordmark" aria-label={settings.storeName}>
-          <span className="wordmark-mark" aria-hidden>
-            P
-          </span>
-          <span className="wordmark-ar">برو ماكس</span>
-        </a>
-        <nav className="topbar-actions" aria-label="روابط سريعة">
+      <header className="topbar topbar-app">
+        <div className="tb-side tb-start">
+          <MyOrdersLink />
           {phone && (
             <a className="topbar-phone" href={`tel:${phone}`}>
               <PhoneIcon />
               <span dir="ltr">{phone}</span>
             </a>
           )}
-          <MyOrdersLink />
-          <a className="btn btn-small btn-primary" href="#order">
+        </div>
+        <a href="/" className="wordmark tb-center" aria-label={settings.storeName}>
+          <span className="wordmark-mark" aria-hidden>
+            P
+          </span>
+          <span className="wordmark-ar">برو ماكس</span>
+        </a>
+        <div className="tb-side tb-end">
+          <TopCart />
+          <a className="btn btn-small btn-primary tb-order" href="#order">
             اطلب الآن
           </a>
-        </nav>
+        </div>
       </header>
       <WelcomeBack />
       <AppBar />
+      <CartLayer info={cartInfo} />
 
       <main id="top">
         <ProductPages
@@ -262,6 +279,7 @@ export default async function Home() {
                       <a className="btn btn-primary btn-large" href="#order">
                         اطلب الآن
                       </a>
+                      {v.open && <AddToCart k={v.x.id} max={v.x.maxPerOrder} />}
                       <ShareButton item={v.x.id} name={v.x.name} />
                     </div>
                     {v.x.availability === "sold_out" && <p className="stock-note">نفدت الكمية حالياً.</p>}
@@ -307,6 +325,7 @@ export default async function Home() {
               <a className="btn btn-primary btn-large" href="#order">
                 اطلب الآن
               </a>
+              {rackOpen && <AddToCart k="rack" max={rack.maxPerOrder} />}
               <ShareButton item="rack" name={rack.name} />
             </div>
             {rack.availability === "sold_out" && <p className="stock-note">نفدت الكمية حالياً.</p>}
@@ -385,6 +404,7 @@ export default async function Home() {
               <a className="btn btn-primary btn-large" href="#order">
                 اطلب الآن
               </a>
+              {saladOpen && <SaladAddToCart first={product.colors.find((c) => c.available)?.key ?? ""} max={product.maxPerOrder} img="/product/cut-black-700.webp" />}
               <ShareButton item="salad" name={product.name} />
               {product.keyBenefit && <p className="key-benefit">{product.keyBenefit}</p>}
             </div>
@@ -553,6 +573,7 @@ export default async function Home() {
                 rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: rack.includesDelivery } : null}
                 whatsappCheckout={checkoutUsesWhatsapp(settings) && whatsapp.length >= 8}
                 vapidKey={vapidKey}
+                cart={cartInfo}
                 bundle={bundleView ? { title: bundleView.title, priceCents: bundleView.priceCents, includesDelivery: bundleView.includesDelivery } : null}
                 extras={extraViews.map((v) => ({
                   id: v.x.id,
