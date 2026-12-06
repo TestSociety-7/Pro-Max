@@ -12,6 +12,7 @@ import { LiveVisitors } from "../LiveVisitors";
 import { LiveSearch } from "../LiveSearch";
 import { Welcome } from "../Welcome";
 import { dayKey, fmtDate } from "../fmt";
+import { orderPics, type OrderPic } from "@/lib/stock";
 
 export default async function OrdersPage({
   searchParams,
@@ -65,6 +66,7 @@ export default async function OrdersPage({
   const driverName = new Map(staff.map((u) => [u.id, u.name]));
   const hasMore = data.orders.length > shown;
   const orders = hasMore ? data.orders.slice(0, shown) : data.orders;
+  const pics = await orderPics(orders).catch(() => new Map<number, OrderPic[]>());
   const counts = stats.counts;
   const totalCount = stats.total;
   const today = dayKey(new Date());
@@ -243,6 +245,7 @@ export default async function OrdersPage({
               waText: orderWhatsappText(o, rack, extras),
               waStatus: o.waStatus,
               driver: manager && o.driverId ? driverName.get(o.driverId) ?? "سائق محذوف" : "",
+              pics: pics.get(o.id),
             }))}
           />
           {hasMore && (

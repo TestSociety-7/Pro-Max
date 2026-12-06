@@ -2167,3 +2167,5 @@ html, body.admin { overflow-x: clip; max-width: 100%; }
 .othumb.is-duo .ot-pic-1 { height: 50%; }
 .othumb .ot-pic.is-photo { width: 70%; height: 70%; object-fit: cover; }
 .othumb:not(.is-duo) .ot-pic { position: absolute; inset: 0; margin: auto; }
+.o-main.has-pic { display: flex; align-items: center; gap: 12px; }
+.o-txt { display: grid; min-width: 0; }

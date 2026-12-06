@@ -15,5 +15,8 @@ export function navFor(s: Staff): { side: NavKey[]; tabs: NavKey[] } {
     s.role === "developer"
       ? ["orders", "warehouse", "delivery", "customers", "product", "offers", "accounts", "reports", "settings"]
       : ["orders", "warehouse", "customers", "product", "offers", "accounts", "reports", "settings"];
+  // the phone tab bar shows the new system first; product/offers/settings are under «المزيد»
+  if (s.role === "developer") return { side, tabs: ["orders", "warehouse", "delivery", "accounts", "more"] };
+  if (s.role === "owner") return { side, tabs: ["orders", "warehouse", "accounts", "reports", "more"] };
   return { side, tabs: ["orders", "product", "offers", "settings", "more"] };
 }

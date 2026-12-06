@@ -4,6 +4,9 @@ import Link from "next/link";
 import { IcPhone } from "./icons";
 import { CopyOrder } from "./CopyOrder";
 
+import { OrderThumb } from "./OrderThumb";
+import type { OrderPic } from "@/lib/stock";
+
 export type OrderRow = {
   id: number;
   ref: string;
@@ -20,6 +23,8 @@ export type OrderRow = {
   waStatus: "opened" | "not_opened" | "unknown";
   /** assigned driver's name ("" = none or hidden) */
   driver?: string;
+  /** product photo(s) for the card */
+  pics?: OrderPic[];
 };
 
 /** Order cards (read-only list; orders can't be deleted from the admin). */
@@ -30,7 +35,9 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, hrefBase = "
         <li key={o.id} className="swipe-row" style={{ ["--i" as string]: Math.min(i, 12) }}>
           <div className="swipe-card">
             <Link href={`${hrefBase}/${o.id}`} className="order-row" draggable={false}>
-              <span className="o-main">
+              <span className={`o-main${o.pics ? " has-pic" : ""}`}>
+                {o.pics && <OrderThumb pics={o.pics} />}
+                <span className="o-txt">
                 <span className="o-name" dir="auto">
                   {o.name}
                 </span>
@@ -45,6 +52,7 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, hrefBase = "
                 </span>
                 {o.waStatus === "not_opened" && <span className="wa-flag">لم يفتح واتساب</span>}
                 {o.driver && <span className="driver-flag">🚚 {o.driver}</span>}
+                </span>
               </span>
               <span className="o-item" dir="auto">
                 {o.item}

@@ -5,13 +5,16 @@ import { STATUS_LABEL, formatMoney } from "@/lib/content";
 import { SwipeOrders, type OrderRow } from "../../SwipeOrders";
 import { fmtDate } from "../../fmt";
 import { shopDayStart } from "@/lib/shoptime";
+import { orderPics } from "@/lib/stock";
 
 export default async function DriverHome() {
   const me = await requireStaff();
   if (me.role !== "driver") redirect("/admin");
   // only orders assigned to this driver are ever loaded
   const mine = await listOrders({ driverId: me.id, limit: 500 });
+  const pics = await orderPics(mine).catch(() => new Map());
   const row = (o: (typeof mine)[number]): OrderRow => ({
+    pics: pics.get(o.id),
     id: o.id,
     ref: o.ref,
     name: o.customerName,
