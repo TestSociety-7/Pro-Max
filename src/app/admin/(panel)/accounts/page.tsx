@@ -63,7 +63,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
               </span>
               <span className="role-chip role-developer">{ROLE_SHORT.developer}</span>
             </div>
-            <p className="a-hint">كلمة مروره في إعدادات Vercel (ADMIN_PASSWORD_HASH). صلاحيات كاملة.</p>
+            <p className="a-hint">صلاحيات كاملة.</p>
           </li>
         )}
         {list.map((u) => {

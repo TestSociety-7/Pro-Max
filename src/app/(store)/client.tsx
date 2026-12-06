@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ParcelIcon, useOrderCount } from "./CustomerApp";
 
 const COLOR_EVENT = "promax:color";
 
@@ -76,10 +77,25 @@ export function StickyOrder({ price, open }: { price: string; open: boolean }) {
         <span className="sticky-label">الدفع عند الاستلام</span>
         <strong>{price}</strong>
       </div>
-      <a className="btn btn-primary" href="#order" tabIndex={show ? 0 : -1}>
-        {open ? "اطلب الآن" : "تواصل معنا"}
-      </a>
+      <div className="sticky-actions">
+        <StickyTrack show={show} />
+        <a className="btn btn-primary" href="#order" tabIndex={show ? 0 : -1}>
+          {open ? "اطلب الآن" : "تواصل معنا"}
+        </a>
+      </div>
     </div>
+  );
+}
+
+/** «طلباتي / تتبّع طلبك» beside the order button in the phone bar. */
+function StickyTrack({ show }: { show: boolean }) {
+  const n = useOrderCount();
+  return (
+    <a className="sticky-track" href="/track" tabIndex={show ? 0 : -1} aria-label={n ? `طلباتي (${n})` : "تتبّع طلبك"}>
+      <ParcelIcon />
+      <span>{n ? "طلباتي" : "تتبّع"}</span>
+      {n > 0 && <span className="mo-count">{n}</span>}
+    </a>
   );
 }
 

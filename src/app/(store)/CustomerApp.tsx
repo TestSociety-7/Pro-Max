@@ -60,14 +60,35 @@ export function WelcomeBack() {
   );
 }
 
-/** «طلباتي» in the top bar, only on phones that placed an order. */
-export function MyOrdersLink() {
+/** Parcel icon used by the «طلباتي / تتبّع طلبك» entries. */
+export function ParcelIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 8.5 12 3 3 8.5v7L12 21l9-5.5z" />
+      <path d="M3 8.5 12 14l9-5.5M12 14v7" />
+      <path d="m7.5 5.8 9 5.4" />
+    </svg>
+  );
+}
+
+/** Number of orders saved on this phone (0 on the server, so the first paint matches). */
+export function useOrderCount() {
   const [n, setN] = useState(0);
   useEffect(() => setN(savedOrders().length), []);
-  if (!n) return null;
+  return n;
+}
+
+/** «طلباتي» (phones that ordered) or «تتبّع طلبك» in the top bar, always visible. */
+export function MyOrdersLink() {
+  const n = useOrderCount();
   return (
-    <a className="btn btn-small btn-ghost my-orders-link" href="/track">
-      طلباتي <span className="mo-count">{n}</span>
+    <a className={`my-orders-link${n ? " has-orders" : ""}`} href="/track">
+      <span className="mol-icon">
+        <ParcelIcon />
+        {n > 0 && <span className="mol-dot" aria-hidden />}
+      </span>
+      <span className="mol-text">{n ? "طلباتي" : "تتبّع طلبك"}</span>
+      {n > 0 && <span className="mo-count">{n}</span>}
     </a>
   );
 }
