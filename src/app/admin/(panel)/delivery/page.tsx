@@ -8,28 +8,32 @@ import { AdminForm, Field } from "../../AdminForm";
 import { companyAssign } from "../../staff-actions";
 import { IcPhone, IcKey } from "../../icons";
 import { fmtDate } from "../../fmt";
+import { OrderThumb } from "../../OrderThumb";
+import { orderPics } from "@/lib/stock";
 
 export default async function DeliveryCompanyPage() {
   const me = await requirePerm("delivery.manage");
   const [orders, staff, today] = await Promise.all([
-    listOrders({ companyId: me.id, limit: 500 }),
+    me.role === "developer" ? listOrders({ limit: 500 }).then((l) => l.filter((o) => o.companyId > 0)) : listOrders({ companyId: me.id, limit: 500 }),
     listStaff(),
     cashByDriver(shopDayStart(0)),
   ]);
-  const drivers = staff.filter((u) => u.role === "driver" && u.parentId === me.id);
+  const all = me.role === "developer"; // the developer sees every company
+  const drivers = staff.filter((u) => u.role === "driver" && (all ? u.parentId > 0 : u.parentId === me.id));
   const name = new Map(staff.map((u) => [u.id, u.name]));
   const open = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
   const unassigned = open.filter((o) => !o.driverId);
   const myCash = today.filter((c) => drivers.some((d) => d.id === c.driverId));
   const cur = orders[0]?.currency ?? "ILS";
   const totalToday = myCash.reduce((n, c) => n + c.cents, 0);
+  const pics = await orderPics(open).catch(() => new Map());
 
   return (
     <>
       <div className="page-head">
         <div>
           <p className="eyebrow">مرحباً {me.name}</p>
-          <h1>شركة التوصيل</h1>
+          <h1>{all ? "التوصيل · كل الشركات" : "شركة التوصيل"}</h1>
         </div>
         <Link href="/admin/accounts" className="a-btn">
           <IcKey /> سائقو الشركة ({drivers.length})
@@ -88,11 +92,12 @@ export default async function DeliveryCompanyPage() {
           {open.map((o, i) => (
             <li key={o.id} className="prep-card" style={{ ["--i" as string]: Math.min(i, 12) }}>
               <div className="prep-top">
+                <OrderThumb pics={pics.get(o.id)} />
                 <strong className="o-ref">{o.ref}</strong>
                 <span className={`badge badge-${o.status}`}>{STATUS_LABEL[o.status]}</span>
               </div>
               <p className="prep-item" dir="auto">
-                <b>{o.customerName}</b> · {o.area}
+                {all && <span className="badge">{name.get(o.companyId) ?? "شركة"}</span>} <b>{o.customerName}</b> · {o.area}
               </p>
               <p className="prep-to" dir="auto">
                 {o.address} · {o.quantity} × {o.productName}
@@ -113,7 +118,7 @@ export default async function DeliveryCompanyPage() {
                       <select id={`drv-${o.id}`} name="driverId" defaultValue={String(o.driverId)}>
                         <option value="0">بدون سائق</option>
                         {drivers
-                          .filter((d) => d.active || d.id === o.driverId)
+                          .filter((d) => d.parentId === o.companyId && (d.active || d.id === o.driverId))
                           .map((d) => (
                             <option key={d.id} value={d.id}>
                               {d.name}

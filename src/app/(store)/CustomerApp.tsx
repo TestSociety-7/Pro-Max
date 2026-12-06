@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { customerName, enableNotifications, isIos, isStandalone, savedOrders } from "./customer";
+import { OrderStage, type StagePic } from "./OrderStage";
 
 type InstallEvt = Event & { prompt: () => Promise<void> };
 
@@ -11,7 +12,7 @@ type InstallEvt = Event & { prompt: () => Promise<void> };
  */
 export function WelcomeBack() {
   const [name, setName] = useState("");
-  const [last, setLast] = useState<{ ref: string; statusLabel: string; t: string } | null>(null);
+  const [last, setLast] = useState<{ ref: string; statusLabel: string; t: string; pics: StagePic[] } | null>(null);
   const [show, setShow] = useState(false);
   useEffect(() => {
     const n = customerName();
@@ -33,9 +34,13 @@ export function WelcomeBack() {
     <div className="welcome-back" role="status" aria-live="polite">
       <div className="wb-card">
         <span className="wb-glow" aria-hidden />
-        <span className="wb-mark" aria-hidden>
-          P
-        </span>
+        {last ? (
+          <OrderStage pics={last.pics ?? []} size="sm" />
+        ) : (
+          <span className="wb-mark" aria-hidden>
+            P
+          </span>
+        )}
         <div className="wb-text">
           <small>أهلاً بعودتك</small>
           <strong dir="auto">{name} ✨</strong>

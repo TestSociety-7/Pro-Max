@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, scryptSync, timingSafeEqual, createHash, randomBytes } from "node:crypto";
 import { adminSessionUser, createAdminSession, deleteAdminSession, deleteAllAdminSessions } from "./db";
-import { findStaffForLogin, getStaff, MAIN_USERNAME, type Actor } from "./ops";
+import { findStaffForLogin, getStaff, listStaffForLogin, MAIN_USERNAME, type Actor } from "./ops";
 import { homeFor, permsFor, type Perm, type Role } from "./roles";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
@@ -96,6 +96,29 @@ const MAIN_STAFF: Staff = {
 };
 
 /** Check a username + password. Returns the account, or null. */
+/**
+ * Password-only sign-in (the person's choice, 2026-12-06): the password alone says which account
+ * it is, so every account has its own password (checked when it is set). The username is only a
+ * name shown inside the panel.
+ */
+export async function checkPasswordLogin(password: string): Promise<Staff | null> {
+  if (verifyPassword(password)) return MAIN_STAFF;
+  const rows = await listStaffForLogin();
+  for (const row of rows) {
+    if (!verifyHash(password, row.passwordHash)) continue;
+    if (!row.active) return null;
+    return { id: row.id, name: row.name, username: row.username, role: row.role, perms: permsFor(row.role, row.perms), main: false };
+  }
+  return null;
+}
+
+/** Is this password already the main password or another account's? */
+export async function passwordTaken(password: string, exceptId = -1): Promise<boolean> {
+  if (verifyPassword(password)) return true;
+  const rows = await listStaffForLogin();
+  return rows.some((r) => r.id !== exceptId && verifyHash(password, r.passwordHash));
+}
+
 export async function checkLogin(username: string, password: string): Promise<Staff | null> {
   const u = username.trim().toLowerCase();
   if (!u || u === MAIN_USERNAME) return verifyPassword(password) ? MAIN_STAFF : null;

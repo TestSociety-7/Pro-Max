@@ -26,10 +26,10 @@ export function AccountFields({
         <Field name="name" htmlId={`${idPrefix}name`} label="الاسم">
           <input {...id("name")} defaultValue={initial?.name} dir="auto" maxLength={60} autoComplete="off" />
         </Field>
-        <Field name="username" htmlId={`${idPrefix}username`} label="اسم المستخدم" hint="أحرف إنجليزية صغيرة وأرقام، يُستخدم لتسجيل الدخول.">
+        <Field name="username" htmlId={`${idPrefix}username`} label="اسم المستخدم" hint="أحرف إنجليزية صغيرة وأرقام. يظهر داخل اللوحة فقط، والدخول بكلمة المرور.">
           <input {...id("username")} defaultValue={initial?.username} dir="ltr" maxLength={32} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" />
         </Field>
-        <Field name="password" htmlId={`${idPrefix}password`} label={initial ? "كلمة مرور جديدة (اختياري)" : "كلمة المرور"} hint={initial ? "اتركها فارغة لإبقاء كلمة المرور الحالية." : "8 أحرف على الأقل."}>
+        <Field name="password" htmlId={`${idPrefix}password`} label={initial ? "كلمة مرور جديدة (اختياري)" : "كلمة المرور"} hint={initial ? "اتركها فارغة لإبقاء كلمة المرور الحالية." : "8 أحرف على الأقل، ومختلفة عن كلمات مرور الحسابات الأخرى."}>
           <input {...id("password")} type="password" dir="ltr" autoComplete="new-password" maxLength={200} />
         </Field>
         <Field name="role" htmlId={`${idPrefix}role`} label="الدور">

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import {
   actorOf,
   authConfigProblem,
-  checkLogin,
+  checkPasswordLogin,
   clientKey,
   currentStaff,
   endSession,
@@ -102,15 +102,14 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
     return { message: "محاولات خاطئة كثيرة. انتظر 15 دقيقة ثم حاول مجدداً." };
   }
   const password = typeof fd.get("password") === "string" ? String(fd.get("password")) : "";
-  const username = typeof fd.get("username") === "string" ? String(fd.get("username")).trim().slice(0, 40) : "";
   const bot = typeof fd.get("username_hp") === "string" && String(fd.get("username_hp")) !== "";
-  const staff = bot || !password || password.length > 200 ? null : await checkLogin(username, password);
+  const staff = bot || !password || password.length > 200 ? null : await checkPasswordLogin(password);
   if (!staff) {
     await recordLoginFailure(key);
-    await audit({ id: 0, name: username || "admin", role: "", ip: key }, "login.failed", username || "admin");
+    await audit({ id: 0, name: "—", role: "", ip: key }, "login.failed", "");
     // slow every wrong guess down a little
     await new Promise((r) => setTimeout(r, 700 + Math.random() * 500));
-    return { message: "اسم المستخدم أو كلمة المرور غير صحيحة." };
+    return { message: "كلمة المرور غير صحيحة." };
   }
   await clearLoginFailures(key);
   await startSession(staff);

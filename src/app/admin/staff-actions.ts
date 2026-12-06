@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
-import { actorOf, can, hashPassword, requirePerm, requireStaff, type Staff } from "@/lib/auth";
+import { actorOf, can, hashPassword, passwordTaken, requirePerm, requireStaff, type Staff } from "@/lib/auth";
 import { createOrder, deleteOrders, getOrder, getSettings } from "@/lib/db";
 import {
   acceptAssignment,
@@ -17,6 +17,7 @@ import {
   findStaffForLogin,
   getStaff,
   MAIN_USERNAME,
+  rateLimited,
   setDeliveryNote,
   updateCustomerInfo,
   updateOrderItems,
@@ -93,14 +94,14 @@ export async function warehouseUpdate(_prev: FormState, fd: FormData): Promise<F
 export async function companyAssign(_prev: FormState, fd: FormData): Promise<FormState> {
   const me = await requirePerm("delivery.manage");
   const o = await getOrder(idOf(fd));
-  if (!o || o.companyId !== me.id) return { message: "هذا الطلب ليس لشركتكم." };
+  if (!o || (me.role !== "developer" && o.companyId !== me.id) || !o.companyId) return { message: "هذا الطلب ليس لشركتكم." };
   if (o.status === "delivered" || o.status === "cancelled") return { message: "هذا الطلب مغلق." };
   const driverId = Number(fd.get("driverId")) || 0;
   if (driverId) {
     const d = await getStaff(driverId);
-    if (!d || d.role !== "driver" || d.parentId !== me.id) return { message: "اختر أحد سائقي شركتكم." };
+    if (!d || d.role !== "driver" || d.parentId !== o.companyId) return { message: "اختر أحد سائقي شركتكم." };
   }
-  const r = await assignDelivery(o, { companyId: me.id, driverId }, await actorOf(me));
+  const r = await assignDelivery(o, { companyId: o.companyId, driverId }, await actorOf(me));
   refresh(o.id);
   return r;
 }
@@ -354,10 +355,23 @@ async function readParent(me: Staff, fd: FormData, role: Role): Promise<number |
   return companies.some((c) => c.id === id) ? id : "اختر شركة توصيل صحيحة.";
 }
 
+const PW_TAKEN = "كلمة المرور هذه مستخدمة لحساب آخر. اختر كلمة مرور مختلفة.";
+
+/** The login is password-only, so two accounts can never share a password (limited tries). */
+async function checkPasswordFree(me: Staff, password: string, exceptId = -1): Promise<string | null> {
+  if (await rateLimited(`pwcheck:${me.id}`, 30, 60 * 60_000).catch(() => false)) return "محاولات كثيرة. حاول بعد قليل.";
+  return (await passwordTaken(password, exceptId)) ? PW_TAKEN : null;
+}
+
 export async function createAccount(_prev: FormState, fd: FormData): Promise<FormState> {
-  const me = await accountManager();
+  // only the developer creates accounts (the person, 2026-12-06)
+  const me = await requirePerm("accounts.all");
   const a = readAccount(fd, manageableRoles(me.role), true);
   if (!a.errors.username && (await findStaffForLogin(a.username))) a.errors.username = "اسم المستخدم مستخدم من قبل.";
+  if (!a.errors.password) {
+    const taken = await checkPasswordFree(me, a.password);
+    if (taken) a.errors.password = taken;
+  }
   const parent = await readParent(me, fd, a.role);
   if (typeof parent === "string") a.errors.parentId = parent;
   if (Object.keys(a.errors).length) return { message: "صحّح الحقول المحددة.", errors: a.errors };
@@ -376,6 +390,10 @@ export async function updateAccount(_prev: FormState, fd: FormData): Promise<For
   if (!target || !mayManage(me, target)) return { message: "لا تملك صلاحية تعديل هذا الحساب." };
   const a = readAccount(fd, allowed, false);
   if (!a.errors.username && a.username !== target.username && (await findStaffForLogin(a.username))) a.errors.username = "اسم المستخدم مستخدم من قبل.";
+  if (a.password && !a.errors.password) {
+    const taken = await checkPasswordFree(me, a.password, target.id);
+    if (taken) a.errors.password = taken;
+  }
   const parent = await readParent(me, fd, a.role);
   if (typeof parent === "string") a.errors.parentId = parent;
   if (Object.keys(a.errors).length) return { message: "صحّح الحقول المحددة.", errors: a.errors };

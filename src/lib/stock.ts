@@ -70,3 +70,27 @@ export async function moveStockFor(o: Order, sign: 1 | -1): Promise<string> {
   if (items.length) await writeContent("stock", { items: stock });
   return items.map((it) => `${cat.items.find((c) => c.key === it.key)?.label ?? it.key} ${sign < 0 ? "−" : "+"}${it.qty}`).join("، ");
 }
+
+/** Product cut-out photos for an order (one per item, at most 2), for cards and the tracking page. */
+export type OrderPic = { src: string; cut: boolean };
+function picsFor(o: Pick<Order, "productName" | "color" | "quantity">, cat: Catalog): OrderPic[] {
+  const out: OrderPic[] = [];
+  for (const it of itemsFor(o, cat)) {
+    if (it.key.startsWith("salad:")) {
+      const c = it.key.slice(6);
+      out.push({ src: `/product/cut-${c === "beige" ? "beige" : "black"}-700.webp`, cut: true });
+    } else if (it.key === "rack") out.push({ src: "/product/rack/cut-open-700.webp", cut: true });
+    else {
+      const x = cat.extras.find((e) => `x:${e.id}` === it.key);
+      const img = x?.images[0];
+      if (img) out.push({ src: img.thumb || img.full, cut: false });
+    }
+  }
+  if (!out.length) out.push({ src: "/product/cut-black-700.webp", cut: true });
+  return out.slice(0, 2);
+}
+
+export async function orderPics<T extends Pick<Order, "id" | "productName" | "color" | "quantity">>(orders: T[]): Promise<Map<number, OrderPic[]>> {
+  const cat = await catalog();
+  return new Map(orders.map((o) => [o.id, picsFor(o, cat)]));
+}

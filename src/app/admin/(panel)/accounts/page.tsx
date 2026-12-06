@@ -30,21 +30,25 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
       <p className="lead">
-        أنشئ حساباً بالاسم واسم المستخدم وكلمة المرور والدور. كل حساب يرى لوحته وصلاحياته فقط بعد تسجيل الدخول من نفس صفحة الدخول.
+        {me.role === "developer"
+          ? "أنشئ حساباً بالاسم واسم المستخدم وكلمة المرور والدور. الدخول بكلمة المرور فقط، لذلك لكل حساب كلمة مرور مختلفة. اسم المستخدم يظهر داخل اللوحة."
+          : "إنشاء الحسابات من المطوّر فقط. يمكنك هنا تعديل الحسابات أو إيقافها."}
       </p>
 
       {created > 0 && (
         <p className="a-msg a-msg-ok" role="status" style={{ marginBottom: 14 }}>
-          تم إنشاء الحساب. أرسل له اسم المستخدم وكلمة المرور ورابط لوحة التحكم.
+          تم إنشاء الحساب. أرسل له كلمة المرور ورابط لوحة التحكم.
         </p>
       )}
 
-      <section className="card">
-        <h2>حساب جديد</h2>
-        <AdminForm action={createAccount} submitLabel="إنشاء الحساب">
-          <AccountFields roles={roles} idPrefix="new-" companies={companies} />
-        </AdminForm>
-      </section>
+      {me.role === "developer" && (
+        <section className="card">
+          <h2>حساب جديد</h2>
+          <AdminForm action={createAccount} submitLabel="إنشاء الحساب">
+            <AccountFields roles={roles} idPrefix="new-" companies={companies} />
+          </AdminForm>
+        </section>
+      )}
 
       <ul className="account-list">
         {me.role === "developer" && (

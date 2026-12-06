@@ -8,6 +8,8 @@ import { ActionButton } from "../../ActionButton";
 import { saveStock, warehouseUpdate } from "../../staff-actions";
 import { f } from "@/app/admin/fieldProps";
 import { fmtDate } from "../../fmt";
+import { OrderThumb } from "../../OrderThumb";
+import { orderPics } from "@/lib/stock";
 
 export default async function WarehousePage() {
   const me = await requirePerm("orders.prepare");
@@ -17,6 +19,7 @@ export default async function WarehousePage() {
   const name = new Map(staff.map((u) => [u.id, u.name]));
   const todo = orders.filter((o) => !o.readyAt).reverse(); // oldest first
   const ready = orders.filter((o) => o.readyAt);
+  const pics = await orderPics(orders).catch(() => new Map());
 
   return (
     <>
@@ -83,6 +86,7 @@ export default async function WarehousePage() {
           {todo.map((o, i) => (
             <li key={o.id} className="prep-card" style={{ ["--i" as string]: Math.min(i, 12) }}>
               <div className="prep-top">
+                <OrderThumb pics={pics.get(o.id)} />
                 <strong className="o-ref">{o.ref}</strong>
                 <span className={`badge badge-${o.status}`}>{STATUS_LABEL[o.status]}</span>
               </div>
@@ -114,6 +118,7 @@ export default async function WarehousePage() {
             {ready.map((o) => (
               <li key={o.id} className="prep-card is-ready">
                 <div className="prep-top">
+                  <OrderThumb pics={pics.get(o.id)} />
                   <strong className="o-ref">{o.ref}</strong>
                   <span className="badge badge-delivered">جاهز</span>
                 </div>

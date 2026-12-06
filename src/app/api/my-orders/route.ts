@@ -1,5 +1,6 @@
 import { listOrderEvents, orderByToken, TRACK_TOKEN_RE } from "@/lib/ops";
-import { STATUS_LABEL, formatMoney } from "@/lib/content";
+import { STATUS_LABEL, flowStep, formatMoney } from "@/lib/content";
+import { orderPics } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
 
@@ -13,16 +14,19 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ orders: [] }, { status: 400 });
   }
+  const found = (await Promise.all(tokens.map(async (t) => ({ t, o: await orderByToken(t).catch(() => null) })))).filter((x) => x.o);
+  const pics = await orderPics(found.map((x) => x.o!)).catch(() => new Map());
   const orders = await Promise.all(
-    tokens.map(async (t) => {
-      const o = await orderByToken(t).catch(() => null);
-      if (!o) return null;
+    found.map(async ({ t, o: oo }) => {
+      const o = oo!;
       const ev = await listOrderEvents(o.id, true).catch(() => []);
       return {
         t,
         ref: o.ref,
         status: o.status,
         statusLabel: STATUS_LABEL[o.status],
+        step: flowStep(o.status),
+        pics: pics.get(o.id) ?? [],
         product: o.productName,
         quantity: o.quantity,
         total: formatMoney(o.totalCents, o.currency),

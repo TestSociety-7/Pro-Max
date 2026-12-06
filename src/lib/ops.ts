@@ -67,6 +67,12 @@ export async function findStaffForLogin(username: string): Promise<StaffRow | nu
   return rows.length ? rowToStaff(rows[0]) : null;
 }
 
+/** Every account with its password hash (password-only login and the "password already used" check). */
+export async function listStaffForLogin(): Promise<StaffRow[]> {
+  const rows = await (await db()).query("SELECT * FROM staff_users ORDER BY id", []);
+  return rows.map(rowToStaff);
+}
+
 export async function createStaff(u: { name: string; username: string; passwordHash: string; role: Role; perms: string[]; parentId?: number }): Promise<number> {
   const now = nowIso();
   const rows = await (await db()).query(

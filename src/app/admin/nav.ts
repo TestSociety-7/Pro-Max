@@ -11,6 +11,9 @@ export function navFor(s: Staff): { side: NavKey[]; tabs: NavKey[] } {
     const k: NavKey[] = has("orders.view") ? ["orders"] : [];
     return { side: k, tabs: k };
   }
-  const side: NavKey[] = ["orders", "warehouse", "customers", "product", "offers", "accounts", "reports", "settings"];
+  const side: NavKey[] =
+    s.role === "developer"
+      ? ["orders", "warehouse", "delivery", "customers", "product", "offers", "accounts", "reports", "settings"]
+      : ["orders", "warehouse", "customers", "product", "offers", "accounts", "reports", "settings"];
   return { side, tabs: ["orders", "product", "offers", "settings", "more"] };
 }

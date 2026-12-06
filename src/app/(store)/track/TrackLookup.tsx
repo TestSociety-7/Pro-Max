@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { lookupOrder, type LookupState } from "./actions";
 import { savedOrders } from "../customer";
+import { MiniProgress, OrderStage, type StagePic } from "../OrderStage";
 
 export function LookupForm() {
   const [state, action, pending] = useActionState<LookupState, FormData>(lookupOrder, {});
@@ -39,41 +40,73 @@ export function LookupForm() {
   );
 }
 
-type Mine = { t: string; ref: string; status: string; statusLabel: string; product: string; quantity: number; total: string; createdAt: string; text: string };
+type Mine = { t: string; ref: string; status: string; statusLabel: string; step: number; pics: StagePic[]; product: string; quantity: number; total: string; createdAt: string; text: string };
 
 /** «طلباتي»: orders placed from this phone, with their live status (kept only on the phone). */
 export function SavedOrders() {
   const [list, setList] = useState<Mine[] | null>(null);
+  const [want, setWant] = useState(false);
   useEffect(() => {
     const saved = savedOrders();
     if (!saved.length) return setList([]);
+    setWant(true);
     fetch("/api/my-orders", { method: "POST", body: JSON.stringify({ tokens: saved.map((o) => o.t) }) })
       .then((r) => r.json())
       .then((d) => setList(Array.isArray(d.orders) ? d.orders : []))
       .catch(() => setList([]));
   }, []);
-  if (!list || !list.length) return null;
+  if (list === null && !want) return null;
+  if (list === null)
+    return (
+      <section className="my-orders" aria-busy="true">
+        <div className="mo-head">
+          <h1>طلباتي</h1>
+        </div>
+        <div className="mo-skeleton" />
+      </section>
+    );
+  if (!list.length) return null;
+  const active = list.filter((o) => !["delivered", "cancelled", "failed"].includes(o.status)).length;
   return (
-    <section className="track-card my-orders">
-      <h1>طلباتي</h1>
+    <section className="my-orders">
+      <div className="mo-head">
+        <p className="mo-eyebrow">حسابك بدون كلمة مرور</p>
+        <h1>طلباتي</h1>
+        <p className="mo-sub">{active ? `${active} ${active === 1 ? "طلب في الطريق إليك" : "طلبات قيد التنفيذ"}` : "كل طلباتك في مكان واحد"}</p>
+      </div>
       <ul>
-        {list.map((o, i) => (
-          <li key={o.t} style={{ ["--i" as string]: i }}>
-            <a href={`/track/${o.t}`}>
-              <span className="mo-top">
-                <strong dir="ltr">{o.ref}</strong>
-                <span className={`mo-status st-${o.status}`}>{o.statusLabel}</span>
-              </span>
-              <span className="mo-product" dir="auto">
-                {o.quantity} × {o.product}
-              </span>
-              <span className="mo-meta">
-                {new Date(o.createdAt).toLocaleDateString("ar-u-nu-latn")} · {o.total}
-              </span>
-              {o.text && <span className="mo-text">{o.text}</span>}
-            </a>
-          </li>
-        ))}
+        {list.map((o, i) => {
+          const live = !["delivered", "cancelled", "failed"].includes(o.status);
+          return (
+            <li key={o.t} style={{ ["--i" as string]: i }} className={`mo-card st-${o.status}${live ? " is-live" : ""}`}>
+              <a href={`/track/${o.t}`}>
+                <OrderStage pics={o.pics} live={live} />
+                <span className="mo-body">
+                  <span className="mo-top">
+                    <strong dir="ltr">{o.ref}</strong>
+                    <span className={`mo-status st-${o.status}`}>
+                      <i aria-hidden />
+                      {o.statusLabel}
+                    </span>
+                  </span>
+                  <span className="mo-product" dir="auto">
+                    {o.product}
+                    {o.quantity > 1 && <em> × {o.quantity}</em>}
+                  </span>
+                  {o.status !== "cancelled" && <MiniProgress step={o.step} status={o.status} />}
+                  {o.text && <span className="mo-text">{o.text}</span>}
+                  <span className="mo-meta">
+                    <span>{new Date(o.createdAt).toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "long" })}</span>
+                    <b>{o.total}</b>
+                  </span>
+                </span>
+                <span className="mo-go" aria-hidden>
+                  ‹
+                </span>
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

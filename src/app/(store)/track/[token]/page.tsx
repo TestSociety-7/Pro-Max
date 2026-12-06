@@ -5,6 +5,8 @@ import { STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney } from "@/lib/content"
 import { vapidPublicKey } from "@/lib/push";
 import { TrackLive } from "./TrackLive";
 import { InstallCard, NotifyConsent } from "../../CustomerApp";
+import { OrderStage } from "../../OrderStage";
+import { orderPics } from "@/lib/stock";
 
 export const metadata: Metadata = { title: "حالة طلبك", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -31,11 +33,12 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
       </main>
     );
   }
-  const [events, version, key, short] = await Promise.all([
+  const [events, version, key, short, pics] = await Promise.all([
     listOrderEvents(o.id, true).catch(() => []),
     trackVersion(o.id).catch(() => ""),
     vapidPublicKey().catch(() => ""),
     ensureShortLink(o).catch(() => ""),
+    orderPics([o]).then((m) => m.get(o.id) ?? []).catch(() => []),
   ]);
   const step = flowStep(o.status);
   const side = o.status === "delayed" || o.status === "failed";
@@ -47,7 +50,8 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
         <span className="track-logo">PRO MAX</span>
       </a>
 
-      <section className="track-card track-hero">
+      <section className={`track-card track-hero st-${o.status}`}>
+        <OrderStage pics={pics} size="lg" live={!["delivered", "cancelled", "failed"].includes(o.status)} />
         <p className="track-eyebrow">
           طلب <bdi dir="ltr">{o.ref}</bdi>
         </p>

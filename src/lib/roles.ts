@@ -71,7 +71,8 @@ const MANAGER: Perm[] = [
   "orders.prepare",
   "stock.manage",
 ];
-const DEVELOPER: Perm[] = [...MANAGER, "orders.create", "orders.editAll", "orders.delete", "accounts.all"];
+// the developer (main password) can do and see everything, incl. every delivery company's page
+const DEVELOPER: Perm[] = [...MANAGER, "delivery.manage", "orders.create", "orders.editAll", "orders.delete", "accounts.all"];
 
 export function isEmployeePerm(v: unknown): v is EmployeePerm {
   return typeof v === "string" && EMPLOYEE_PERMS.some((p) => p.key === v);
