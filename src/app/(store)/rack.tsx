@@ -11,6 +11,8 @@ export const VIEW_EVENT = "promax:view";
 export const ITEM_EVENT = "promax:item";
 /** "salad", "rack", "bundle", or the id of a product added from the admin. */
 export function chooseItem(item: string) {
+  // on the home page the order form stays hidden until the customer starts an order
+  document.documentElement.dataset.checkout = "1";
   window.dispatchEvent(new CustomEvent(ITEM_EVENT, { detail: item }));
 }
 
@@ -165,7 +167,12 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
     const start = q && valid(q) ? q : home ? "home" : initial;
     setView(start);
     // let the order form mount first, then pick the same product there
-    const t = setTimeout(() => chooseItem(start), 0);
+    const t = setTimeout(() => {
+      if (start === "home") return;
+      chooseItem(start);
+      // opening a product page is not starting an order
+      delete document.documentElement.dataset.checkout;
+    }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -184,7 +191,10 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
   const pick = (k: string, scroll = true) => {
     if (k !== view) {
       setView(k);
-      if (k !== "home") chooseItem(k);
+      if (k !== "home") {
+        chooseItem(k);
+        delete document.documentElement.dataset.checkout;
+      }
       const u = new URL(location.href);
       if (k === "home") u.searchParams.delete("p");
       else u.searchParams.set("p", k);
@@ -197,8 +207,30 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
   pickRef.current = pick;
   // cards on the home page and the app bar open pages through an event
   useEffect(() => onOpenProduct((k) => valid(k) && pickRef.current(k)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // a link to #order (top bar, shared links) always shows the order form
+  useEffect(() => {
+    const on = () => {
+      if (location.hash === "#order") {
+        document.documentElement.dataset.checkout = "1";
+        requestAnimationFrame(() => document.getElementById("order")?.scrollIntoView());
+      }
+    };
+    on();
+    addEventListener("hashchange", on);
+    const click = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement).closest?.('a[href="#order"]');
+      if (a) document.documentElement.dataset.checkout = "1";
+    };
+    document.addEventListener("click", click, true);
+    return () => {
+      removeEventListener("hashchange", on);
+      document.removeEventListener("click", click, true);
+    };
+  }, []);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(VIEW_EVENT, { detail: view }));
+    document.documentElement.dataset.view = view;
+    if (view === "home" && location.hash !== "#order") delete document.documentElement.dataset.checkout;
   }, [view]);
 
   return (

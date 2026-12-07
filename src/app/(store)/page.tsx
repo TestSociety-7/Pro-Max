@@ -194,7 +194,6 @@ export default async function Home() {
       ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: v.photos[0].thumb, cut: false, priceCents: toCents(v.x.price), incl: v.x.includesDelivery, inclAll: v.x.includesDelivery, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
     },
   };
-  const zoneText = `توصيل إلى ${zones.map((z) => z.label).join(" و")}`;
 
   return (
     <div style={{ ["--accent" as string]: accent }}>
@@ -234,7 +233,7 @@ export default async function Home() {
 
       <main id="top">
         <ProductPages
-          home={catalogItems.length ? <Catalog items={catalogItems} deal={catalogDeal} zones={zoneText} /> : undefined}
+          home={catalogItems.length ? <Catalog items={catalogItems} deal={catalogDeal} /> : undefined}
           initial={showRack ? "rack" : "salad"}
           tabs={
             showRack || extraViews.length

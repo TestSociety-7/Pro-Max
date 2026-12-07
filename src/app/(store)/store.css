@@ -3502,3 +3502,29 @@ img, video, svg, canvas { max-width: 100%; }
 .cif-q { font-weight: 800; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .cart-sheet, .cart-toast, .cs-line, .cs-empty-ic, .tb-center .wordmark-mark { animation: none; } }
 .cs-save { color: #3ddc84 !important; font-weight: 700; }
+
+/* ================= calmer home (person 2026-12-07: simple, tidy, not crowded) ================= */
+html[data-view="home"] #delivery { display: none; }
+html[data-view="home"]:not([data-checkout]) #order { display: none; }
+.catalog { gap: 22px; padding-bottom: 40px; }
+.cf-slide { min-height: 0; padding: 20px 18px; grid-template-columns: 1fr minmax(0, 0.8fr); }
+.cf-copy { gap: 6px; }
+.cf-copy h2 { font-size: clamp(1.15rem, 5vw, 1.6rem); }
+.cf-copy p { -webkit-line-clamp: 1; font-size: 0.82rem; }
+.cf-slide::after { animation: none; }
+.cat-deal { padding: 14px 16px; border-radius: 22px; box-shadow: none; }
+.cd-copy strong { font-size: 1rem; }
+.cd-price { font-size: 1.05rem; }
+.cd-pics { width: 96px; height: 76px; }
+.cd-pic-0 { width: 66px; height: 66px; }
+.cd-pic-1 { width: 56px; height: 56px; }
+.cd-glow { display: none; }
+.cat-head { margin-top: 6px; padding-top: 18px; border-top: 1px solid var(--line); }
+.cat-head h2 { font-size: 1.15rem; }
+.cat-tools { width: 100%; justify-content: space-between; }
+.cat-grid { gap: 14px; }
+.cat-card { box-shadow: none; }
+.cc-body { gap: 4px; padding: 6px 12px 12px; }
+.cat-card h3 { font-size: 0.88rem; }
+.cc-note { font-size: 0.66rem; }
+@media (min-width: 430px) { .cat-tools { width: auto; } }

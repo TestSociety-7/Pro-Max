@@ -191,7 +191,7 @@ function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean;
   );
 }
 
-export function Catalog({ items, deal, zones }: { items: CatalogItem[]; deal: CatalogDeal | null; zones: string }) {
+export function Catalog({ items, deal }: { items: CatalogItem[]; deal: CatalogDeal | null }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"default" | "low" | "high">("default");
   const [favs, toggleFav] = useFavs();
@@ -230,19 +230,6 @@ export function Catalog({ items, deal, zones }: { items: CatalogItem[]; deal: Ca
 
       {!q && <Featured items={items.filter((it) => it.price && !it.soldOut).slice(0, 5)} />}
 
-      {!q && items.length > 1 && (
-        <nav className="cat-chips" aria-label="المنتجات">
-          {items.map((it) => (
-            <button key={it.key} type="button" className="cat-chip" onClick={() => openProduct(it.key)}>
-              <span className={`cc-pic${it.cut ? "" : " is-photo"}`}>
-                <img src={it.img} alt="" loading="lazy" decoding="async" />
-              </span>
-              <span className="cc-name">{it.name}</span>
-            </button>
-          ))}
-        </nav>
-      )}
-
       {!q && deal && (
         <button type="button" className="cat-deal" onClick={() => orderNow(deal.item)}>
           <span className="cd-glow" aria-hidden />
@@ -262,33 +249,6 @@ export function Catalog({ items, deal, zones }: { items: CatalogItem[]; deal: Ca
             {deal.imgs.length > 1 && <span className="cd-plus">+</span>}
           </span>
         </button>
-      )}
-
-      {!q && (
-        <ul className="cat-trust" aria-label="مزايا الطلب">
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="2.5" y="6" width="19" height="12" rx="2" />
-              <circle cx="12" cy="12" r="2.6" />
-            </svg>
-            الدفع عند الاستلام
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M2.5 7h11v9h-11zM13.5 10h4l3 3v3h-7" />
-              <circle cx="6.5" cy="17.5" r="1.6" />
-              <circle cx="17" cy="17.5" r="1.6" />
-            </svg>
-            {zones}
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M21 8.5 12 3 3 8.5v7L12 21l9-5.5z" />
-              <path d="M3 8.5 12 14l9-5.5M12 14v7" />
-            </svg>
-            تتبّع طلبك لحظة بلحظة
-          </li>
-        </ul>
       )}
 
       <div className="cat-head">
