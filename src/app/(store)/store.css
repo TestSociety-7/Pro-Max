@@ -32,6 +32,8 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: 76px;
+  /* a little smaller text across the store (person asked) */
+  font-size: 93.75%;
 }
 @media (prefers-reduced-motion: reduce) {
   html {
