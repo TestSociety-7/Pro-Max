@@ -183,31 +183,33 @@ export function InstallCard({ compact = false, home = false }: { compact?: boole
 
 /**
  * A clear question before the browser's own permission prompt: «نعم» or «لا».
- * «لا» is remembered and never asked again (the bell on the tracking page still works).
+ * Asked ONCE per phone: any answer («نعم» or «لا») or closing it is remembered and the
+ * sheet never shows again (the bell on the tracking page still works).
  */
 export function NotifyConsent({ vapidKey, delay = 1200 }: { vapidKey: string; delay?: number }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"ask" | "busy" | "on" | "ios-install" | "denied" | "unsupported" | "off">("ask");
   useEffect(() => {
     if (!vapidKey || !("Notification" in window || isIos())) return;
-    if (localStorage.getItem("pm_notif") === "no") return;
     if ("Notification" in window && Notification.permission !== "default") {
       // already allowed: quietly add this order to the phone's subscription
       if (Notification.permission === "granted") enableNotifications(vapidKey).catch(() => {});
       return;
     }
+    if (localStorage.getItem("pm_notif")) return;
     const t = setTimeout(() => setOpen(true), delay);
     return () => clearTimeout(t);
   }, [vapidKey, delay]);
   if (!open) return null;
   const yes = async () => {
+    localStorage.setItem("pm_notif", "yes");
     setState("busy");
     const r = await enableNotifications(vapidKey).catch(() => "unsupported" as const);
     setState(r);
     if (r === "on") setTimeout(() => setOpen(false), 1600);
   };
   const no = () => {
-    localStorage.setItem("pm_notif", "no");
+    if (!localStorage.getItem("pm_notif")) localStorage.setItem("pm_notif", "no");
     setOpen(false);
   };
   return (
@@ -238,7 +240,7 @@ export function NotifyConsent({ vapidKey, delay = 1200 }: { vapidKey: string; de
             </button>
           </div>
         ) : (
-          <button type="button" className="btn btn-ghost btn-block" onClick={() => setOpen(false)}>
+          <button type="button" className="btn btn-ghost btn-block" onClick={no}>
             إغلاق
           </button>
         )}
