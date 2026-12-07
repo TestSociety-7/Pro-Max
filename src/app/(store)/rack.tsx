@@ -264,23 +264,27 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
   return (
     <>
       {view !== "home" && (tabs.length > 1 || home) && (
-        <div ref={tabsRef} className={`page-tabs${tabs.length > 2 || home ? " many" : ""}`} role="tablist" aria-label="منتجاتنا">
+        <div ref={tabsRef} className="page-tabs pt-bubbles" role="tablist" aria-label="منتجاتنا">
           {home && (
             <button type="button" role="tab" aria-selected={false} className="tab-home" onClick={() => pick("home")}>
+              <span className="tab-pic">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
                 <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
                 <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
                 <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
               </svg>
-              كل المنتجات
+              </span>
+              <span className="tab-name">كل المنتجات</span>
             </button>
           )}
           {tabs.map((x) => (
             <button key={x.key} type="button" role="tab" aria-selected={view === x.key} onClick={() => pick(x.key)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={x.img} alt="" width={x.key === "rack" ? 54 : x.photo ? 28 : 22} height={36} className={x.photo ? "tab-photo" : undefined} />
-              {x.label}
+              <span className={`tab-pic${x.photo ? " is-photo" : ""}`}>
+                <img src={x.img} alt="" width={64} height={64} className={x.photo ? "tab-photo" : undefined} />
+              </span>
+              <span className="tab-name">{x.label}</span>
             </button>
           ))}
         </div>

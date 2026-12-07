@@ -247,7 +247,8 @@ export function OrderForm(p: Props) {
     zoneFeeCents,
     p.freeDeliveryFromCents,
   );
-  const cartFee = zone ? ct.deliveryCents : 0;
+  // prices that already include delivery: show the full price even before the zone is picked
+  const cartFee = zone || ct.deliveryInPrice ? ct.deliveryCents : 0;
   if (isCart) total = ct.goodsCents + cartFee;
 
   const values = state.status === "error" ? state.values ?? {} : {};
@@ -667,10 +668,12 @@ export function OrderForm(p: Props) {
         </fieldset>
       )}
 
+      <fieldset className="field contact-box">
+      <legend>معلومات التوصيل</legend>
       <div className="field-row">
         <div className="field">
           <label htmlFor="name">الاسم</label>
-          <input id="name" name="name" autoComplete="name" defaultValue={values.name} onBlur={onBlurValidate} maxLength={80} enterKeyHint="next" {...a11y("name")} />
+          <input id="name" name="name" autoComplete="name" placeholder="الاسم الكامل" defaultValue={values.name} onBlur={onBlurValidate} maxLength={80} enterKeyHint="next" {...a11y("name")} />
           {err("name")}
         </div>
 
@@ -726,6 +729,7 @@ export function OrderForm(p: Props) {
           {err("address")}
         </div>
       </div>
+      </fieldset>
       <input type="hidden" name="note" value="" />
 
       <div className="summary" aria-live="polite">

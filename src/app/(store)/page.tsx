@@ -220,7 +220,7 @@ export default async function Home() {
           tabs={
             showRack || extraViews.length
               ? [
-                  ...(showRack ? [{ key: "rack", label: "منشر الغسيل", img: "/product/rack/open-720.webp" }] : []),
+                  ...(showRack ? [{ key: "rack", label: "منشر الغسيل", img: "/product/rack/cut-open-700.webp" }] : []),
                   { key: "salad", label: "ماكنة السلطة", img: "/product/cut-black-700.webp" },
                   ...extraViews.map((v) => ({ key: v.x.id, label: v.x.name, img: v.photos[0].thumb, photo: true })),
                 ]
