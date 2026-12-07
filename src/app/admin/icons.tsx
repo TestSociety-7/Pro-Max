@@ -22,6 +22,3 @@ export const IcChart = () => (<svg {...P}><path d="M3 3v18h18" /><path d="M7 15v
 export const IcShield = () => (<svg {...P}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></svg>);
 export const IcGrid = () => (<svg {...P}><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></svg>);
 export const IcKey = () => (<svg {...P}><circle cx="7.5" cy="15.5" r="4.5" /><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2" /></svg>);
-export const IcEdit = () => (<svg {...P}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>);
-export const IcSend = () => (<svg {...P}><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" /></svg>);
-export const IcUser = () => (<svg {...P}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>);

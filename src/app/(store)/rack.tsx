@@ -40,61 +40,6 @@ function splitIcon(line: string): [string, string] {
   return m ? [m[1], m[2]] : ["", line];
 }
 
-/** 3D turntable for the rack: flips between the open and covered photos. Used in the hero. */
-export function RackStage({ name, eager = false }: { name: string; eager?: boolean }) {
-  const tilt = useTilt<HTMLDivElement>();
-  const [side, setSide] = useState(0);
-  const paused = useRef(false);
-
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => {
-      if (!paused.current) setSide((s) => (s + 1) % 2);
-    }, 4200);
-    return () => clearInterval(t);
-  }, []);
-
-  return (
-    <div className="rack-stage-wrap">
-      <div
-        ref={tilt}
-        className="rack-stage"
-        onPointerEnter={() => (paused.current = true)}
-        onPointerLeave={() => (paused.current = false)}
-        onClick={() => setSide((s) => (s + 1) % 2)}
-      >
-        <div className={`rack-flip${side ? " flipped" : ""}`}>
-          {SHOTS.map((s, i) => (
-            <figure key={s.src} className={`rack-face f${i}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={s.src}
-                srcSet={`${s.src} 720w, ${s.hi} 1400w`}
-                sizes="(min-width: 960px) 560px, 92vw"
-                alt={`${name}، ${s.label}`}
-                width={720}
-                height={464}
-                loading={eager ? "eager" : "lazy"}
-                fetchPriority={eager && i === 0 ? "high" : undefined}
-                decoding="async"
-              />
-              <figcaption>{s.label}</figcaption>
-            </figure>
-          ))}
-        </div>
-        <span className="rack-shine" aria-hidden />
-      </div>
-      <div className="rack-dots" role="group" aria-label="صور المنشر">
-        {SHOTS.map((s, i) => (
-          <button key={s.src} type="button" aria-pressed={side === i} onClick={() => setSide(i)}>
-            {s.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Details of the rack under the hero: the owner's text, features and the video. */
 export function RackSection({ r }: { r: RackView }) {
   return (
@@ -378,21 +323,6 @@ export function RackTurntable({ name }: { name: string }) {
         </button>
       </div>
     </div>
-  );
-}
-
-/** The real photos (open / covered) in a section of their own, like the salad maker's colour gallery. */
-export function RackGallery({ name }: { name: string }) {
-  return (
-    <section className="gallery rack-gallery" aria-labelledby="rack-gallery-title">
-      <div className="gallery-copy" data-reveal>
-        <p className="eyebrow">صور حقيقية</p>
-        <h2 id="rack-gallery-title">مفتوح للتجفيف، أو مع الغطاء الحراري.</h2>
-      </div>
-      <div data-reveal>
-        <RackStage name={name} />
-      </div>
-    </section>
   );
 }
 

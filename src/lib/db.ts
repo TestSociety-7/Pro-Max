@@ -648,25 +648,9 @@ export async function orderStats(sinceIso: string) {
   return { counts, cents, total, recentCreated: recent.map((r) => String(r.created_at)) };
 }
 
-export async function countOrdersByStatus(): Promise<Record<string, number>> {
-  const rows = await (await db()).query("SELECT status, COUNT(*) AS n FROM orders GROUP BY status");
-  const out: Record<string, number> = {};
-  for (const r of rows) out[String(r.status)] = Number(r.n);
-  return out;
-}
-
 export async function getOrder(id: number): Promise<Order | null> {
   const rows = await (await db()).query("SELECT * FROM orders WHERE id = ?", [id]);
   return rows.length ? rowToOrder(rows[0]) : null;
-}
-
-export async function updateOrderStatus(id: number, status: OrderStatus, adminNote: string) {
-  await (await db()).query("UPDATE orders SET status = ?, admin_note = ?, status_updated_at = ? WHERE id = ?", [
-    status,
-    adminNote,
-    new Date().toISOString(),
-    id,
-  ]);
 }
 
 export async function deleteOrders(ids: number[]) {

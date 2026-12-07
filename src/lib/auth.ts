@@ -137,15 +137,6 @@ export async function passwordTaken(password: string, exceptId = -1): Promise<bo
   return rows.some((r) => r.id !== exceptId && verifyHash(password, r.passwordHash));
 }
 
-export async function checkLogin(username: string, password: string): Promise<Staff | null> {
-  const u = username.trim().toLowerCase();
-  if (!u || u === MAIN_USERNAME) return verifyPassword(password) ? MAIN() : null;
-  const row = await findStaffForLogin(u);
-  const ok = verifyHash(password, row?.passwordHash ?? DUMMY_HASH());
-  if (!row || !ok || !row.active) return null;
-  return { id: row.id, name: row.name, username: row.username, role: row.role, perms: permsFor(row.role, row.perms), main: false };
-}
-
 export async function startSession(staff?: Staff) {
   staff ??= await MAIN();
   const exp = Date.now() + SESSION_HOURS * 3600 * 1000;

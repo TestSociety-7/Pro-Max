@@ -107,10 +107,6 @@ export async function deleteStaff(id: number) {
   await c.query("DELETE FROM push_subs WHERE user_id = ?", [String(id)]);
 }
 
-export async function listDrivers(): Promise<StaffUser[]> {
-  return (await listStaff()).filter((u) => u.role === "driver");
-}
-
 /* ------------------------------ audit ---------------------------------- */
 
 export type Actor = { id: number; name: string; role: string; ip?: string };
@@ -316,26 +312,6 @@ export async function orderByToken(token: string): Promise<Order | null> {
 }
 
 const digits = (p: string) => p.replace(/\D/g, "").replace(/^(972|970)/, "0").replace(/^0+/, "");
-
-/** Order number + phone (what the customer already has) → the tracking token. Old orders get one now. */
-export async function tokenForRefAndPhone(ref: string, phone: string): Promise<string | null> {
-  const clean = ref.trim().toUpperCase().replace(/\s/g, "");
-  const r = /^PM-[A-Z0-9]{6}$/.test(clean) ? clean : /^[A-Z0-9]{6}$/.test(clean) ? `PM-${clean}` : "";
-  if (!r) return null;
-  const c = await db();
-  const rows = await c.query("SELECT id, phone, track_token FROM orders WHERE ref = ?", [r]);
-  if (!rows.length) return null;
-  const want = digits(phone);
-  if (want.length < 6 || digits(String(rows[0].phone)) !== want) return null;
-  let token = String(rows[0].track_token ?? "");
-  if (!TRACK_TOKEN_RE.test(token)) {
-    token = randomBytes(24).toString("base64url");
-    await c.query("UPDATE orders SET track_token = ? WHERE id = ? AND track_token = ''", [token, Number(rows[0].id)]);
-    const again = await c.query("SELECT track_token FROM orders WHERE id = ?", [Number(rows[0].id)]);
-    token = String(again[0].track_token);
-  }
-  return token;
-}
 
 /** Phone only (the person's choice, 2026-12-06) → every order placed with that phone, newest first. */
 export async function tokensForPhone(phone: string): Promise<{ t: string; ref: string }[]> {

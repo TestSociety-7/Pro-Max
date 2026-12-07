@@ -13,10 +13,10 @@ export function navFor(s: Staff): { side: NavKey[]; tabs: NavKey[] } {
   }
   const side: NavKey[] =
     s.role === "developer"
-      ? ["orders", "warehouse", "delivery", "customers", "product", "offers", "accounts", "reports", "settings"]
-      : ["orders", "warehouse", "customers", "product", "offers", "accounts", "reports", "settings"];
-  // the phone tab bar shows the new system first; product/offers/settings are under «المزيد»
-  if (s.role === "developer") return { side, tabs: ["orders", "warehouse", "delivery", "accounts", "more"] };
-  if (s.role === "owner") return { side, tabs: ["orders", "warehouse", "accounts", "reports", "more"] };
+      ? ["orders", "customers", "product", "offers", "accounts", "reports", "settings"]
+      : ["orders", "customers", "product", "offers", "accounts", "reports", "settings"];
+  // person 2026-12-07: «المخزن» and «التوصيل» are not in the main panel's menu (the supplier and
+  // delivery-company accounts still open their own pages)
+  if (s.role === "developer" || s.role === "owner") return { side, tabs: ["orders", "product", "offers", "reports", "more"] };
   return { side, tabs: ["orders", "product", "offers", "settings", "more"] };
 }
