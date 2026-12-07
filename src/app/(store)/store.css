@@ -4240,3 +4240,6 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 .ss-vacuum { height: 280svh; }
 .stage-vacuum .poster-back { display: none; }
 .vac-video .sv-grid { grid-template-columns: minmax(0, 360px); justify-content: center; }
+
+/* «ماكس» in the logo colour (header + splash) */
+.wordmark-ar .wm-max, .sp-name .wm-max { background: linear-gradient(180deg, #ff9550 10%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }

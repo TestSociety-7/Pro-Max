@@ -203,7 +203,7 @@ export default async function Home() {
           <span className="wordmark-mark" aria-hidden>
             P
           </span>
-          <span className="wordmark-ar">برو ماكس</span>
+          <span className="wordmark-ar">برو <span className="wm-max">ماكس</span></span>
         </a>
         <div className="tb-side tb-end">
           <TopCart />

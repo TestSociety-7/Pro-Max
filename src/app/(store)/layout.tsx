@@ -55,7 +55,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         <div id="pm-splash" aria-hidden="true">
           <span className="sp-glow" />
           <span className="sp-mark">P</span>
-          <span className="sp-name">برو ماكس</span>
+          <span className="sp-name">برو <span className="wm-max">ماكس</span></span>
           <span className="sp-line">
             <i />
           </span>
