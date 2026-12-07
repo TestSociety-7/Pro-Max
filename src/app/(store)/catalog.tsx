@@ -258,7 +258,6 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
     <div className="catalog">
       {/* the home header (person 2026-12-07); it shows the «أهلاً» line itself */}
       {!q && <HomeHeader items={items} />}
-      {!q && <Showcase items={items.filter((it) => !it.soldOut)} />}
 
       <div className="cat-head">
         <div>
