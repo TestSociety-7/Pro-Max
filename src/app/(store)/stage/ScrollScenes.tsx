@@ -218,15 +218,17 @@ export function SaladCut({ accent, color }: { accent: string; color: string }) {
   );
 }
 
-/** The vacuum glides over the rug, crumbs fly up into the clear tank, then 2500W and its tools. */
+/** The vacuum glides over the rug, crumbs fly up into the clear tank, then 2500W and its heads to try on. */
 export function VacuumClean({ accent }: { accent: string }) {
   const ok = useCan3D();
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<ScrollHandle | null>(null);
+  const handle = useRef<(ScrollHandle & { pick(i: number): void }) | null>(null);
   const [live, setLive] = useState(false);
   const [p, setP] = useState(0);
+  const [head, setHead] = useState(0);
+  const [heads, setHeads] = useState<string[]>([]);
 
   useEffect(() => {
     if (!ok || !stage.current || !canvas.current) return;
@@ -234,7 +236,16 @@ export function VacuumClean({ accent }: { accent: string }) {
     const el = stage.current;
     const cv = canvas.current;
     import("./scroll3d")
-      .then(({ createVacuumScene }) => createVacuumScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
+      .then(({ createVacuumScene, VAC_HEADS }) => {
+        setHeads(VAC_HEADS);
+        return createVacuumScene({
+          canvas: cv,
+          container: el,
+          accent,
+          onReady: () => !gone && setLive(true),
+          onPick: (i) => !gone && setHead(i),
+        });
+      })
       .then((h) => {
         if (gone) h.dispose();
         else handle.current = h;
@@ -257,10 +268,11 @@ export function VacuumClean({ accent }: { accent: string }) {
   );
 
   if (!ok) return null;
+  const tryOn = p >= 0.78;
   return (
     <section ref={section} className="ss ss-vacuum" aria-label="شاهد المكنسة تنظّف">
       <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}`}>
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${tryOn ? " is-tap" : ""}`}>
           <canvas ref={canvas} aria-hidden="true" />
         </div>
         <Steps
@@ -271,6 +283,23 @@ export function VacuumClean({ accent }: { accent: string }) {
             { at: 0.76, text: "2500 واط + ملحقات" },
           ]}
         />
+        <div className={`ss-heads${tryOn && live ? " is-on" : ""}`} role="group" aria-label="جرّب الرؤوس على المكنسة">
+          <span className="ss-heads-hint">جرّب الرؤوس 👇</span>
+          <div className="ss-heads-row">
+            {heads.map((n, i) => (
+              <button
+                key={n}
+                type="button"
+                className={`ss-head${head === i ? " is-on" : ""}`}
+                aria-pressed={head === i}
+                tabIndex={tryOn ? 0 : -1}
+                onClick={() => handle.current?.pick(i)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
         <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
       </div>
     </section>

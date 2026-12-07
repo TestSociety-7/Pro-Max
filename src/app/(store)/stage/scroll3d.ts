@@ -34,6 +34,7 @@ import {
   Object3D,
   Path,
   PerspectiveCamera,
+  Plane,
   PlaneGeometry,
   PMREMGenerator,
   Quaternion,
@@ -849,9 +850,21 @@ function textTexture(text: string, color: string) {
   return t;
 }
 
-export function createVacuumScene(o: { canvas: HTMLCanvasElement; container: HTMLElement; accent: string; onReady(): void }): ScrollHandle {
+/** Heads the customer can try on the vacuum (0 = the floor brush already on it in the photo). */
+export const VAC_HEADS = ["فرشاة الأرضيات", "فرشاة الكنب", "رأس الزوايا"];
+
+export function createVacuumScene(o: {
+  canvas: HTMLCanvasElement;
+  container: HTMLElement;
+  accent: string;
+  onReady(): void;
+  onPick(i: number): void;
+}): ScrollHandle & { pick(i: number): void } {
   const b = base(o.canvas, o.container, o.accent);
   const { scene, camera, renderer } = b;
+  renderer.localClippingEnabled = true;
+  // hides the floor brush of the photo while another head is on
+  const cut = new Plane(new Vector3(0, 1, 0), 0);
 
   // rug
   const rug = new Mesh(new CircleGeometry(2.3, 72), new MeshStandardMaterial({ color: 0x3b312a, roughness: 1, metalness: 0 }));
@@ -868,7 +881,8 @@ export function createVacuumScene(o: { canvas: HTMLCanvasElement; container: HTM
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const vac = new Group();
-  const card = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+  const cardMat = new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false });
+  const card = new Mesh(new PlaneGeometry(W, H), cardMat);
   card.position.y = H / 2;
   vac.add(card);
   const sh = new Mesh(
@@ -910,24 +924,32 @@ export function createVacuumScene(o: { canvas: HTMLCanvasElement; container: HTM
   );
   scene.add(label);
 
-  // the tools that come in the box
+  // the tools that come in the box. Each head hangs from y = 0 (where it fits the tube).
   const black = new MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.45, metalness: 0.2 });
   const red = new MeshStandardMaterial({ color: 0xd42a2a, roughness: 0.35 });
   const tools: Group[] = [];
+  const hits: Mesh[] = [];
+  const hitMat = new MeshBasicMaterial({ visible: false });
   {
     const brush = new Group();
-    const neck = new Mesh(new CylinderGeometry(0.06, 0.06, 0.22, 20), black);
-    neck.position.y = 0.12;
-    const head = new Mesh(new BoxGeometry(0.3, 0.1, 0.12), black);
+    const neck = new Mesh(new CylinderGeometry(0.055, 0.06, 0.2, 20), black);
+    neck.position.y = -0.1;
+    const head = new Mesh(new BoxGeometry(0.3, 0.09, 0.12), black);
+    head.position.y = -0.245;
     const btn = new Mesh(new BoxGeometry(0.05, 0.035, 0.03), red);
-    btn.position.set(0, 0.16, 0.06);
-    brush.add(neck, head, btn);
+    btn.position.set(0, -0.12, 0.06);
+    const bristles = new Mesh(new BoxGeometry(0.26, 0.03, 0.09), new MeshStandardMaterial({ color: 0x3a3a3a, roughness: 1 }));
+    bristles.position.y = -0.3;
+    brush.add(neck, head, btn, bristles);
     const crevice = new Group();
     const cn = new Mesh(new CylinderGeometry(0.055, 0.05, 0.16, 20), black);
-    cn.position.y = 0.26;
-    const blade = new Mesh(new BoxGeometry(0.09, 0.45, 0.04), black);
-    blade.position.y = -0.04;
-    crevice.add(cn, blade);
+    cn.position.y = -0.08;
+    const blade = new Mesh(new BoxGeometry(0.08, 0.5, 0.035), black);
+    blade.position.y = -0.41;
+    const tip = new Mesh(new BoxGeometry(0.06, 0.05, 0.03), black);
+    tip.position.y = -0.68;
+    tip.rotation.z = 0.5;
+    crevice.add(cn, blade, tip);
     const holder = new Group();
     const back = new Mesh(new BoxGeometry(0.34, 0.08, 0.03), black);
     holder.add(back);
@@ -937,11 +959,55 @@ export function createVacuumScene(o: { canvas: HTMLCanvasElement; container: HTM
       holder.add(clip);
     }
     tools.push(brush, crevice, holder);
-    for (const t of tools) {
+    tools.forEach((t, i) => {
       t.scale.setScalar(0);
+      // a generous invisible target so a finger can hit it
+      if (i < 2) {
+        const h = new Mesh(new BoxGeometry(0.42, i === 1 ? 0.8 : 0.42, 0.3), hitMat);
+        h.position.y = i === 1 ? -0.36 : -0.18;
+        h.userData.i = i + 1;
+        t.add(h);
+        hits.push(h);
+      }
       scene.add(t);
-    }
+    });
   }
+  // how far each head hangs below the tube, so the vacuum stands on it
+  const REACH = [0, 0.315, 0.7];
+  const TUBE_U = 85.5 / 177;
+  const TUBE_V = 0.118;
+
+  let picked = 0;
+  const att = [0, 0, 0]; // 0 = orbiting, 1 = on the vacuum (heads 1, 2)
+  const pick = (i: number) => {
+    if (i === picked || i < 0 || i >= VAC_HEADS.length) return;
+    picked = i;
+    o.onPick(i);
+  };
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  let down: { x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    down = { x: e.clientX, y: e.clientY };
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+    down = null;
+    if (p < 0.74) return;
+    const r = o.canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(hits)[0];
+    if (hit) pick(hit.object.userData.i === picked ? 0 : (hit.object.userData.i as number));
+    else if (ray.intersectObject(card)[0] && picked) pick(0);
+  };
+  o.container.addEventListener("pointerdown", onDown);
+  o.container.addEventListener("pointerup", onUp);
+  const orbit = new Vector3();
+  const mount = new Vector3();
+  const up = new Vector3();
+  let lift = 0;
+  let clipped = false;
 
   let target = 0;
   let p = 0;
@@ -956,9 +1022,23 @@ export function createVacuumScene(o: { canvas: HTMLCanvasElement; container: HTM
     const glide = ease(span(p, 0.04, 0.56));
     const back = ease(span(p, 0.6, 0.74));
     const vx = MathUtils.lerp(-0.95, 0.95, glide) * (1 - back);
-    vac.position.set(vx, 0, 0);
+    if (p < 0.7 && picked) pick(0);
+    for (let i = 1; i < att.length; i++) att[i] = MathUtils.clamp(att[i] + (picked === i ? dt : -dt) / 0.7, 0, 1);
+    const on = picked ? ease(att[picked]) : 0;
+    lift += ((picked ? (REACH[picked] - TUBE_V * H) * on : 0) - lift) * Math.min(1, dt * 8);
+    vac.position.set(vx, lift, 0);
     vac.rotation.z = (glide > 0 && glide < 1 ? -0.1 : -0.1 * (1 - back)) + Math.sin(t * 3) * 0.006;
     vac.updateMatrixWorld();
+    // the floor brush comes off as soon as another head is on its way
+    const anyOn = att[1] > 0.12 || att[2] > 0.12;
+    if (anyOn !== clipped) {
+      clipped = anyOn;
+      cardMat.clippingPlanes = anyOn ? [cut] : null;
+      cardMat.needsUpdate = true;
+    }
+    onCard(TUBE_U, TUBE_V, mount);
+    up.set(0, 1, 0).applyQuaternion(vac.quaternion);
+    cut.setFromNormalAndCoplanarPoint(up, mount);
     onCard(0.5, 0.04, mouth);
 
     // 2. crumbs fly into the nozzle, up the tube, into the tank
@@ -1014,24 +1094,37 @@ export function createVacuumScene(o: { canvas: HTMLCanvasElement; container: HTM
     ring.scale.setScalar(0.7 + power * 0.3 + Math.sin(t * 2) * 0.03);
     ring2.scale.setScalar(0.6 + power * 0.4);
     const lm = label.material as MeshBasicMaterial;
-    lm.opacity = power;
+    // on tall phone screens the try-on buttons sit where the label would be
+    lm.opacity = o.container.clientHeight > o.container.clientWidth * 1.2 ? 0 : power;
     label.position.set(vx, H + 0.25 + (1 - power) * 0.3, 0.1);
     tools.forEach((tool, i) => {
       const ang = (i / tools.length) * TAU + t * 0.5;
-      tool.position.set(vx + Math.sin(ang) * 1.05, 1.1 + i * 0.35 + Math.sin(t + i) * 0.06, Math.cos(ang) * 0.6);
-      tool.rotation.set(0.3, t * 0.8 + i, 0.2);
-      tool.scale.setScalar(power * 1.7);
+      orbit.set(vx + Math.sin(ang) * 1.05, 1.1 + i * 0.35 + Math.sin(t + i) * 0.06 + 0.25, Math.cos(ang) * 0.6);
+      const k = i < 2 ? ease(att[i + 1]) : 0;
+      tool.position.lerpVectors(orbit, mount, k);
+      // on its way in it also rises a little, like it is being lifted onto the tube
+      tool.position.y += Math.sin(k * Math.PI) * 0.35;
+      tool.rotation.set(0.3 * (1 - k), (t * 0.8 + i) * (1 - k), MathUtils.lerp(0.2, vac.rotation.z, k));
+      tool.scale.setScalar(power * MathUtils.lerp(1.7, 1, k));
     });
 
-    const dist = b.distanceFor(1.38, 1.85);
+    // while trying the heads on, pull back so the whole vacuum fits between the buttons and the buy bar
+    const tall = o.container.clientHeight > o.container.clientWidth * 1.2;
+    const back2 = tall ? power : 0;
+    const dist = b.distanceFor(1.38, 1.85) * (1 + 0.55 * back2);
     camera.position.set(Math.sin(t * 0.2) * 0.15, 1.75 + dist * 0.16, dist);
-    camera.lookAt(0, 1.55, 0);
+    camera.lookAt(0, 1.55 + 0.5 * back2, 0);
   });
 
   return {
     setProgress(v) {
       target = clamp01(v);
     },
-    dispose: b.dispose,
+    pick,
+    dispose() {
+      o.container.removeEventListener("pointerdown", onDown);
+      o.container.removeEventListener("pointerup", onUp);
+      b.dispose();
+    },
   };
 }
