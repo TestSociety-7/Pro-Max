@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chooseItem, VIEW_EVENT } from "./rack";
-import { useOrderCount } from "./CustomerApp";
+import { InstallCard, useOrderCount } from "./CustomerApp";
 import { useTilt } from "./offers";
 import { addToCart, openCart, useFavs } from "./cart";
 import { CartCount, CartIcon } from "./cartui";
@@ -34,7 +34,6 @@ export type CatalogItem = {
   direct?: boolean;
 };
 
-export type CatalogDeal = { title: string; price: string; note: string; item: string; imgs: string[] };
 
 const OPEN_EVENT = "promax:open-product";
 
@@ -56,21 +55,19 @@ function orderNow(key: string) {
 }
 
 function Stage({ item, big = false }: { item: CatalogItem; big?: boolean }) {
+  // shimmer until the photo is in (a photo that loaded before the page woke up counts too)
+  const img = useRef<HTMLImageElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (img.current?.complete) setReady(true);
+  }, []);
   return (
-    <span className={`cat-stage${big ? " is-big" : ""}${item.cut ? "" : " is-photo"}`} aria-hidden>
+    <span className={`cat-stage${big ? " is-big" : ""}${item.cut ? "" : " is-photo"}${ready ? " is-ready" : ""}`} aria-hidden>
       <span className="cs-halo" />
       <span className="cs-floor" />
-      <img src={item.img} alt="" loading={big ? "eager" : "lazy"} decoding="async" />
+      <span className="cs-skel" />
+      <img ref={img} src={item.img} alt="" loading={big ? "eager" : "lazy"} decoding="async" onLoad={() => setReady(true)} onError={() => setReady(true)} />
     </span>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
   );
 }
 
@@ -191,8 +188,8 @@ function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean;
   );
 }
 
-export function Catalog({ items, deal }: { items: CatalogItem[]; deal: CatalogDeal | null }) {
-  const [q, setQ] = useState("");
+export function Catalog({ items }: { items: CatalogItem[] }) {
+  const q = "";
   const [sort, setSort] = useState<"default" | "low" | "high">("default");
   const [favs, toggleFav] = useFavs();
   const [onlyFav, setOnlyFav] = useState(false);
@@ -217,39 +214,11 @@ export function Catalog({ items, deal }: { items: CatalogItem[]; deal: CatalogDe
 
   return (
     <div className="catalog">
-      <label className="cat-search">
-        <SearchIcon />
-        <span className="sr-only">ابحث عن منتج</span>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن منتج…" enterKeyHint="search" autoComplete="off" />
-        {q && (
-          <button type="button" className="cat-clear" onClick={() => setQ("")} aria-label="مسح البحث">
-            ×
-          </button>
-        )}
-      </label>
 
       {!q && <Featured items={items.filter((it) => it.price && !it.soldOut).slice(0, 5)} />}
 
-      {!q && deal && (
-        <button type="button" className="cat-deal" onClick={() => orderNow(deal.item)}>
-          <span className="cd-glow" aria-hidden />
-          <span className="cd-copy">
-            <span className="cd-tag">عرض مميز</span>
-            <strong>{deal.title}</strong>
-            <span className="cd-price">
-              {deal.price}
-              {deal.note && <small> {deal.note}</small>}
-            </span>
-            <span className="cd-go">اطلب العرض ‹</span>
-          </span>
-          <span className="cd-pics" aria-hidden>
-            {deal.imgs.slice(0, 2).map((src, i) => (
-              <img key={src} src={src} alt="" loading="lazy" className={`cd-pic cd-pic-${i}`} />
-            ))}
-            {deal.imgs.length > 1 && <span className="cd-plus">+</span>}
-          </span>
-        </button>
-      )}
+      {!q && <InstallCard home />}
+
 
       <div className="cat-head">
         <div>

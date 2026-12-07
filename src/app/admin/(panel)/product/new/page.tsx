@@ -11,7 +11,7 @@ export default async function NewProductPage() {
         <div><p className="eyebrow">المحتوى</p><h1>إضافة منتج</h1></div>
       </div>
       <ProductSwitch current="new" />
-      <p className="lead">أضف الصور والاسم والسعر والوصف، ثم اضغط «إضافة المنتج إلى المتجر». يظهر المنتج فوراً بصفحة خاصة بنفس تصميم باقي المنتجات، وفي اختيار المنتج عند الطلب.</p>
+      <p className="lead">ثلاث خطوات: الصور، الاسم والسعر، ثم الوصف. اضغط «إضافة المنتج إلى المتجر» ويظهر فوراً.</p>
       <ProductEditor p={newCustomProduct()} />
     </>
   );

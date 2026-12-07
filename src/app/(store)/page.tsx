@@ -4,7 +4,7 @@ import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettin
 import { customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
-import { AppBar, Catalog, type CatalogDeal, type CatalogItem } from "./catalog";
+import { AppBar, Catalog, type CatalogItem } from "./catalog";
 import { AddToCart, CartLayer, SaladAddToCart, TopCart, type CartInfo } from "./cartui";
 import { OrderForm } from "./OrderForm";
 import { ColorShowcase, RevealController, StickyOrder } from "./client";
@@ -179,9 +179,6 @@ export default async function Home() {
       : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: heroOffer?.includesDelivery ? "شامل التوصيل" : "", badge: heroOffer ? heroOffer.badge.trim() || heroOffer.title : "", img: "/product/cut-black-700.webp", cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer }]),
     ...extraViews.map((v) => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: v.photos[0].thumb, cut: false, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder })),
   ];
-  const catalogDeal: CatalogDeal | null = bundleView
-    ? { title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), note: bundleView.includesDelivery ? "شامل التوصيل" : "", item: "bundle", imgs: ["/product/rack/cut-open-700.webp", "/product/cut-black-700.webp"] }
-    : null;
   // «سلتي»: what the cart needs to price each product on the phone (same rule as the server)
   const cartInfo: CartInfo = {
     currency: settings.currencyCode,
@@ -233,7 +230,7 @@ export default async function Home() {
 
       <main id="top">
         <ProductPages
-          home={catalogItems.length ? <Catalog items={catalogItems} deal={catalogDeal} /> : undefined}
+          home={catalogItems.length ? <Catalog items={catalogItems} /> : undefined}
           initial={showRack ? "rack" : "salad"}
           tabs={
             showRack || extraViews.length

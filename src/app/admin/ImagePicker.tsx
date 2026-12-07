@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormErrors } from "./AdminForm";
 import { uploadProductImage } from "./actions";
 import { mediaUrl, MAX_PRODUCT_IMAGES, type ProductImage } from "@/lib/content";
@@ -33,6 +33,10 @@ export function ImagePicker({ initial }: { initial: ProductImage[] }) {
   const [msg, setMsg] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const errors = useFormErrors();
+  // the live preview next to the form shows the main photo
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("pm:images", { detail: images }));
+  }, [images]);
 
   const add = async (files: FileList | null) => {
     if (!files?.length) return;

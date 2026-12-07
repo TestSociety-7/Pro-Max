@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useTilt } from "./offers";
 import { onOpenProduct } from "./catalog";
 
@@ -190,7 +191,19 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
 
   const pick = (k: string, scroll = true) => {
     if (k !== view) {
-      setView(k);
+      // slide like an app: into a product one way, back to all products the other way
+      const d = document.documentElement;
+      d.dataset.nav = k === "home" ? "back" : "fwd";
+      const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (doc.startViewTransition && !reduce) {
+        d.classList.add("vt-page");
+        const vt = doc.startViewTransition(() => {
+          flushSync(() => setView(k));
+          if (scroll) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+        }) as { finished: Promise<void> };
+        vt.finished.finally(() => d.classList.remove("vt-page"));
+      } else setView(k);
       if (k !== "home") {
         chooseItem(k);
         delete document.documentElement.dataset.checkout;

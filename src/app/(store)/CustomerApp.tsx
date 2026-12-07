@@ -94,13 +94,15 @@ export function MyOrdersLink() {
 }
 
 /** Install the store as an app (Android prompt, or the iPhone steps). */
-export function InstallCard({ compact = false }: { compact?: boolean }) {
+export function InstallCard({ compact = false, home = false }: { compact?: boolean; home?: boolean }) {
   const [evt, setEvt] = useState<InstallEvt | null>(null);
   const [mode, setMode] = useState<"hidden" | "android" | "ios">("hidden");
   const [help, setHelp] = useState(false);
   useEffect(() => {
     if (isStandalone() || localStorage.getItem("pm_install") === "no") return;
     if (isIos()) setMode("ios");
+    // Android browsers that never offer their own install prompt still get the steps
+    else if (/Android/i.test(navigator.userAgent)) setMode("android");
     const on = (e: Event) => {
       e.preventDefault();
       setEvt(e as InstallEvt);
@@ -111,13 +113,13 @@ export function InstallCard({ compact = false }: { compact?: boolean }) {
   }, []);
   if (mode === "hidden") return null;
   return (
-    <div className={`install-card${compact ? " is-compact" : ""}`}>
+    <div className={`install-card${compact ? " is-compact" : ""}${home ? " is-home" : ""}`}>
       <span className="ic-icon" aria-hidden>
         <img src="/icon-192.png" alt="" width={44} height={44} />
       </span>
       <div className="ic-text">
-        <strong>ثبّت Pro Max كتطبيق</strong>
-        <span>افتح طلباتك بلمسة، وتصلك إشعارات طلبك على الهاتف.</span>
+        <strong>{home ? "ثبّت تطبيق برو ماكس" : "ثبّت Pro Max كتطبيق"}</strong>
+        <span>{home ? "تسوّق أسرع من شاشتك الرئيسية، وتصلك إشعارات طلبك." : "افتح طلباتك بلمسة، وتصلك إشعارات طلبك على الهاتف."}</span>
       </div>
       <div className="ic-actions">
         <button
@@ -130,7 +132,7 @@ export function InstallCard({ compact = false }: { compact?: boolean }) {
             } else setHelp(true);
           }}
         >
-          تثبيت
+          {home ? "ثبّت التطبيق" : "تثبيت"}
         </button>
         <button
           type="button"
@@ -146,14 +148,29 @@ export function InstallCard({ compact = false }: { compact?: boolean }) {
       {help && (
         <div className="track-sheet-bg" onClick={() => setHelp(false)}>
           <div className="track-sheet" role="dialog" aria-modal="true" aria-labelledby="ins-title" onClick={(e) => e.stopPropagation()}>
-            <h3 id="ins-title">ثبّت التطبيق على آيفون</h3>
-            <ol>
-              <li>
-                اضغط زر المشاركة <span aria-hidden>⎋</span> أسفل Safari.
-              </li>
-              <li>اختر «إضافة إلى الشاشة الرئيسية».</li>
-              <li>افتح Pro Max من أيقونته على الشاشة الرئيسية.</li>
-            </ol>
+            {mode === "ios" ? (
+              <>
+                <h3 id="ins-title">ثبّت التطبيق على آيفون</h3>
+                <ol>
+                  <li>
+                    اضغط زر المشاركة <span aria-hidden>⎋</span> أسفل Safari.
+                  </li>
+                  <li>اختر «إضافة إلى الشاشة الرئيسية».</li>
+                  <li>افتح Pro Max من أيقونته على الشاشة الرئيسية.</li>
+                </ol>
+              </>
+            ) : (
+              <>
+                <h3 id="ins-title">ثبّت التطبيق على أندرويد</h3>
+                <ol>
+                  <li>
+                    اضغط زر القائمة <span aria-hidden>⋮</span> أعلى المتصفح.
+                  </li>
+                  <li>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li>
+                  <li>افتح Pro Max من أيقونته على الشاشة الرئيسية.</li>
+                </ol>
+              </>
+            )}
             <button type="button" className="btn btn-primary btn-block" onClick={() => setHelp(false)}>
               فهمت
             </button>

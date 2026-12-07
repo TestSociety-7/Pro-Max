@@ -30,6 +30,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const IMG_RETRY = `(function(){function r(i){if(i.dataset.r)return;var s=i.currentSrc||i.src;if(!s)return;i.dataset.r="1";setTimeout(function(){i.removeAttribute("srcset");i.src=s+(s.indexOf("?")<0?"?":"&")+"r=1"},600)}addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="IMG")r(t)},true);addEventListener("load",function(){document.querySelectorAll("img").forEach(function(i){if(i.complete&&!i.naturalWidth&&(i.currentSrc||i.src))r(i)})})})();`;
 
+// Splash (opened from the home-screen icon, once per visit; ?splash=1 shows it anywhere) and the
+// direction of page-to-page slides (back = the other way).
+const APP_BOOT = `(function(){try{var d=document.documentElement,s=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;if(/[?&]splash=1/.test(location.search)||(s&&!sessionStorage.getItem("pm_splash"))){d.classList.add("pm-splash");sessionStorage.setItem("pm_splash","1");setTimeout(function(){d.classList.remove("pm-splash")},2200)}addEventListener("pagereveal",function(e){var a=window.navigation&&navigation.activation;d.dataset.nav=a&&a.navigationType==="traverse"?"back":"fwd"})}catch(e){}})();`;
+
 export const viewport: Viewport = {
   themeColor: "#060505",
   width: "device-width",
@@ -40,13 +44,22 @@ export const viewport: Viewport = {
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
         {/* If a photo fails to load (weak mobile signal), try it once more instead of leaving a broken "?" icon. */}
         <script dangerouslySetInnerHTML={{ __html: IMG_RETRY }} />
+        <script dangerouslySetInnerHTML={{ __html: APP_BOOT }} />
       </head>
       <body className="store">
+        <div id="pm-splash" aria-hidden="true">
+          <span className="sp-glow" />
+          <span className="sp-mark">P</span>
+          <span className="sp-name">برو ماكس</span>
+          <span className="sp-line">
+            <i />
+          </span>
+        </div>
         {children}
         <Presence />
         {process.env.VERCEL ? <Analytics /> : null}

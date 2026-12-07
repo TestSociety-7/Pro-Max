@@ -7,7 +7,7 @@ import { IcBox, IcChart, IcGift, IcGear, IcKey, IcLogout, IcShield, IcStore, IcT
 export default async function MorePage() {
   const me = await requireStaff();
   const items = [
-    can(me, "products.manage") && { href: "/admin/product", label: "المنتج", Icon: IcBox },
+    can(me, "products.manage") && { href: "/admin/products", label: "المنتجات", Icon: IcBox },
     can(me, "products.manage") && { href: "/admin/offers", label: "العروض", Icon: IcGift },
     can(me, "orders.prepare") && { href: "/admin/warehouse", label: "المخزن والتجهيز", Icon: IcBox },
     me.role === "developer" && { href: "/admin/delivery", label: "التوصيل (كل الشركات)", Icon: IcTruck },

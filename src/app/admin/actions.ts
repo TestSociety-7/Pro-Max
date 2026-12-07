@@ -502,7 +502,7 @@ export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise
     if (gone.length) await deleteMedia(gone).catch(() => {});
   }
   revalidatePath("/", "layout");
-  if (!existing) redirect(`/admin/product/p/${next.id}?added=1`);
+  if (!existing) redirect(`/admin/products?added=${next.id}`);
   return { ok: true, message: next.enabled ? "تم الحفظ، والمنتج يظهر الآن في المتجر." : "تم الحفظ. المنتج مخفي عن المتجر." };
 }
 
@@ -517,5 +517,20 @@ export async function deleteCustomProduct(fd: FormData) {
     await deleteMedia(p.images.flatMap((i) => [i.full, i.thumb])).catch(() => {});
     revalidatePath("/", "layout");
   }
-  redirect("/admin/product");
+  redirect("/admin/products");
+}
+
+/** One tap on the products list: show / hide an added product, or mark it sold out / in stock. */
+export async function quickProduct(fd: FormData) {
+  const me = await requirePerm("products.manage");
+  const id = String(fd.get("id") ?? "");
+  const op = String(fd.get("op") ?? "");
+  const list = await getCustomProducts();
+  const p = list.find((x) => x.id === id);
+  if (!p || !["show", "hide", "in", "out"].includes(op)) return;
+  const next: CustomProduct =
+    op === "show" || op === "hide" ? { ...p, enabled: op === "show" } : { ...p, availability: op === "out" ? "sold_out" : "in_stock" };
+  await saveCustomProducts(list.map((x) => (x.id === id ? next : x)));
+  await audit(await actorOf(me), "product.save", p.name, op === "show" ? "إظهار" : op === "hide" ? "إخفاء" : op === "out" ? "نفد" : "متوفر");
+  revalidatePath("/", "layout");
 }

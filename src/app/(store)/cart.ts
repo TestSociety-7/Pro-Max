@@ -38,6 +38,10 @@ export function addToCart(k: string, c = "", q = 1, max = 10, from?: DOMRect) {
   if (i >= 0) list[i] = { ...list[i], q: Math.min(max, list[i].q + q) };
   else list.push({ k, c, q: Math.min(max, q) });
   save(list);
+  // a light tap in the hand (Android; iPhone browsers don't allow it)
+  try {
+    navigator.vibrate?.(14);
+  } catch {}
   window.dispatchEvent(new CustomEvent(ADDED, { detail: { k, c, from: from ? { x: from.left + from.width / 2, y: from.top + from.height / 2 } : null } }));
 }
 

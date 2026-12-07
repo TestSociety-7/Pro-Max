@@ -6,32 +6,23 @@ import { ConfirmDelete } from "../../../../ConfirmDelete";
 import { deleteCustomProduct } from "../../../../actions";
 import { ProductSwitch } from "../../ProductSwitch";
 
-export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ added?: string }> }) {
+export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   await requirePerm("products.manage");
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const { id } = await params;
   const p = (await getCustomProducts()).find((x) => x.id === id);
   if (!p) notFound();
   return (
     <>
       <div className="page-head">
-        <div><p className="eyebrow">المحتوى</p><h1>المنتج</h1></div>
+        <div><p className="eyebrow">المحتوى</p><h1>{p.name || "المنتج"}</h1></div>
       </div>
       <ProductSwitch current={p.id} />
-      {sp.added === "1" ? (
-        <p className="a-msg a-msg-ok added-note" role="status">
-          تمت إضافة المنتج إلى المتجر.{" "}
-          <a href={`/?p=${p.id}`} target="_blank" rel="noopener">
-            شاهد صفحته ←
-          </a>
-        </p>
-      ) : (
-        <p className="lead">
-          كل ما تكتبه هنا يظهر في صفحة المتجر فور الحفظ.{" "}
-          <a href={`/?p=${p.id}`} target="_blank" rel="noopener">
-            شاهد صفحة المنتج
-          </a>
-        </p>
-      )}
+      <p className="lead">
+        كل تغيير يظهر في المتجر فور الحفظ.{" "}
+        <a href={`/?p=${p.id}`} target="_blank" rel="noopener">
+          شاهد صفحة المنتج
+        </a>
+      </p>
       <ProductEditor p={p} />
       <section className="card danger-card" style={{ marginTop: 18 }}>
         <h2>حذف المنتج</h2>
