@@ -74,7 +74,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
       </section>
 
       <InstallCard />
-      {key && <NotifyConsent vapidKey={key} />}
+      {key && <NotifyConsent vapidKey={key} token={token} />}
 
       <section className="track-card">
         <h2>تفاصيل الطلب</h2>

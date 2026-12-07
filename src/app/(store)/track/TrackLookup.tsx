@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { lookupOrder, type LookupState } from "./actions";
-import { rememberOrder, savedOrders } from "../customer";
+import { forgetOrder, rememberOrder, savedOrders } from "../customer";
 import { MiniProgress, OrderStage, type StagePic } from "../OrderStage";
 
 export function LookupForm() {
@@ -59,7 +59,13 @@ export function SavedOrders() {
     setWant(true);
     fetch("/api/my-orders", { method: "POST", body: JSON.stringify({ tokens: saved.map((o) => o.t) }) })
       .then((r) => r.json())
-      .then((d) => setList(Array.isArray(d.orders) ? d.orders : []))
+      .then((d) => {
+        const l: Mine[] = Array.isArray(d.orders) ? d.orders : [];
+        // orders that no longer exist leave «طلباتي»
+        const keep = new Set(l.map((o) => o.t));
+        saved.filter((o) => !keep.has(o.t)).forEach((o) => forgetOrder(o.t));
+        setList(l);
+      })
       .catch(() => setList([]));
   }, []);
   if (list === null && !want) return null;
@@ -111,6 +117,18 @@ export function SavedOrders() {
                   ‹
                 </span>
               </a>
+              <button
+                type="button"
+                className="mo-remove"
+                aria-label={`إزالة الطلب ${o.ref} من طلباتي`}
+                title="إزالة من طلباتي"
+                onClick={() => {
+                  forgetOrder(o.t);
+                  setList((x) => (x ?? []).filter((y) => y.t !== o.t));
+                }}
+              >
+                ×
+              </button>
             </li>
           );
         })}

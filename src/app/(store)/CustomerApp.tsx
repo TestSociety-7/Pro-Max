@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { customerName, enableNotifications, isIos, isStandalone, savedOrders } from "./customer";
+import { customerName, enableNotifications, isFinished, isIos, isStandalone, myOrderStatuses, savedOrders } from "./customer";
 import { OrderStage, type StagePic } from "./OrderStage";
 
 type InstallEvt = Event & { prompt: () => Promise<void> };
@@ -71,10 +71,25 @@ export function ParcelIcon() {
   );
 }
 
-/** Number of orders saved on this phone (0 on the server, so the first paint matches). */
+/**
+ * Badge number: orders from this phone that are still on their way (not delivered,
+ * cancelled or failed, and still existing). 0 on the server, so the first paint matches.
+ */
 export function useOrderCount() {
   const [n, setN] = useState(0);
-  useEffect(() => setN(savedOrders().length), []);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      myOrderStatuses().then((l) => {
+        if (live) setN(l.filter((o) => !isFinished(o.status) && savedOrders().some((s) => s.t === o.t)).length);
+      });
+    load();
+    window.addEventListener("promax:orders", load);
+    return () => {
+      live = false;
+      window.removeEventListener("promax:orders", load);
+    };
+  }, []);
   return n;
 }
 
@@ -186,25 +201,25 @@ export function InstallCard({ compact = false, home = false }: { compact?: boole
  * Asked ONCE per phone: any answer («نعم» or «لا») or closing it is remembered and the
  * sheet never shows again (the bell on the tracking page still works).
  */
-export function NotifyConsent({ vapidKey, delay = 1200 }: { vapidKey: string; delay?: number }) {
+export function NotifyConsent({ vapidKey, delay = 1200, token }: { vapidKey: string; delay?: number; token?: string }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"ask" | "busy" | "on" | "ios-install" | "denied" | "unsupported" | "off">("ask");
   useEffect(() => {
     if (!vapidKey || !("Notification" in window || isIos())) return;
     if ("Notification" in window && Notification.permission !== "default") {
       // already allowed: quietly add this order to the phone's subscription
-      if (Notification.permission === "granted") enableNotifications(vapidKey).catch(() => {});
+      if (Notification.permission === "granted") enableNotifications(vapidKey, token).catch(() => {});
       return;
     }
     if (localStorage.getItem("pm_notif")) return;
     const t = setTimeout(() => setOpen(true), delay);
     return () => clearTimeout(t);
-  }, [vapidKey, delay]);
+  }, [vapidKey, delay, token]);
   if (!open) return null;
   const yes = async () => {
     localStorage.setItem("pm_notif", "yes");
     setState("busy");
-    const r = await enableNotifications(vapidKey).catch(() => "unsupported" as const);
+    const r = await enableNotifications(vapidKey, token).catch(() => "unsupported" as const);
     setState(r);
     if (r === "on") setTimeout(() => setOpen(false), 1600);
   };

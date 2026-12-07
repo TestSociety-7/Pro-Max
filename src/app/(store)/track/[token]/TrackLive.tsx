@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { rememberOrder, subscribeAllOrders } from "../../customer";
+import { subscribeAllOrders } from "../../customer";
 
 const POLL_MS = 15_000;
 
@@ -30,12 +30,12 @@ export function TrackLive({ token, version, vapidKey, orderRef }: { token: strin
     current.current = version;
   }, [version]);
 
-  // remember this order on the phone and make "add to home screen" open this page
+  // make "add to home screen" open this page. The order joins «طلباتي» only on the phone that
+  // placed it (or after a lookup by phone), not on every phone that opens the link.
   useEffect(() => {
-    rememberOrder({ ref: orderRef, t: token });
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
     if (link) link.href = `/manifest.webmanifest?start=${encodeURIComponent(`/track/${token}`)}`;
-  }, [token, orderRef]);
+  }, [token]);
 
   const check = useCallback(async () => {
     try {
