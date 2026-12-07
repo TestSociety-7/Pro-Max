@@ -20,7 +20,8 @@ import { homeFor } from "@/lib/roles";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import {
   countLiveVisitors,
-  deletePushSub,
+  deletePushSubFor,
+  hasPushSub,
   deleteOrders,
   latestOrderId,
   ordersAfter,
@@ -322,9 +323,17 @@ export async function subscribePush(sub: string): Promise<boolean> {
   return true;
 }
 
+/** Turns alerts off for the signed-in account only; other accounts on this phone keep theirs. */
 export async function unsubscribePush(endpoint: string): Promise<void> {
-  await requireStaff();
-  if (typeof endpoint === "string" && endpoint.length <= 1000) await deletePushSub(endpoint);
+  const me = await requireStaff();
+  if (typeof endpoint === "string" && endpoint.length <= 1000) await deletePushSubFor(endpoint, me.main ? "" : String(me.id));
+}
+
+/** Is THIS account's alerts on for this phone? */
+export async function pushStatus(endpoint: string): Promise<boolean> {
+  const me = await requireStaff();
+  if (typeof endpoint !== "string" || endpoint.length > 1000) return false;
+  return hasPushSub(endpoint, me.main ? "" : String(me.id));
 }
 
 export type NewOrderAlert = { id: number; ref: string; name: string; summary: string };

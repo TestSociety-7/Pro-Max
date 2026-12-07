@@ -268,6 +268,25 @@ async function migrate(s: Store) {
   // which account a sign-in / a phone with notifications belongs to ('' = the main developer login)
   await addColumns(s, "admin_sessions", [["user_id", "TEXT NOT NULL DEFAULT ''"]]);
   await addColumns(s, "push_subs", [["user_id", "TEXT NOT NULL DEFAULT ''"]]);
+  // Admin notifications per ACCOUNT: one phone can be on for one account and off for another.
+  await s.query(`CREATE TABLE IF NOT EXISTS staff_push (
+      endpoint TEXT NOT NULL,
+      user_id TEXT NOT NULL DEFAULT '',
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (endpoint, user_id)
+    )`);
+  const moved = await s.query(`SELECT 1 FROM content WHERE id = 'staff_push_moved'`);
+  if (!moved.length) {
+    // one-time copy of the phones that already had notifications on (old table is left as it was)
+    await s.query(
+      `INSERT INTO staff_push (endpoint, user_id, data, created_at) SELECT endpoint, user_id, data, created_at FROM push_subs WHERE 1 = 1
+       ON CONFLICT (endpoint, user_id) DO NOTHING`,
+    );
+    await s.query(`INSERT INTO content (id, data, updated_at) VALUES ('staff_push_moved', '1', ?) ON CONFLICT (id) DO NOTHING`, [
+      new Date().toISOString(),
+    ]);
+  }
   // drivers that belong to a delivery company account
   await addColumns(s, "staff_users", [["parent_id", "INTEGER NOT NULL DEFAULT 0"]]);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_track ON orders(track_token)`);
@@ -757,20 +776,36 @@ export async function getVapidKeys(create: () => { publicKey: string; privateKey
   return (await readContent("vapid")) as { publicKey: string; privateKey: string };
 }
 
+/** Turn admin notifications on for ONE account on this phone (other accounts on the same phone are untouched). */
 export async function savePushSub(endpoint: string, data: string, userId = "") {
   await (await db()).query(
-    `INSERT INTO push_subs (endpoint, data, created_at, user_id) VALUES (?, ?, ?, ?)
-     ON CONFLICT (endpoint) DO UPDATE SET data = excluded.data, user_id = excluded.user_id`,
-    [endpoint, data, new Date().toISOString(), userId],
+    `INSERT INTO staff_push (endpoint, user_id, data, created_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (endpoint, user_id) DO UPDATE SET data = excluded.data`,
+    [endpoint, userId, data, new Date().toISOString()],
   );
 }
 
+/** Turn them off for one account on this phone. */
+export async function deletePushSubFor(endpoint: string, userId: string) {
+  await (await db()).query("DELETE FROM staff_push WHERE endpoint = ? AND user_id = ?", [endpoint, userId]);
+}
+
+/** The phone itself is gone (unsubscribed): forget it for every account. */
 export async function deletePushSub(endpoint: string) {
-  await (await db()).query("DELETE FROM push_subs WHERE endpoint = ?", [endpoint]);
+  await (await db()).query("DELETE FROM staff_push WHERE endpoint = ?", [endpoint]);
+}
+
+export async function hasPushSub(endpoint: string, userId: string): Promise<boolean> {
+  const rows = await (await db()).query("SELECT 1 FROM staff_push WHERE endpoint = ? AND user_id = ?", [endpoint, userId]);
+  return rows.length > 0;
+}
+
+export async function deletePushSubsOfUser(userId: string) {
+  await (await db()).query("DELETE FROM staff_push WHERE user_id = ?", [userId]);
 }
 
 export async function listPushSubs(): Promise<{ endpoint: string; data: string; userId: string }[]> {
-  const rows = await (await db()).query("SELECT endpoint, data, user_id FROM push_subs");
+  const rows = await (await db()).query("SELECT endpoint, data, user_id FROM staff_push");
   return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data), userId: String(r.user_id ?? "") }));
 }
 

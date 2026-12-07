@@ -8,6 +8,7 @@ import { driverPulse } from "./staff-actions";
 import {
   checkNewOrders,
   getPushKey,
+  pushStatus,
   subscribePush,
   sendTestPush,
   unsubscribePush,
@@ -169,7 +170,8 @@ export function LiveTools({ mode = "orders" }: { mode?: "orders" | "driver" | "n
       }
       if (Notification.permission === "denied") return setPush("denied");
       const sub = await reg.pushManager.getSubscription();
-      if (sub) {
+      // alerts are per account: this phone is "on" only if THIS account turned them on here
+      if (sub && (await pushStatus(sub.endpoint).catch(() => false))) {
         subscribePush(JSON.stringify(sub)).catch(() => {}); // keep the server copy fresh
         setPush("on");
       } else setPush("off");
@@ -187,8 +189,8 @@ export function LiveTools({ mode = "orders" }: { mode?: "orders" | "driver" | "n
       const reg = await navigator.serviceWorker.ready;
       const existing = await reg.pushManager.getSubscription();
       if (prev === "on" && existing) {
+        // only this account; the phone stays subscribed for other accounts that turned it on
         await unsubscribePush(existing.endpoint);
-        await existing.unsubscribe();
         return setPush("off");
       }
       const perm = await Notification.requestPermission();

@@ -105,6 +105,7 @@ export async function deleteStaff(id: number) {
   await c.query("DELETE FROM staff_users WHERE id = ?", [id]);
   await c.query("DELETE FROM admin_sessions WHERE user_id = ?", [String(id)]);
   await c.query("DELETE FROM push_subs WHERE user_id = ?", [String(id)]);
+  await c.query("DELETE FROM staff_push WHERE user_id = ?", [String(id)]);
 }
 
 /* ------------------------------ audit ---------------------------------- */

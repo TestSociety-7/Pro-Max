@@ -21,6 +21,9 @@ export type PushResult = { devices: number; sent: number; removed: number; faile
 type Payload = { title: string; body: string; url: string; tag?: string };
 
 async function sendAll(subs: { endpoint: string; data: string }[], payload: Payload, onGone: (endpoint: string) => Promise<void>): Promise<PushResult> {
+  // a phone on for two accounts gets one alert, not two
+  const seen = new Set<string>();
+  subs = subs.filter((s) => !seen.has(s.endpoint) && seen.add(s.endpoint));
   const r: PushResult = { devices: subs.length, sent: 0, removed: 0, failed: 0 };
   if (!subs.length) return r;
   await vapidPublicKey();
