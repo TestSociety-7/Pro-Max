@@ -403,7 +403,7 @@ export function createRackScene(o: { canvas: HTMLCanvasElement; container: HTMLE
     // camera circles a little as the story goes on
     const az = MathUtils.lerp(0.55, -0.35, ease(p));
     const el = MathUtils.lerp(0.32, 0.42, ease(p));
-    const dist = b.distanceFor(1.32, 1.0);
+    const dist = b.distanceFor(1.42, 1.0);
     const lookY = 0.75;
     camera.position.set(Math.sin(az) * Math.cos(el) * dist, lookY + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist);
     camera.lookAt(0, lookY, 0);
