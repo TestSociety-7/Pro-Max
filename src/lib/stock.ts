@@ -91,7 +91,9 @@ function picsFor(o: Pick<Order, "productName" | "color" | "quantity"> & { cartIt
     else {
       const x = cat.extras.find((e) => `x:${e.id}` === it.key);
       const img = x?.images[0];
-      if (img) out.push({ src: img.thumb || img.full, cut: false });
+      // the vacuum has a cut-out photo like the salad maker and the rack
+      if (x?.id === "vacuum") out.push({ src: "/product/vacuum/cut-700.webp", cut: true });
+      else if (img) out.push({ src: img.thumb || img.full, cut: false });
     }
   }
   if (!out.length) out.push({ src: "/product/cut-black-700.webp", cut: true });

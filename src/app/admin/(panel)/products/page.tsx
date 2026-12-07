@@ -14,7 +14,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const rows: Row[] = [
     { key: "rack", name: rack.name || "منشر الغسيل", img: "/product/rack/cut-open-700.webp", price: rack.price, incl: rack.includesDelivery, shown: rack.enabled, out: rack.availability === "sold_out", edit: "/admin/product/rack", custom: false },
     { key: "salad", name: salad.name || "ماكنة السلطة", img: "/product/cut-black-700.webp", price: salad.price, incl: false, shown: true, out: salad.availability === "sold_out", edit: "/admin/product", custom: false },
-    ...extras.map((p) => ({ key: p.id, name: p.name || "منتج بدون اسم", img: p.images[0] ? mediaUrl(p.images[0].thumb) : "", price: p.price, incl: p.includesDelivery, shown: p.enabled, out: p.availability === "sold_out", edit: `/admin/product/p/${p.id}`, custom: true })),
+    ...extras.map((p) => ({ key: p.id, name: p.name || "منتج بدون اسم", img: p.id === "vacuum" ? "/product/vacuum/cut-700.webp" : p.images[0] ? mediaUrl(p.images[0].thumb) : "", price: p.price, incl: p.includesDelivery, shown: p.enabled, out: p.availability === "sold_out", edit: `/admin/product/p/${p.id}`, custom: true })),
   ];
   const added = sp.added ? extras.find((p) => p.id === sp.added) : undefined;
   const full = extras.length >= MAX_CUSTOM_PRODUCTS;

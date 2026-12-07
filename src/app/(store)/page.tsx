@@ -146,15 +146,17 @@ export default async function Home() {
   const whatsapp = settings.whatsappNumber.replace(/[^\d]/g, "");
   const accent = /^#[0-9a-fA-F]{6}$/.test(settings.accentColor) ? settings.accentColor : DEFAULT_SETTINGS.accentColor;
 
+  const isVac = (id: string) => id === VACUUM_ID;
+  const VAC_CUT = "/product/vacuum/cut-700.webp";
+  // the vacuum shows its cut-out photo everywhere, like the salad maker (person 2026-12-07)
+  const thumbOf = (v: (typeof extraViews)[number]) => (isVac(v.x.id) ? VAC_CUT : v.photos[0].thumb);
   // small cards of the added products, at the end of every other product page
   const extraMinis = (except = "") =>
     extraViews
       .filter((v) => v.x.id !== except)
-      .map((v) => <MiniProduct key={v.x.id} item={v.x.id} name={v.x.name} price={v.price} note={v.note} img={v.photos[0].thumb} open={v.open} photo />);
+      .map((v) => <MiniProduct key={v.x.id} item={v.x.id} name={v.x.name} price={v.price} note={v.note} img={thumbOf(v)} open={v.open} photo={!isVac(v.x.id)} />);
 
   // the home page: every product as a card (person 2026-12-06, many products coming)
-  const isVac = (id: string) => id === VACUUM_ID;
-  const VAC_CUT = "/product/vacuum/cut-700.webp";
   const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: isVac(v.x.id) ? VAC_CUT : v.photos[0].thumb, cut: isVac(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder });
   const catalogItems: CatalogItem[] = [
     // the new vacuum cleaner is shown first (person 2026-12-07)
@@ -294,7 +296,7 @@ export default async function Home() {
                 {showRack && <MiniProduct item="rack" name={rack.name} price={rackPrice} note={[rack.includesDelivery ? "مع التوصيل" : "", rack.badge.trim()].filter(Boolean).join(" · ")} img="/product/rack/open-720.webp" open={rackOpen} />}
                 <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
                 {extraMinis(v.x.id)}
-                <StickyOrder price={v.price || "اطلب الآن"} open={open} name={v.x.name} img={v.photos[0]?.thumb} />
+                <StickyOrder price={v.price || "اطلب الآن"} open={open} name={v.x.name} img={v.photos[0] ? thumbOf(v) : ""} />
               </>,
             ]),
           )}
@@ -516,7 +518,8 @@ export default async function Home() {
                 extras={extraViews.map((v) => ({
                   id: v.x.id,
                   name: v.x.name,
-                  img: v.photos[0].thumb,
+                  img: thumbOf(v),
+                  cut: isVac(v.x.id),
                   priceCents: toCents(v.x.price),
                   extraCents: customExtraUnitCents(v.x, settings),
                   maxPerOrder: v.x.maxPerOrder,

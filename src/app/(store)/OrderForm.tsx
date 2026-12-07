@@ -40,7 +40,7 @@ type Props = {
   /** rack + salad maker together at one price, when it is on */
   bundle: { title: string; priceCents: number; includesDelivery: boolean } | null;
   /** products added from the admin */
-  extras?: { id: string; name: string; img: string; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean }[];
+  extras?: { id: string; name: string; img: string; cut?: boolean; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean }[];
   /** «سلتي»: prices of every product, to order the whole cart at once */
   cart?: CartInfo;
 };
@@ -312,7 +312,7 @@ export function OrderForm(p: Props) {
     <label key={x.id} className={`item-option${wide ? " item-wide" : ""}`}>
       <input type="radio" name="item_pick" value={`x:${x.id}`} checked={extra?.id === x.id} disabled={!x.orderable} onChange={() => pickItem(`x:${x.id}`)} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={x.img} alt="" width={64} height={64} className="item-photo" />
+      <img src={x.img} alt="" width={64} height={64} className={x.cut ? undefined : "item-photo"} />
       <span>{x.name}</span>
       <small className="item-price">{x.orderable ? `${money(x.priceCents, p.currency)}${x.includesDelivery ? " مع التوصيل" : ""}` : "غير متاح حالياً"}</small>
     </label>
