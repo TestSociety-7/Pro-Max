@@ -4245,3 +4245,20 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 
 /* «ماكس» in the logo colour (header + splash) */
 .wordmark-ar .wm-max, .sp-name .wm-max { background: linear-gradient(180deg, #ff9550 10%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+
+/* Black Friday bundle in «اختر المنتج»: rack + salad maker photos together */
+.item-bundle { padding-top: 22px; }
+.item-option .bundle-pics {
+  display: flex; align-items: flex-end; justify-content: center; gap: 10px; width: 100%; padding: 10px 12px 6px;
+  border-radius: 14px; background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%);
+}
+.item-option .bundle-pics img { width: auto; max-width: 45%; object-fit: contain; border-radius: 0; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.6)); }
+.item-option .bundle-pics img.bp-rack { height: 78px; }
+.item-option .bundle-pics img.bp-salad { height: 86px; }
+.item-option .bp-plus {
+  display: grid; place-items: center; flex: none; align-self: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 1.1rem; font-weight: 900; box-shadow: 0 6px 14px -4px var(--accent);
+}
+html[data-sheet] .item-option .bundle-pics img.bp-rack { height: 70px; }
+html[data-sheet] .item-option .bundle-pics img.bp-salad { height: 78px; }
+html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }

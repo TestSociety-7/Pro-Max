@@ -529,6 +529,14 @@ export function OrderForm(p: Props) {
               <label className="item-option item-bundle">
                 <input type="radio" name="item_pick" value="bundle" checked={isBundle} onChange={() => pickItem("bundle")} />
                 <span className="pack-tag">Black Friday</span>
+                {/* both products of the offer, side by side */}
+                <span className="bundle-pics" aria-hidden>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/product/rack/cut-open-700.webp" alt="" className="bp-rack" />
+                  <span className="bp-plus">+</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/product/cut-black-700.webp" alt="" className="bp-salad" />
+                </span>
                 <span>{p.bundle.title}</span>
                 <small className="item-price">{`${money(p.bundle.priceCents, p.currency)}${p.bundle.includesDelivery ? " مع التوصيل" : ""}`}</small>
               </label>
