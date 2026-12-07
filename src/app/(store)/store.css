@@ -3996,3 +3996,38 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 @media (max-width: 380px) { .hx-actions { grid-template-columns: minmax(0, 1fr) auto; } .hx-more { display: none; } }
 @media (max-width: 380px) { .hero .price-row { flex-wrap: nowrap; } .hero .cod-pill { font-size: 0.68rem; padding: 3px 8px; white-space: nowrap; } .hero .cod-pill svg { width: 15px; height: 15px; } }
 @media (max-width: 759px) { .page-view .offer3d.bf .offer3d-ribbon { top: 12px; } }
+
+/* ---------- footer: simple, professional ---------- */
+.footer {
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  margin-top: 0; padding: 30px var(--gutter) 34px;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 70%);
+  text-align: center; font-size: 0.88rem; color: var(--muted);
+}
+.ft-brand { display: flex; align-items: center; gap: 12px; text-align: start; }
+.ft-logo { width: 40px; height: 40px; border-radius: 11px; box-shadow: 0 6px 18px rgba(242, 103, 34, 0.25); }
+.ft-brand strong { display: block; color: var(--text); font-size: 1.05rem; letter-spacing: 0.01em; }
+.ft-tag { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 1px; }
+.ft-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ft-links a {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px;
+  padding: 8px 15px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03);
+  color: var(--text); font-weight: 600; font-size: 0.86rem; text-decoration: none;
+  transition: border-color .2s var(--ease), background .2s var(--ease);
+}
+.ft-links a svg { color: var(--accent); flex: none; }
+.ft-links a:hover { border-color: var(--accent); background: rgba(242, 103, 34, 0.1); }
+.ft-links .footer-ig { margin: 0; }
+.ft-bottom {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px;
+  width: 100%; max-width: 420px; padding-top: 14px;
+  border-top: 1px solid var(--line); font-size: 0.78rem; opacity: 0.8;
+}
+.ft-bottom .footer-credit { margin: 0; font-size: inherit; opacity: 1; }
+.ft-bottom .footer-credit a { color: inherit; text-underline-offset: 3px; }
+@media (max-width: 959px) {
+  .footer { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  .page-view { padding-bottom: 28px; }
+}

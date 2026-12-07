@@ -342,8 +342,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     camera.aspect = w / h;
     // keep both units in frame on tall phone screens
     camera.fov = w / h < 0.8 ? 40 : 30;
-    // On wide screens the headline sits on the right (RTL), so frame the stage left of centre.
-    if (w / h > 1.2) camera.setViewOffset(w, h, w * 0.2, 0, w, h);
+    // On desktop the headline sits on the right (RTL), so frame the stage left of centre.
+    // Phones stack the buy card below the stage, so keep the product centred there.
+    if (w / h > 1.2 && window.innerWidth >= 960) camera.setViewOffset(w, h, w * 0.2, 0, w, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   };

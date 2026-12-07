@@ -497,37 +497,45 @@ export default async function Home() {
       </main>
 
       <footer className="footer">
-        <div>
-          <strong dir="ltr">{settings.storeName}</strong>
-          {settings.tagline && <span> — {settings.tagline}</span>}
+        <div className="ft-brand">
+          <img src="/icon-192.png" alt="" width={40} height={40} className="ft-logo" />
+          <div>
+            <strong dir="ltr">{settings.storeName}</strong>
+            {settings.tagline && <span className="ft-tag">{settings.tagline}</span>}
+          </div>
         </div>
-        <a
-          className="footer-ig"
-          href="https://www.instagram.com/p.max.co00/"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="تابعنا على إنستغرام"
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="5" />
-            <circle cx="12" cy="12" r="4" />
-            <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-          </svg>
-          <span>تابعنا على إنستغرام</span>
-          <span dir="ltr" className="footer-ig-handle">@p.max.co00</span>
-        </a>
-        <a className="footer-track" href="/track">
-          تتبّع طلبك
-        </a>
-        <p className="muted">
-          © {new Date().getFullYear()} {settings.storeName}
-        </p>
-        <p className="footer-credit">
-          Built by{" "}
-          <a href="https://www.instagram.com/mahdi_qaddah/" target="_blank" rel="noopener noreferrer" dir="ltr">
-            @mahdi_qaddah
+        <nav className="ft-links" aria-label="روابط">
+          <a href="/track">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="m3 8 9 5 9-5M12 13v8" />
+            </svg>
+            تتبّع طلبك
           </a>
-        </p>
+          <a
+            className="footer-ig"
+            href="https://www.instagram.com/p.max.co00/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="تابعنا على إنستغرام @p.max.co00"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="5" />
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+            </svg>
+            <span dir="ltr">@p.max.co00</span>
+          </a>
+        </nav>
+        <div className="ft-bottom" dir="ltr">
+          <span>© {new Date().getFullYear()} {settings.storeName}</span>
+          <span aria-hidden="true">·</span>
+          <span className="footer-credit">
+            Built by{" "}
+            <a href="https://www.instagram.com/mahdi_qaddah/" target="_blank" rel="noopener noreferrer">
+              @mahdi_qaddah
+            </a>
+          </span>
+        </div>
       </footer>
 
 
