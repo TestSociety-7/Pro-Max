@@ -102,18 +102,9 @@ export function RackSection({ r }: { r: RackView }) {
       <div className="rack-bg" aria-hidden />
       <div className="rack-grid">
         <div className="rack-copy">
-          {r.headline && (
-            <h2 className="rack-headline" id="rack-title" data-reveal>
-              {r.headline}
-            </h2>
-          )}
+          <h2 className="sr-only" id="rack-title">مميزات {r.name}</h2>
           {r.features.length > 0 && (
             <>
-              {r.featuresTitle && (
-                <p className="rack-ftitle" data-reveal>
-                  {r.featuresTitle}
-                </p>
-              )}
               <ul className="rack-features">
                 {r.features.map((f, i) => {
                   const [icon, text] = splitIcon(f);
@@ -130,11 +121,6 @@ export function RackSection({ r }: { r: RackView }) {
                 })}
               </ul>
             </>
-          )}
-          {r.outro && (
-            <p className="rack-outro" data-reveal>
-              {r.outro}
-            </p>
           )}
         </div>
         <div className="rack-video-wrap" data-reveal>

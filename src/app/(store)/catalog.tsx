@@ -72,64 +72,104 @@ function Stage({ item, big = false }: { item: CatalogItem; big?: boolean }) {
   );
 }
 
-/** Featured products, sliding by themselves (stops while the customer touches it). */
-function Featured({ items }: { items: CatalogItem[] }) {
-  const ref = useRef<HTMLDivElement>(null);
+/** Home hero: the products stand on a 3D turntable carousel; swipe or tap to turn it (person 2026-12-07). */
+function Showcase({ items }: { items: CatalogItem[] }) {
   const [at, setAt] = useState(0);
-  const hold = useRef(false);
+  const [added, setAdded] = useState(false);
+  const hold = useRef(0);
+  const start = useRef<number | null>(null);
+  const n = items.length;
+  const go = (d: number) => {
+    hold.current = Date.now();
+    setAt((a) => (a + d + n) % n);
+  };
   useEffect(() => {
-    const el = ref.current;
-    if (!el || items.length < 2) return;
-    const onScroll = () => setAt(Math.round(Math.abs(el.scrollLeft) / el.clientWidth));
-    el.addEventListener("scroll", onScroll, { passive: true });
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = reduce
-      ? 0
-      : window.setInterval(() => {
-          if (hold.current || document.hidden) return;
-          const next = (Math.round(Math.abs(el.scrollLeft) / el.clientWidth) + 1) % items.length;
-          // RTL: slides go to the left (negative scrollLeft)
-          el.scrollTo({ left: -next * el.clientWidth, behavior: "smooth" });
-        }, 4800);
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      if (t) clearInterval(t);
-    };
-  }, [items.length]);
-  if (!items.length) return null;
+    if (n < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = window.setInterval(() => {
+      if (document.hidden || Date.now() - hold.current < 6000) return;
+      setAt((a) => (a + 1) % n);
+    }, 4200);
+    return () => clearInterval(t);
+  }, [n]);
+  if (!n) return null;
+  const it = items[at];
+  const canBuy = it.open && !it.soldOut;
   return (
-    <section className="cat-featured" aria-label="منتجات مميزة">
+    <section className="hx" aria-label="منتجاتنا">
+      <div className="hx-bg" aria-hidden />
       <div
-        ref={ref}
-        className="cf-track"
-        onPointerDown={() => (hold.current = true)}
-        onPointerUp={() => setTimeout(() => (hold.current = false), 3000)}
-        onTouchStart={() => (hold.current = true)}
-        onTouchEnd={() => setTimeout(() => (hold.current = false), 3000)}
+        className="hx-ring"
+        onPointerDown={(e) => (start.current = e.clientX)}
+        onPointerUp={(e) => {
+          if (start.current === null) return;
+          const dx = e.clientX - start.current;
+          start.current = null;
+          // RTL: swiping right brings the next product
+          if (Math.abs(dx) > 36) go(dx > 0 ? 1 : -1);
+        }}
       >
-        {items.map((it, i) => (
-          <article key={it.key} className={`cf-slide${at === i ? " is-on" : ""}`}>
-            <div className="cf-copy">
-              {it.badge && <span className="cf-badge">{it.badge}</span>}
-              <h2>{it.name}</h2>
-              {it.line && <p>{it.line}</p>}
-              <div className="cf-price">
-                <strong>{it.price || "السعر يُعلن قريباً"}</strong>
-                {it.note && it.price && <small>{it.note}</small>}
-              </div>
-              <button type="button" className="btn btn-primary cf-btn" onClick={() => openProduct(it.key)}>
-                اكتشف المنتج
-                <span aria-hidden>‹</span>
-              </button>
-            </div>
-            <Stage item={it} big />
-          </article>
-        ))}
+        <span className="hx-platform" aria-hidden>
+          <i />
+          <i />
+        </span>
+        {items.map((x, i) => {
+          let o = i - at;
+          if (o > n / 2) o -= n;
+          if (o < -n / 2) o += n;
+          return (
+            <button
+              key={x.key}
+              type="button"
+              className={`hx-item${o === 0 ? " is-on" : ""}${x.cut ? "" : " is-photo"}`}
+              style={{ "--o": o, "--a": Math.abs(o) } as React.CSSProperties}
+              tabIndex={o === 0 ? 0 : -1}
+              aria-label={o === 0 ? `تفاصيل ${x.name}` : x.name}
+              onClick={() => (o === 0 ? openProduct(x.key) : go(o))}
+            >
+              <img src={x.img} alt="" loading={Math.abs(o) < 2 ? "eager" : "lazy"} decoding="async" />
+            </button>
+          );
+        })}
       </div>
-      {items.length > 1 && (
-        <div className="cf-dots" aria-hidden>
-          {items.map((it, i) => (
-            <span key={it.key} className={at === i ? "on" : ""} />
+      <div className="hx-info" key={it.key}>
+        {(it.badge || it.soldOut) && <span className="hx-badge">{it.soldOut ? "نفدت الكمية" : it.badge}</span>}
+        <h2>{it.name}</h2>
+        <div className="hx-price">
+          <strong>{it.price || "السعر يُعلن قريباً"}</strong>
+          {it.note && it.price && <small>{it.note}</small>}
+          <small className="hx-cod">الدفع عند الاستلام</small>
+        </div>
+        <div className="hx-actions">
+          {canBuy ? (
+            <button type="button" className="btn btn-primary hx-order" onClick={() => orderNow(it.key)}>
+              {it.direct ? "اطلب العرض" : "اطلب الآن"}
+            </button>
+          ) : null}
+          {canBuy && !it.direct && (
+            <button
+              type="button"
+              className={`btn btn-ghost hx-cart add-cart${added ? " is-done" : ""}`}
+              aria-label="أضف للسلة"
+              onClick={() => {
+                const r = document.querySelector(".hx-item.is-on")!.getBoundingClientRect();
+                addToCart(it.key, it.color, 1, it.max, r);
+                setAdded(true);
+                setTimeout(() => setAdded(false), 1400);
+              }}
+            >
+              <CartIcon size={20} />
+              {added ? "✓" : ""}
+            </button>
+          )}
+          <button type="button" className="btn btn-ghost hx-more" onClick={() => openProduct(it.key)}>
+            التفاصيل
+          </button>
+        </div>
+      </div>
+      {n > 1 && (
+        <div className="hx-dots" role="tablist" aria-label="اختر المنتج">
+          {items.map((x, i) => (
+            <button key={x.key} type="button" role="tab" aria-selected={i === at} aria-label={x.name} className={i === at ? "on" : ""} onClick={() => { hold.current = Date.now(); setAt(i); }} />
           ))}
         </div>
       )}
@@ -216,7 +256,7 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
   return (
     <div className="catalog">
 
-      {!q && <Featured items={items.filter((it) => it.price && !it.soldOut).slice(0, 5)} />}
+      {!q && <Showcase items={items.filter((it) => !it.soldOut).slice(0, 7)} />}
 
       <div className="cat-head">
         <div>

@@ -7,11 +7,10 @@ import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogItem } from "./catalog";
 import { AddToCart, CartLayer, SaladAddToCart, TopCart, type CartInfo } from "./cartui";
 import { OrderForm } from "./OrderForm";
-import { ColorShowcase, RevealController, StickyOrder } from "./client";
-import { ProductPicture } from "./ProductPicture";
+import { RevealController, StickyOrder } from "./client";
 import { ProductStage } from "./stage/ProductStage";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
-import { MiniProduct, ProductPages, RackGallery, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
+import { MiniProduct, ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
 import { CallIcon, CashIcon, PhoneIcon } from "./icons";
 
@@ -140,10 +139,7 @@ export default async function Home() {
     compare = "";
     priceLabel = "";
   }
-  const colorPhotoAlt: Record<string, string> = {
-    black: `${product.name} باللون الأسود مع الأقراص والملحقات`,
-    beige: `${product.name} باللون البيج مع الأقراص والملحقات`,
-  };
+
   const phone = settings.supportPhone.trim();
   const whatsapp = settings.whatsappNumber.replace(/[^\d]/g, "");
   const accent = /^#[0-9a-fA-F]{6}$/.test(settings.accentColor) ? settings.accentColor : DEFAULT_SETTINGS.accentColor;
@@ -321,7 +317,6 @@ export default async function Home() {
 
         {bundleView && <BundleSection b={bundleView} currency={settings.currencyCode} />}
 
-        <RackGallery name={rack.name} />
               <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
               {extraMinis()}
               <StickyOrder price={rackPrice || "اطلب الآن"} open={open} />
@@ -404,22 +399,6 @@ export default async function Home() {
         {bundleView && <BundleSection b={bundleView} currency={settings.currencyCode} />}
 
 
-        {/* 3. Cinematic presentation */}
-        <section className="gallery" aria-labelledby="gallery-title">
-          <div className="gallery-copy" data-reveal>
-            <p className="eyebrow">لونان مميزان</p>
-            <h2 id="gallery-title">اختر لون مطبخك.</h2>
-          </div>
-          <div data-reveal>
-            <ColorShowcase
-              colors={product.colors}
-              photos={{
-                black: <ProductPicture slug="black" sizes="(min-width: 960px) 45vw, 100vw" alt={colorPhotoAlt.black} />,
-                beige: <ProductPicture slug="beige" sizes="(min-width: 960px) 45vw, 100vw" alt={colorPhotoAlt.beige} />,
-              }}
-            />
-          </div>
-        </section>
 
         {/* how-to + example videos (owner's own videos) */}
         <section className="gallery salad-videos" aria-labelledby="videos-title">
