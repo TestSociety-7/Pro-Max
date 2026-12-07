@@ -34,6 +34,7 @@ import {
   Scene,
   Shape,
   SpotLight,
+  ShaderMaterial,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -61,6 +62,41 @@ type Opts = {
 };
 
 const TAU = Math.PI * 2;
+
+// Colour pour: the new colour runs down over the product from the top, with a
+// wavy, dripping edge and a bright wet line, instead of an instant swap.
+const POUR_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const POUR_FRAG = /* glsl */ `
+  uniform sampler2D uFrom;
+  uniform sampler2D uTo;
+  uniform float uP;
+  uniform float uB;
+  uniform float uT;
+  uniform vec3 uGlow;
+  varying vec2 vUv;
+  void main() {
+    // the liquid front moves from the top (uv.y = 1) to the bottom, with drips
+    float drip = pow(max(0.0, sin(vUv.x * 21.0 + 1.3)), 6.0) * 0.07 + pow(max(0.0, sin(vUv.x * 9.0 + 4.0)), 8.0) * 0.1;
+    float waveEdge = sin(vUv.x * 13.0 + uT * 3.0) * 0.012;
+    float front = 1.0 - uP * 1.3 + waveEdge - drip * smoothstep(0.0, 0.25, uP) * (1.0 - uP);
+    float poured = smoothstep(front - 0.008, front + 0.008, vUv.y);
+    vec4 a = texture2D(uFrom, vUv);
+    vec4 b = texture2D(uTo, vUv);
+    vec4 c = mix(a, b, poured);
+    if (c.a < 0.04) discard;
+    // a glossy wet line right at the front while it runs
+    float line = (1.0 - smoothstep(0.0, 0.03, abs(vUv.y - front))) * step(0.001, uP) * step(uP, 0.999);
+    vec3 col = c.rgb * uB + uGlow * line * 0.6 + vec3(1.0) * line * 0.25;
+    gl_FragColor = vec4(col, c.a);
+    #include <colorspace_fragment>
+  }
+`;
 
 function radialTexture(inner: string, outer: string, size = 256) {
   const c = document.createElement("canvas");
@@ -194,7 +230,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   scene.add(carousel);
 
   const shadowTex = radialTexture("rgba(0,0,0,0.75)", "rgba(0,0,0,0)");
-  const products: { key: string; holder: Object3D; card: Mesh; mat: MeshBasicMaterial; shadow: Mesh }[] = [];
+  const products: { key: string; holder: Object3D; card: Mesh; mat: ShaderMaterial; shadow: Mesh; show: number; from: number; pour: number }[] = [];
   const R = 1.18;
   const H = 3.05;
 
@@ -220,7 +256,20 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     const holder = new Object3D();
     const a = (i / o.colors.length) * TAU;
     holder.position.set(Math.sin(a) * R, 0, Math.cos(a) * R);
-    const mat = new MeshBasicMaterial({ map: textures[i], transparent: true, alphaTest: 0.04, toneMapped: false, side: DoubleSide });
+    const mat = new ShaderMaterial({
+      vertexShader: POUR_VERT,
+      fragmentShader: POUR_FRAG,
+      uniforms: {
+        uFrom: { value: textures[i] },
+        uTo: { value: textures[i] },
+        uP: { value: 0 },
+        uB: { value: 1 },
+        uT: { value: 0 },
+        uGlow: { value: accent.clone() },
+      },
+      transparent: true,
+      side: DoubleSide,
+    });
     const card = new Mesh(new PlaneGeometry(H * c.aspect, H), mat);
     card.position.y = H / 2 - 0.02;
     holder.add(card);
@@ -232,7 +281,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     shadow.position.y = 0.006;
     holder.add(shadow);
     carousel.add(holder);
-    products.push({ key: c.key, holder, card, mat, shadow });
+    products.push({ key: c.key, holder, card, mat, shadow, show: i, from: i, pour: 1 });
   });
 
   // ---- blade discs (modelled) -----------------------------------------
@@ -478,9 +527,21 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       p.card.lookAt(camera.position.x, wp.y + H / 2, camera.position.z);
       p.card.rotateY(Math.sin(t * 0.7 + wp.x) * 0.06);
       const front = MathUtils.clamp((wp.z + R) / (2 * R), 0, 1);
-      const b = 0.42 + 0.58 * front;
-      p.mat.color.setRGB(b, b, b);
-      p.card.scale.setScalar(0.86 + 0.14 * front);
+      p.mat.uniforms.uB.value = 0.42 + 0.58 * front;
+      // colour pour in progress
+      if (p.pour < 1) {
+        p.pour = Math.min(1, p.pour + dt / 1.6);
+        if (p.pour >= 1) {
+          p.from = p.show;
+          p.mat.uniforms.uFrom.value = textures[p.show];
+        }
+      }
+      p.mat.uniforms.uP.value = p.pour >= 1 ? 0 : p.pour;
+      p.mat.uniforms.uT.value = t;
+      // the two units differ a little in width: ease between them while pouring
+      const ar = MathUtils.lerp(o.colors[p.from].aspect, o.colors[p.show].aspect, p.pour) / o.colors[products.indexOf(p)].aspect;
+      const sc = 0.86 + 0.14 * front;
+      p.card.scale.set(sc * ar, sc, 1);
     }
 
     // orbiting discs
@@ -537,14 +598,40 @@ export async function createStage(o: Opts): Promise<StageHandle> {
 
   return {
     focus(key) {
-      const i = o.colors.findIndex((c) => c.key === key);
-      if (i < 0) return;
-      // product i sits at angle i/n·τ; bring it to the front (angle 0)
+      const want = o.colors.findIndex((c) => c.key === key);
+      if (want < 0) return;
+      // the unit nearest the front gets the chosen colour poured over it; the
+      // other unit takes the other colour the same way (no turntable spin)
+      let nearest = products[0];
+      let best = -Infinity;
+      for (const p of products) {
+        const z = p.holder.getWorldPosition(new Vector3()).z;
+        if (z > best) {
+          best = z;
+          nearest = p;
+        }
+      }
+      if (nearest.show !== want) {
+        const others = products.filter((p) => p !== nearest);
+        const rest = o.colors.map((_, i) => i).filter((i) => i !== want);
+        const assign = (p: (typeof products)[number], idx: number) => {
+          if (p.show === idx) return;
+          // a pour already running finishes instantly before the next one
+          if (p.pour < 1) p.mat.uniforms.uFrom.value = textures[p.show];
+          p.from = p.pour < 1 ? p.show : p.from;
+          p.show = idx;
+          p.pour = 0;
+          p.mat.uniforms.uTo.value = textures[idx];
+        };
+        assign(nearest, want);
+        others.forEach((p, j) => assign(p, rest[j % Math.max(1, rest.length)] ?? want));
+      }
+      // keep that unit facing the customer
+      const i = products.indexOf(nearest);
       const base = -(i / o.colors.length) * TAU;
       let goal = base + Math.round((tableAngle - base) / TAU) * TAU;
       if (goal - tableAngle > Math.PI) goal -= TAU;
       if (tableAngle - goal > Math.PI) goal += TAU;
-      // a slight angle keeps the other colour peeking out from behind
       target = goal + 0.5;
     },
     zoomTo(z) {
@@ -572,6 +659,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
           x.dispose();
         });
       });
+      textures.forEach((x) => x.dispose());
       envTex.dispose();
       pmrem.dispose();
       renderer.dispose();

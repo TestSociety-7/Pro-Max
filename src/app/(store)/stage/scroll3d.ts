@@ -1,0 +1,824 @@
+// Scroll-driven 3D scenes for the product pages, rendered with three.js.
+//
+//  - Rack: the drying rack opens its arms notch by notch, the thermal cover comes
+//    down over it, then soft heat rises from it.
+//  - Salad maker: a cucumber and a carrot drop into the feed tube and slices fly
+//    out of the chute into a bowl; then the 7 discs orbit the machine and a tap
+//    on one installs it and shows the cut it makes.
+//
+// The salad maker itself is the owner's cut-out photo standing in the 3D scene
+// (as on the hero stage); the rack, discs, vegetables and bowl are modelled.
+
+import {
+  ACESFilmicToneMapping,
+  AdditiveBlending,
+  AmbientLight,
+  BoxGeometry,
+  BufferGeometry,
+  CanvasTexture,
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DirectionalLight,
+  DoubleSide,
+  ExtrudeGeometry,
+  Group,
+  InstancedMesh,
+  LatheGeometry,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  Path,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  Quaternion,
+  Raycaster,
+  Scene,
+  ShaderMaterial,
+  Shape,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+
+export type ScrollHandle = { setProgress(p: number): void; dispose(): void };
+
+const TAU = Math.PI * 2;
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const ease = (v: number) => {
+  const x = clamp01(v);
+  return x * x * (3 - 2 * x);
+};
+/** 0→1 while p moves from a to b. */
+const span = (p: number, a: number, b: number) => clamp01((p - a) / (b - a));
+
+function radialTexture(inner: string, outer: string, size = 128) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d")!;
+  const grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grd.addColorStop(0, inner);
+  grd.addColorStop(1, outer);
+  g.fillStyle = grd;
+  g.fillRect(0, 0, size, size);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+const UP = new Vector3(0, 1, 0);
+/** A round tube between two points. */
+function tube(a: Vector3, b: Vector3, r: number, mat: MeshStandardMaterial, seg = 12) {
+  const d = new Vector3().subVectors(b, a);
+  const m = new Mesh(new CylinderGeometry(r, r, d.length(), seg), mat);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.copy(new Quaternion().setFromUnitVectors(UP, d.normalize()));
+  return m;
+}
+
+/** Shared renderer, lights, floor, sizing and a render loop that sleeps off screen. */
+function base(canvas: HTMLCanvasElement, container: HTMLElement, accentHex: string) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+  const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2));
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  const scene = new Scene();
+  const pmrem = new PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.6;
+
+  const accent = new Color(accentHex);
+  scene.add(new AmbientLight(0xffffff, 0.25));
+  const key = new DirectionalLight(0xffe6cf, 2.2);
+  key.position.set(-3, 6, 5);
+  scene.add(key);
+  const rim = new DirectionalLight(accent, 1.6);
+  rim.position.set(4, 4, -5);
+  scene.add(rim);
+
+  const a255 = (v: number) => (v * 255) | 0;
+  const pool = new Mesh(
+    new PlaneGeometry(6, 6),
+    new MeshBasicMaterial({
+      map: radialTexture(`rgba(${a255(accent.r)},${a255(accent.g)},${a255(accent.b)},0.5)`, "rgba(0,0,0,0)"),
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }),
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.005;
+  scene.add(pool);
+  const ring = new Mesh(new TorusGeometry(1.75, 0.012, 8, 160), new MeshBasicMaterial({ color: accent, toneMapped: false }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.01;
+  scene.add(ring);
+
+  const camera = new PerspectiveCamera(34, 1, 0.1, 50);
+
+  const resize = () => {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+  resize();
+
+  let raf = 0;
+  let running = false;
+  let tick: (dt: number, t: number) => void = () => {};
+  let last = performance.now();
+  let t = 0;
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    t += dt;
+    tick(dt, t);
+    renderer.render(scene, camera);
+  };
+  const start = () => {
+    if (running) return;
+    running = true;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  };
+  const stop = () => {
+    running = false;
+    cancelAnimationFrame(raf);
+  };
+  let visible = false;
+  const io = new IntersectionObserver(
+    ([e]) => {
+      visible = e.isIntersecting;
+      if (visible && !document.hidden) start();
+      else stop();
+    },
+    { rootMargin: "120px 0px" },
+  );
+  io.observe(container);
+  const onVis = () => (document.hidden || !visible ? stop() : start());
+  document.addEventListener("visibilitychange", onVis);
+
+  return {
+    renderer,
+    scene,
+    camera,
+    accent,
+    pool,
+    setTick(fn: typeof tick) {
+      tick = fn;
+    },
+    /** Fits a box of the given half-width and half-height (world units) in view. */
+    distanceFor(halfW: number, halfH: number) {
+      const v = MathUtils.degToRad(camera.fov / 2);
+      const hFov = Math.atan(Math.tan(v) * camera.aspect);
+      return Math.max(halfH / Math.tan(v), halfW / Math.tan(hFov));
+    },
+    dispose() {
+      stop();
+      io.disconnect();
+      ro.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+      scene.traverse((obj) => {
+        const m = obj as Mesh;
+        m.geometry?.dispose?.();
+        const mat = m.material as MeshBasicMaterial | MeshBasicMaterial[] | undefined;
+        (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => {
+          x.map?.dispose();
+          x.dispose();
+        });
+      });
+      envTex.dispose();
+      pmrem.dispose();
+      renderer.dispose();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 41. The rack opens its arms, the thermal cover comes down, heat rises.
+// ---------------------------------------------------------------------------
+
+const HEAT_VERT = /* glsl */ `
+  uniform float uT;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vec3 p = position;
+    p.x += sin(p.y * 5.0 + uT * 2.2) * 0.05 * uv.y;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }
+`;
+const HEAT_FRAG = /* glsl */ `
+  uniform float uT;
+  uniform float uI;
+  uniform float uSeed;
+  uniform vec3 uColor;
+  varying vec2 vUv;
+  void main() {
+    // thin wavy strands drifting upwards
+    float wave = sin(vUv.x * 16.0 + uSeed + sin(vUv.y * 7.0 - uT * 2.6 + uSeed) * 1.4);
+    float line = smoothstep(0.7, 1.0, wave);
+    float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+    float fade = smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.45, vUv.y);
+    float a = line * edge * fade * uI * 0.4;
+    gl_FragColor = vec4(uColor * a, a);
+  }
+`;
+
+export function createRackScene(o: { canvas: HTMLCanvasElement; container: HTMLElement; accent: string; onReady(): void }): ScrollHandle {
+  const b = base(o.canvas, o.container, o.accent);
+  const { scene, camera } = b;
+
+  const steel = new MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.22, metalness: 1 });
+  const dark = new MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.5, metalness: 0.2 });
+
+  const rack = new Group();
+  scene.add(rack);
+
+  const HW = 0.7; // half width of the body
+  const HD = 0.28; // half depth
+  const TOP = 1.05;
+  const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
+  // top frame: two side rails and the inner drying rods
+  rack.add(tube(v(-HW, TOP, -HD), v(HW, TOP, -HD), 0.02, steel));
+  rack.add(tube(v(-HW, TOP, HD), v(HW, TOP, HD), 0.02, steel));
+  for (let i = 1; i < 7; i++) {
+    const z = -HD + (i / 7) * HD * 2;
+    rack.add(tube(v(-HW, TOP, z), v(HW, TOP, z), 0.011, steel, 8));
+  }
+  for (const s of [-1, 1]) {
+    const cap = new Mesh(new BoxGeometry(0.07, 0.07, HD * 2 + 0.08), dark);
+    cap.position.set(s * HW, TOP, 0);
+    rack.add(cap);
+  }
+  // X legs and feet
+  for (const z of [-HD + 0.03, HD - 0.03]) {
+    rack.add(tube(v(-0.44, TOP - 0.03, z), v(0.34, 0.03, z), 0.017, steel));
+    rack.add(tube(v(0.44, TOP - 0.03, z), v(-0.34, 0.03, z), 0.017, steel));
+  }
+  for (const s of [-1, 1]) {
+    const foot = new Mesh(new BoxGeometry(0.06, 0.05, HD * 2 + 0.04), dark);
+    foot.position.set(s * 0.34, 0.025, 0);
+    rack.add(foot);
+  }
+
+  // the two arms, hinged at the ends of the body
+  const ARM = 0.56;
+  const arms: { pivot: Group; s: number }[] = [];
+  for (const s of [-1, 1]) {
+    const pivot = new Group();
+    pivot.position.set(s * HW, TOP, 0);
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const z = -HD + (i / (n - 1)) * HD * 2;
+      pivot.add(tube(v(0, 0, z), v(s * ARM, 0, z), i === 0 || i === n - 1 ? 0.017 : 0.011, steel, 8));
+    }
+    const end = new Mesh(new BoxGeometry(0.05, 0.05, HD * 2 + 0.06), dark);
+    end.position.set(s * ARM, 0, 0);
+    pivot.add(end);
+    rack.add(pivot);
+    arms.push({ pivot, s });
+  }
+  const CLOSED = -1.5;
+  const OPEN = 0.42;
+
+  // thermal cover: a soft silver box with gentle wrinkles
+  const cover = new Group();
+  const coverMat = new MeshPhysicalMaterial({
+    color: 0xb4c2cd,
+    metalness: 0.55,
+    roughness: 0.36,
+    side: DoubleSide,
+    transparent: true,
+    opacity: 0,
+    emissive: new Color(0xff6a1a),
+    emissiveIntensity: 0,
+  });
+  const CW = HW + 0.08;
+  const CD = HD + 0.07;
+  const CTOP = TOP + 0.05;
+  const CBOT = 0.3;
+  const wrinkle = (g: PlaneGeometry, amp: number) => {
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      pos.setZ(i, Math.sin(y * 26 + x * 3) * amp + Math.sin(x * 9) * amp * 0.6);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const sideH = CTOP - CBOT;
+  const front = new Mesh(wrinkle(new PlaneGeometry(CW * 2, sideH, 24, 24), 0.008), coverMat);
+  front.position.set(0, CBOT + sideH / 2, CD);
+  const back = front.clone();
+  back.position.z = -CD;
+  const left = new Mesh(wrinkle(new PlaneGeometry(CD * 2, sideH, 12, 24), 0.006), coverMat);
+  left.rotation.y = Math.PI / 2;
+  left.position.set(-CW, CBOT + sideH / 2, 0);
+  const right = left.clone();
+  right.position.x = CW;
+  const top = new Mesh(wrinkle(new PlaneGeometry(CW * 2, CD * 2, 24, 12), 0.004), coverMat);
+  top.rotation.x = -Math.PI / 2;
+  top.position.y = CTOP;
+  cover.add(front, back, left, right, top);
+  scene.add(cover);
+
+  // heat: wavy ribbons rising off the cover
+  const heat: ShaderMaterial[] = [];
+  for (let i = 0; i < 4; i++) {
+    const m = new ShaderMaterial({
+      vertexShader: HEAT_VERT,
+      fragmentShader: HEAT_FRAG,
+      uniforms: { uT: { value: 0 }, uI: { value: 0 }, uSeed: { value: i * 1.7 }, uColor: { value: new Color(0xffa060) } },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      side: DoubleSide,
+    });
+    const g = new PlaneGeometry(CW * 2 * 0.95, 1.3, 12, 24);
+    g.translate(0, 0.65, 0);
+    const ribbon = new Mesh(g, m);
+    ribbon.position.set(0, CTOP + 0.02, -CD + (i / 3) * CD * 2);
+    scene.add(ribbon);
+    heat.push(m);
+  }
+  const glow = new Mesh(
+    new PlaneGeometry(2.6, 2.6),
+    new MeshBasicMaterial({ map: radialTexture("rgba(255,120,40,0.9)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 }),
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.02;
+  scene.add(glow);
+
+  let target = 0;
+  let p = 0;
+  b.setTick((dt, t) => {
+    p += (target - p) * Math.min(1, dt * 6);
+
+    // 1. arms open in three notches
+    const f = span(p, 0.04, 0.4) * 3;
+    const notch = Math.min(3, Math.floor(f) + ease(Math.min(1, (f % 1) / 0.55))) / 3;
+    // 2. they fold back down as the cover comes on (as on the real rack)
+    const fold = ease(span(p, 0.44, 0.56));
+    const ang = MathUtils.lerp(CLOSED, OPEN, notch) * (1 - fold) + CLOSED * fold;
+    for (const a of arms) a.pivot.rotation.z = a.s * ang;
+
+    const drop = ease(span(p, 0.48, 0.72));
+    cover.position.y = (1 - drop) * 1.7;
+    coverMat.opacity = Math.min(1, span(p, 0.46, 0.54));
+    coverMat.depthWrite = coverMat.opacity > 0.98;
+    cover.visible = coverMat.opacity > 0.001;
+
+    // 3. heat
+    const warm = ease(span(p, 0.74, 0.88));
+    coverMat.emissiveIntensity = warm * (0.16 + Math.sin(t * 2.2) * 0.04);
+    for (const m of heat) {
+      m.uniforms.uT.value = t;
+      m.uniforms.uI.value = warm;
+    }
+    (glow.material as MeshBasicMaterial).opacity = warm * 0.8;
+
+    // camera circles a little as the story goes on
+    const az = MathUtils.lerp(0.55, -0.35, ease(p));
+    const el = MathUtils.lerp(0.32, 0.42, ease(p));
+    const dist = b.distanceFor(1.32, 1.0);
+    const lookY = 0.75;
+    camera.position.set(Math.sin(az) * Math.cos(el) * dist, lookY + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist);
+    camera.lookAt(0, lookY, 0);
+    rack.rotation.y = Math.sin(t * 0.4) * 0.03;
+  });
+
+  requestAnimationFrame(() => o.onReady());
+  return {
+    setProgress(v) {
+      target = clamp01(v);
+    },
+    dispose: b.dispose,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 42 + 43. Vegetables go in, slices fly into the bowl; the 7 discs orbit.
+// ---------------------------------------------------------------------------
+
+export type DiscInfo = { name: string };
+
+/** The 7 cuts, in the order the discs sit on the wheel. */
+export const DISCS: DiscInfo[] = [
+  { name: "شرائح" },
+  { name: "شرائح مموّجة" },
+  { name: "بشر ناعم" },
+  { name: "بشر خشن" },
+  { name: "جوليان رفيع" },
+  { name: "جوليان سميك" },
+  { name: "مكعبات" },
+];
+
+/** Blade outline for each disc. */
+function bladeShape(kind: number): Shape {
+  const s = new Shape();
+  const r = 0.44;
+  if (kind === 2 || kind === 3) {
+    // graters: a steel half-moon full of holes, finer or coarser
+    s.absarc(0, 0, r, Math.PI * 0.05, Math.PI * 0.95, false);
+    s.lineTo(0, 0.02);
+    s.closePath();
+    const n = kind === 2 ? 15 : 9;
+    const hr = kind === 2 ? 0.024 : 0.042;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (0.15 + 0.7 * (i / (n - 1)));
+      const rr = i % 2 ? 0.29 : 0.17;
+      const h = new Path();
+      h.absarc(Math.cos(a) * rr, Math.sin(a) * rr, hr, 0, TAU, true);
+      s.holes.push(h);
+    }
+    return s;
+  }
+  s.moveTo(-r * 0.92, 0.04);
+  const steps = 40;
+  for (let i = 0; i <= steps; i++) {
+    const x = -r * 0.92 + (i / steps) * r * 1.84;
+    let y = 0.04;
+    if (kind === 1) y += Math.sin(i * 0.9) * 0.025; // wavy
+    if (kind === 4) y += i % 2 ? 0.025 : 0; // fine julienne
+    if (kind === 5) y += i % 4 < 2 ? 0.035 : 0; // thick julienne
+    s.lineTo(x, y);
+  }
+  s.absarc(0, 0.04, r * 0.92, 0, Math.PI, false);
+  return s;
+}
+
+function crinkleShape(r: number) {
+  const s = new Shape();
+  const n = 64;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * TAU;
+    const rr = r * (1 + Math.sin(a * 12) * 0.08);
+    if (i === 0) s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  return s;
+}
+
+type Piece = { start: Vector3; end: Vector3; rot: Vector3; spin: Vector3; lift: number };
+
+export function createSaladScene(o: {
+  canvas: HTMLCanvasElement;
+  container: HTMLElement;
+  accent: string;
+  photos: Record<string, { src: string; aspect: number }>;
+  color: string;
+  onReady(): void;
+  onPick(i: number | null): void;
+}): ScrollHandle & { setColor(k: string): void } {
+  const b = base(o.canvas, o.container, o.accent);
+  const { scene, camera, renderer } = b;
+  const loader = new TextureLoader();
+
+  // ---- the machine (owner's cut-out photo) ----
+  const H = 2.9;
+  const textures: Record<string, Texture> = {};
+  const loadTex = (k: string) => {
+    if (!textures[k] && o.photos[k]) {
+      const t = loader.load(o.photos[k].src, () => {
+        if (!readyOnce) {
+          readyOnce = true;
+          requestAnimationFrame(() => o.onReady());
+        }
+      });
+      t.colorSpace = SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      textures[k] = t;
+    }
+    return textures[k];
+  };
+  let readyOnce = false;
+  const firstKey = o.photos[o.color] ? o.color : Object.keys(o.photos)[0];
+  const aspect0 = o.photos[firstKey].aspect;
+  const W = H * aspect0;
+  const MX = 0.42; // machine centre x
+  const photoMat = new MeshBasicMaterial({ map: loadTex(firstKey), alphaTest: 0.5, toneMapped: false });
+  const machine = new Mesh(new PlaneGeometry(W, H), photoMat);
+  machine.position.set(MX, H / 2, 0);
+  scene.add(machine);
+  const shadow = new Mesh(
+    new PlaneGeometry(W * 1.5, 0.8),
+    new MeshBasicMaterial({ map: radialTexture("rgba(0,0,0,0.8)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(MX, 0.01, 0.05);
+  scene.add(shadow);
+  // points on the photo (measured on the owner's picture)
+  const onPhoto = (u: number, vv: number, z = 0) => new Vector3(MX - W / 2 + u * W, vv * H, z);
+  const TUBE = onPhoto(0.715, 0.985);
+  const CHUTE = onPhoto(0.07, 0.46, 0.12);
+  const LID = onPhoto(0.45, 0.7, 0.25);
+
+  // ---- bowl ----
+  const BOWL = new Vector3(MX - W / 2 - 0.22, 0, 0.8);
+  const prof: Vector2[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = (i / 16) * (Math.PI / 2);
+    prof.push(new Vector2(0.18 + Math.sin(a) * 0.5, 0.02 + (1 - Math.cos(a)) * 0.4));
+  }
+  prof.push(new Vector2(0.7, 0.43), new Vector2(0.66, 0.43));
+  for (let i = 16; i >= 0; i--) {
+    const a = (i / 16) * (Math.PI / 2);
+    prof.push(new Vector2(0.16 + Math.sin(a) * 0.48, 0.05 + (1 - Math.cos(a)) * 0.38));
+  }
+  const bowl = new Mesh(
+    new LatheGeometry(prof, 64),
+    new MeshPhysicalMaterial({ color: 0xf3ede4, roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, side: DoubleSide }),
+  );
+  bowl.position.copy(BOWL);
+  scene.add(bowl);
+  const pileAt = (i: number, n: number, seed: number) => {
+    const a = i * 2.39996 + seed;
+    const rr = 0.42 * Math.sqrt((i + 0.5) / n);
+    return new Vector3(BOWL.x + Math.cos(a) * rr, BOWL.y + 0.1 + (i / n) * 0.2 + Math.sin(i * 7.1) * 0.02, BOWL.z + Math.sin(a) * rr * 0.9);
+  };
+
+  // ---- whole vegetables, just behind the photo so the tube swallows them ----
+  const cucMat = [
+    new MeshStandardMaterial({ color: 0x2f6b1f, roughness: 0.5 }),
+    new MeshStandardMaterial({ color: 0xc9e39a, roughness: 0.6 }),
+    new MeshStandardMaterial({ color: 0xc9e39a, roughness: 0.6 }),
+  ];
+  const carMat = new MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.55 });
+  const cucumber = new Mesh(new CylinderGeometry(0.1, 0.1, 0.9, 24), cucMat);
+  const carrot = new Group();
+  const carBody = new Mesh(new ConeGeometry(0.09, 0.85, 24), carMat);
+  carBody.rotation.x = Math.PI; // tip down, into the tube
+  carrot.add(carBody);
+  const leaf = new Mesh(new ConeGeometry(0.06, 0.22, 8), new MeshStandardMaterial({ color: 0x3f9b2b, roughness: 0.6 }));
+  leaf.position.y = 0.53;
+  carrot.add(leaf);
+  scene.add(cucumber, carrot);
+
+  // ---- slices made while scrolling ----
+  const N = 16;
+  const makePieces = (n: number, seed: number): Piece[] =>
+    Array.from({ length: n }, (_, i) => ({
+      start: CHUTE.clone(),
+      end: pileAt(i, n, seed),
+      rot: new Vector3(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU),
+      spin: new Vector3(MathUtils.randFloat(4, 9), MathUtils.randFloat(2, 6), MathUtils.randFloat(-4, 4)),
+      lift: MathUtils.randFloat(0.35, 0.7),
+    }));
+  const cucSlices = new InstancedMesh(new CylinderGeometry(0.085, 0.085, 0.016, 20), cucMat, N);
+  const carSlices = new InstancedMesh(new CylinderGeometry(0.06, 0.06, 0.018, 16), carMat, N);
+  const cucP = makePieces(N, 0);
+  const carP = makePieces(N, 1.3).map((x, i) => ({ ...x, end: pileAt(i + 0.5, N, 2.1).add(new Vector3(0, 0.03, 0)) }));
+  scene.add(cucSlices, carSlices);
+
+  const tmp = new Object3D();
+  /** Where a piece is at t (0 = leaving the chute, 1 = resting in the bowl). */
+  const place = (pc: Piece, k: number, scale: number) => {
+    const e = ease(k);
+    tmp.position.lerpVectors(pc.start, pc.end, k);
+    tmp.position.y += Math.sin(k * Math.PI) * pc.lift;
+    tmp.rotation.set(pc.rot.x + pc.spin.x * (1 - e), pc.rot.y + pc.spin.y * (1 - e), pc.rot.z * e);
+    tmp.scale.setScalar(scale);
+    tmp.updateMatrix();
+  };
+  const hide = () => {
+    tmp.scale.setScalar(0);
+    tmp.updateMatrix();
+  };
+
+  // ---- 43. the seven discs ----
+  const blue = new MeshPhysicalMaterial({ color: 0x1d5fb4, roughness: 0.28, metalness: 0.15, clearcoat: 0.8 });
+  const steel = new MeshStandardMaterial({ color: 0xe3e6ea, roughness: 0.16, metalness: 1 });
+  const darkSteel = new MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.3, metalness: 1 });
+  const black = new MeshStandardMaterial({ color: 0x141414, roughness: 0.45, metalness: 0.2 });
+  const hitMat = new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const discs: { g: Group; inner: Group; hit: Mesh }[] = [];
+  const wheel = new Group();
+  scene.add(wheel);
+  DISCS.forEach((_, i) => {
+    const g = new Group();
+    const inner = new Group();
+    g.add(inner);
+    if (i === 6) {
+      // dicing grid
+      const gb = new Mesh(new BoxGeometry(0.8, 0.12, 0.6), black);
+      inner.add(gb);
+      const teeth = new InstancedMesh(new BoxGeometry(0.11, 0.12, 0.09), black, 20);
+      let n = 0;
+      for (let x = 0; x < 5; x++)
+        for (let z = 0; z < 4; z++) {
+          tmp.position.set(-0.3 + x * 0.15, 0.11, -0.2 + z * 0.13);
+          tmp.rotation.set(0, 0, 0);
+          tmp.scale.setScalar(1);
+          tmp.updateMatrix();
+          teeth.setMatrixAt(n++, tmp.matrix);
+        }
+      inner.add(teeth);
+    } else {
+      inner.add(new Mesh(new CylinderGeometry(0.52, 0.52, 0.07, 64), blue));
+      inner.add(new Mesh(new CylinderGeometry(0.1, 0.1, 0.12, 24), darkSteel));
+      const blade = new Mesh(
+        new ExtrudeGeometry(bladeShape(i), { depth: 0.018, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2, curveSegments: 24 }),
+        steel,
+      );
+      blade.rotation.x = -Math.PI / 2;
+      blade.position.y = 0.045;
+      inner.add(blade);
+    }
+    inner.rotation.x = 1.15; // show the blade face to the camera
+    const hit = new Mesh(new CircleGeometry(0.75, 16), hitMat);
+    hit.userData.i = i;
+    g.add(hit);
+    g.scale.setScalar(0);
+    wheel.add(g);
+    discs.push({ g, inner, hit });
+  });
+
+  // pieces for each disc's cut
+  const cutGeo: BufferGeometry[] = [
+    new CylinderGeometry(0.085, 0.085, 0.016, 20),
+    new ExtrudeGeometry(crinkleShape(0.065), { depth: 0.018, bevelEnabled: false }),
+    new BoxGeometry(0.012, 0.012, 0.16),
+    new BoxGeometry(0.026, 0.02, 0.2),
+    new BoxGeometry(0.022, 0.022, 0.26),
+    new BoxGeometry(0.045, 0.045, 0.3),
+    new BoxGeometry(0.075, 0.075, 0.075),
+  ];
+  const tomato = new MeshStandardMaterial({ color: 0xd8342a, roughness: 0.5 });
+  const paleCuc = new MeshStandardMaterial({ color: 0xb6d77d, roughness: 0.6 });
+  const cutMat = [cucMat, carMat, carMat, carMat, carMat, paleCuc, tomato];
+  const CN = [22, 22, 60, 44, 40, 26, 34];
+  const cuts = cutGeo.map((g, i) => {
+    const m = new InstancedMesh(g, cutMat[i] as MeshStandardMaterial, CN[i]);
+    m.visible = false;
+    scene.add(m);
+    return { mesh: m, pieces: makePieces(CN[i], i * 0.7) };
+  });
+
+  // ---- interaction ----
+  let target = 0;
+  let p = 0;
+  let picked: number | null = null;
+  let pickT = 0; // seconds since the pick
+  let prevPicked: number | null = null;
+  let prevT = 0;
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  let down: { x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    down = { x: e.clientX, y: e.clientY };
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+    down = null;
+    if (p < 0.7) return;
+    const r = o.canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(discs.map((d) => d.hit))[0];
+    if (!hit) return;
+    const i = hit.object.userData.i as number;
+    if (i === picked) return;
+    prevPicked = picked;
+    prevT = 0;
+    picked = i;
+    pickT = 0;
+    o.onPick(i);
+  };
+  o.container.addEventListener("pointerdown", onDown);
+  o.container.addEventListener("pointerup", onUp);
+
+  const orbitPos = new Vector3();
+  const slot = (i: number, t: number, out: Vector3) => {
+    const a = (i / DISCS.length) * TAU + t * 0.35;
+    out.set(MX + Math.sin(a) * 1.2, 1.55 + Math.sin(a * 2 + t) * 0.08, Math.cos(a) * 0.9);
+    return out;
+  };
+
+  b.setTick((dt, t) => {
+    p += (target - p) * Math.min(1, dt * 6);
+    if (p < 0.66 && picked !== null) {
+      picked = null;
+      prevPicked = null;
+      o.onPick(null);
+    }
+    if (picked !== null) pickT += dt;
+    if (prevPicked !== null) prevT += dt;
+
+    // vegetables go in: cucumber first, then carrot
+    const c1 = ease(span(p, 0.06, 0.4));
+    const c2 = ease(span(p, 0.32, 0.64));
+    cucumber.position.set(TUBE.x - 0.05, TUBE.y + 0.55 - c1 * 1.5 + (1 - span(p, 0, 0.08)) * 0.5, -0.22);
+    cucumber.rotation.z = (1 - c1) * 0.25;
+    cucumber.visible = c1 < 0.999;
+    carrot.position.set(TUBE.x + 0.06, TUBE.y + 0.62 - c2 * 1.5 + (1 - span(p, 0.2, 0.32)) * 0.6, -0.24);
+    carrot.rotation.z = (1 - c2) * -0.3;
+    carrot.visible = c2 < 0.999 && p > 0.18;
+
+    // slices fly out of the chute into the bowl
+    const pickedFade = picked !== null ? 1 - clamp01(pickT / 0.5) : 1;
+    const sliceRun = (mesh: InstancedMesh, pcs: Piece[], a: number, z: number) => {
+      pcs.forEach((pc, i) => {
+        const k = (p - (a + (i / N) * (z - a))) / 0.07;
+        if (k <= 0 || pickedFade <= 0) hide();
+        else place(pc, clamp01(k), pickedFade * 1.5);
+        mesh.setMatrixAt(i, tmp.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    sliceRun(cucSlices, cucP, 0.16, 0.42);
+    sliceRun(carSlices, carP, 0.42, 0.66);
+
+    // the disc wheel
+    const show = ease(span(p, 0.68, 0.8));
+    wheel.visible = show > 0.001;
+    discs.forEach((d, i) => {
+      slot(i, t, orbitPos);
+      let s = show * 0.52;
+      if (i === picked) {
+        // fly into the machine and shrink in
+        const k = ease(clamp01(pickT / 0.8));
+        d.g.position.lerpVectors(orbitPos, LID, k);
+        d.g.position.y += Math.sin(k * Math.PI) * 0.5;
+        s *= 1 - k * 0.75;
+        d.inner.rotation.y += dt * (2 + k * 14);
+        d.g.visible = k < 1;
+      } else if (i === prevPicked) {
+        const k = ease(clamp01(prevT / 0.7));
+        d.g.position.lerpVectors(LID, orbitPos, k);
+        s *= 0.25 + k * 0.75;
+        d.g.visible = true;
+        if (k >= 1) prevPicked = null;
+      } else {
+        d.g.position.copy(orbitPos);
+        d.inner.rotation.y += dt * 0.8;
+        d.g.visible = true;
+      }
+      d.g.scale.setScalar(s);
+      d.hit.lookAt(camera.position);
+    });
+
+    // the cut the chosen disc makes
+    cuts.forEach((c, ci) => {
+      const on = ci === picked;
+      c.mesh.visible = on;
+      if (!on) return;
+      const n = c.pieces.length;
+      c.pieces.forEach((pc, i) => {
+        const k = (pickT - 0.7 - (i / n) * 1.3) / 0.55;
+        if (k <= 0) hide();
+        else place(pc, clamp01(k), 1.4);
+        c.mesh.setMatrixAt(i, tmp.matrix);
+      });
+      c.mesh.instanceMatrix.needsUpdate = true;
+    });
+
+    // camera: front on, easing a little lower as the bowl fills
+    const CX = 0.04;
+    const dist = b.distanceFor(1.38, 1.75);
+    const az = -0.1 + Math.sin(t * 0.25) * 0.04;
+    camera.position.set(CX + Math.sin(az) * dist, 1.45 + dist * (0.16 + ease(span(p, 0.2, 0.6)) * 0.08), Math.cos(az) * dist);
+    camera.lookAt(CX, 1.3, 0);
+  });
+
+  return {
+    setProgress(v) {
+      target = clamp01(v);
+    },
+    setColor(k) {
+      const tex = loadTex(k);
+      if (tex) {
+        photoMat.map = tex;
+        photoMat.needsUpdate = true;
+      }
+    },
+    dispose() {
+      o.container.removeEventListener("pointerdown", onDown);
+      o.container.removeEventListener("pointerup", onUp);
+      Object.values(textures).forEach((t) => t.dispose());
+      b.dispose();
+    },
+  };
+}

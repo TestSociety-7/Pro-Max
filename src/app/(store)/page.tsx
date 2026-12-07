@@ -10,6 +10,7 @@ import { OrderForm } from "./OrderForm";
 import { RevealController, StickyOrder } from "./client";
 import { ZoomStage } from "./ZoomStage";
 import { ProductStage } from "./stage/ProductStage";
+import { RackUnfold, SaladCut } from "./stage/ScrollScenes";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
 import { MiniProduct, ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
@@ -317,6 +318,7 @@ export default async function Home() {
           </a>
         </section>
 
+        <RackUnfold accent={accent} />
 
         <RackSection r={rackView} />
 
@@ -387,6 +389,8 @@ export default async function Home() {
             <span aria-hidden />
           </a>
         </section>
+
+        <SaladCut accent={accent} color={product.colors.find((c) => c.available)?.key ?? "black"} />
 
         {/* uses strip */}
         {product.uses.length > 0 && (

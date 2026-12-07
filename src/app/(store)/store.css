@@ -4130,3 +4130,90 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 @keyframes zh-out { to { opacity: 0; } }
 .stage[data-zoomed="1"] { cursor: grab; }
 .zoom-stage[data-zoomed="1"] .rt-scene, .zoom-stage[data-zoomed="1"] .rack-stage { overflow: hidden; border-radius: 24px; }
+
+/* ---- 3D scroll stories (rack opens / salad maker cuts) ---- */
+.ss { position: relative; height: 250svh; }
+.ss-salad { height: 300svh; }
+.ss-sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.ss-stage { position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease; touch-action: pan-y; }
+.ss-stage.is-live { opacity: 1; }
+.ss-stage.is-tap { cursor: pointer; }
+.ss-stage canvas { display: block; width: 100%; height: 100%; }
+.ss-steps {
+  position: absolute; inset-inline: 0; top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  list-style: none; margin: 0 auto; padding: 0 16px; max-width: 520px;
+  display: flex; gap: 6px; justify-content: center; pointer-events: none;
+}
+.ss-steps li {
+  flex: 1 1 0; display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+  border-radius: 14px; font-size: .78rem; line-height: 1.3; color: var(--muted);
+  background: rgba(12, 10, 9, .55); border: 1px solid var(--line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: color .4s, border-color .4s, background .4s, transform .4s;
+}
+.ss-steps li.is-on {
+  color: #fff; border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, rgba(12, 10, 9, .7)); transform: translateY(-2px);
+}
+.ss-steps li.is-done { color: #d8cfc5; }
+.ss-num {
+  flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  font-size: .72rem; font-weight: 700; background: var(--line-2); color: #fff;
+}
+.ss-steps li.is-on .ss-num, .ss-steps li.is-done .ss-num { background: var(--accent); color: var(--accent-ink); }
+.ss-pick {
+  position: absolute; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px));
+  transform: translate(-50%, 12px); margin: 0; padding: 10px 18px; border-radius: 999px;
+  font-weight: 700; font-size: .95rem; white-space: nowrap; pointer-events: none;
+  background: rgba(12, 10, 9, .7); border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  opacity: 0; transition: opacity .4s, transform .4s;
+}
+.ss-pick.is-on { opacity: 1; transform: translate(-50%, 0); }
+.ss-pick-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-inline-end: 6px; box-shadow: 0 0 12px var(--accent); }
+.ss-cue {
+  position: absolute; left: 50%; bottom: 26px; width: 24px; height: 38px; margin-left: -12px;
+  border: 2px solid var(--line-2); border-radius: 14px; transition: opacity .4s; pointer-events: none;
+}
+.ss-cue::after {
+  content: ""; position: absolute; left: 50%; top: 7px; width: 4px; height: 8px; margin-left: -2px;
+  border-radius: 2px; background: var(--accent); animation: ss-cue 1.6s ease-in-out infinite;
+}
+@keyframes ss-cue { 0% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(12px); opacity: 0; } 100% { opacity: 0; } }
+@media (min-width: 960px) {
+  .ss-steps li { font-size: .9rem; padding: 10px 14px; }
+}
+.ss-salad .ss-pick { bottom: auto; top: max(128px, calc(env(safe-area-inset-top) + 116px)); }
+
+/* ---- order button → delivery truck ---- */
+.btn.is-truck {
+  color: transparent !important; overflow: visible; cursor: default;
+  background: #121110 !important; border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important;
+  transition: background .25s, border-color .25s;
+}
+.btn.is-truck > svg:not(.truck-svg) { opacity: 0; }
+.truck-ride { position: absolute; inset: 0; pointer-events: none; }
+.truck-road {
+  position: absolute; left: 18px; right: 18px; bottom: 7px; height: 2px; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .4) 0 10px, transparent 10px 20px);
+  background-size: 20px 2px; animation: truck-road .25s linear infinite; opacity: .8;
+}
+.truck-go { position: absolute; top: 50%; left: 50%; display: block; transform: translate(-50%, -50%); animation: truck-go 1.5s forwards; }
+.truck-svg { display: block; width: 62px; height: auto; animation: truck-bob .18s ease-in-out infinite alternate; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
+.truck-wheel { transform-box: fill-box; transform-origin: center; animation: truck-wheel .3s linear infinite; }
+.truck-puff {
+  position: absolute; right: -4px; bottom: 6px; width: 10px; height: 10px; border-radius: 50%;
+  background: rgba(220, 210, 200, .55); animation: truck-puff .5s ease-out infinite;
+}
+.truck-puff.p2 { animation-delay: .25s; }
+@keyframes truck-go {
+  0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.2, 1.4, .4, 1); }
+  20% { transform: translate(-50%, -50%) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
+  38% { transform: translate(-38%, -50%) scale(1); animation-timing-function: cubic-bezier(.55, 0, .85, .3); }
+  100% { transform: translate(calc(-50% - 100vw), -50%) scale(1); opacity: 1; }
+}
+@keyframes truck-road { to { background-position: 20px 0; } }
+@keyframes truck-wheel { to { transform: rotate(-360deg); } }
+@keyframes truck-bob { to { transform: translateY(-1.5px); } }
+@keyframes truck-puff { 0% { transform: translate(0, 0) scale(.4); opacity: .9; } 100% { transform: translate(16px, -6px) scale(1.6); opacity: 0; } }
+.btn.is-truck:disabled, .btn.is-truck[aria-busy="true"] { opacity: 1; }

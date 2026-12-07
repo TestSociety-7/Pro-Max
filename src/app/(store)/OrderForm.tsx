@@ -180,6 +180,9 @@ export function OrderForm(p: Props) {
   }, [item, cartData.lines.length]);
   const key = p.idempotencyKey;
   const [remind, setRemind] = useState(false);
+  // the confirm button turns into a truck that drives off before the success screen
+  const [drive, setDrive] = useState<0 | 1 | 2>(0);
+  const shown = state.status === "success" && drive !== 1;
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -196,7 +199,7 @@ export function OrderForm(p: Props) {
   const errors: FieldErrors = touched ? clientErrors : serverErrors;
 
   useEffect(() => {
-    if (state.status === "success" && state.whatsappUrl) {
+    if (shown && state.status === "success" && state.whatsappUrl) {
       // Hand the order to WhatsApp so the store gets it as a message too.
       // WhatsApp first: hand the order message over straight away
       // first a short reminder that the order only counts once the message is sent
@@ -208,7 +211,8 @@ export function OrderForm(p: Props) {
       }, 3000);
       return () => clearTimeout(t);
     }
-  }, [state]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, shown]);
 
   useEffect(() => {
     // remember the order and the name on this phone («طلباتي» and the welcome back), no account needed
@@ -220,14 +224,16 @@ export function OrderForm(p: Props) {
   }, [state]);
 
   useEffect(() => {
-    if (state.status === "success") successRef.current?.focus();
+    if (shown) successRef.current?.focus();
     if (state.status === "error") {
+      setDrive(0);
       const first = FIELD_ORDER.find((f) => state.fieldErrors?.[f]);
       if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       else errorRef.current?.focus();
       setTouched(false);
     }
-  }, [state]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, shown]);
 
   const subtotal = extra ? extra.priceCents + extra.extraCents * (qty - 1) : isBundle ? p.bundle!.priceCents : isRack ? p.rack!.priceCents + p.rack!.extraCents * (qty - 1) : offer ? offer.priceCents : p.unitCents * qty;
   const zoneFeeCents = p.zones.find((z) => z.key === zone)?.feeCents ?? 0;
@@ -282,6 +288,10 @@ export function OrderForm(p: Props) {
     const errs = validateOrder(readForm(e.currentTarget), opts);
     if (!Object.keys(errs).length) {
       setClientErrors({});
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setDrive(1);
+        setTimeout(() => setDrive(2), 1500);
+      }
       const fd = new FormData(e.currentTarget);
       startTransition(() => action(fd));
       return;
@@ -297,7 +307,7 @@ export function OrderForm(p: Props) {
     setClientErrors(validateOrder(readForm(formRef.current), opts));
   }
 
-  if (state.status === "success") {
+  if (shown) {
     return (
       <div className="order-success" ref={successRef} tabIndex={-1} role="status" aria-live="polite">
         {remind && state.whatsappUrl && (
@@ -771,10 +781,11 @@ export function OrderForm(p: Props) {
 
       <button
         type="submit"
-        className={`btn btn-block ${p.whatsappCheckout ? "btn-whatsapp" : "btn-primary"}`}
-        disabled={pending}
-        aria-busy={pending}
+        className={`btn btn-block ${p.whatsappCheckout ? "btn-whatsapp" : "btn-primary"}${drive === 1 ? " is-truck" : ""}`}
+        disabled={pending || drive === 1}
+        aria-busy={pending || drive === 1}
       >
+        {drive === 1 && <TruckRide />}
         {p.whatsappCheckout && !pending && <WhatsAppIcon />}
         {pending
           ? p.whatsappCheckout
@@ -785,5 +796,35 @@ export function OrderForm(p: Props) {
             : `تأكيد الطلب — ${money(total, p.currency)}`}
       </button>
     </form>
+  );
+}
+
+/** The order button becomes a little delivery truck that drives off the screen. */
+function TruckRide() {
+  return (
+    <span className="truck-ride" aria-hidden>
+      <span className="truck-road" />
+      <span className="truck-go">
+        <span className="truck-puff" />
+        <span className="truck-puff p2" />
+        <svg className="truck-svg" viewBox="0 0 72 44" width="72" height="44">
+          <rect x="24" y="5" width="44" height="26" rx="4" fill="var(--accent)" />
+          <text x="46" y="23" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fff" fontFamily="system-ui, sans-serif">P</text>
+          <path d="M24 12H13.5a3 3 0 0 0-2.4 1.2L4.6 21.8A3 3 0 0 0 4 23.6V31a2 2 0 0 0 2 2h18z" fill="#fff" />
+          <path d="M20 15h-6l-5 6.5h11z" fill="#1d2a36" />
+          <rect x="4" y="27" width="3" height="3" rx="1" fill="#ffd28a" />
+          <g className="truck-wheel">
+            <circle cx="15" cy="35" r="6" fill="#141414" stroke="#6b6b6b" strokeWidth="1.5" />
+            <circle cx="15" cy="35" r="2.4" fill="#cfd3d8" />
+            <rect x="14.4" y="29.5" width="1.2" height="3" fill="#cfd3d8" />
+          </g>
+          <g className="truck-wheel">
+            <circle cx="55" cy="35" r="6" fill="#141414" stroke="#6b6b6b" strokeWidth="1.5" />
+            <circle cx="55" cy="35" r="2.4" fill="#cfd3d8" />
+            <rect x="54.4" y="29.5" width="1.2" height="3" fill="#cfd3d8" />
+          </g>
+        </svg>
+      </span>
+    </span>
   );
 }

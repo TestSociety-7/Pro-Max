@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { ScrollHandle } from "./scroll3d";
+
+function webglAvailable() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+/** True when the 3D scroll story can run (WebGL, no reduced motion, no data saver). */
+function useCan3D() {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    setOk(!reduce && !saveData && webglAvailable());
+  }, []);
+  return ok;
+}
+
+/** How far the customer has scrolled through a tall section (0 at its top, 1 at its end). */
+function useScrollProgress(section: React.RefObject<HTMLElement | null>, on: (p: number) => void, active: boolean) {
+  const cb = useRef(on);
+  cb.current = on;
+  useEffect(() => {
+    if (!active) return;
+    const el = section.current;
+    if (!el) return;
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const room = Math.max(1, r.height - innerHeight);
+      cb.current(Math.min(1, Math.max(0, -r.top / room)));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(read);
+    };
+    read();
+    addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("resize", onScroll);
+    return () => {
+      removeEventListener("scroll", onScroll);
+      removeEventListener("resize", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, [section, active]);
+}
+
+function Steps({ steps, p }: { steps: { at: number; text: string }[]; p: number }) {
+  let cur = 0;
+  steps.forEach((s, i) => {
+    if (p >= s.at) cur = i;
+  });
+  return (
+    <ol className="ss-steps">
+      {steps.map((s, i) => (
+        <li key={s.text} className={i === cur ? "is-on" : i < cur ? "is-done" : undefined}>
+          <span className="ss-num">{i + 1}</span>
+          {s.text}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** 41. The rack opens its arms, the cover comes down, then soft heat rises. */
+export function RackUnfold({ accent }: { accent: string }) {
+  const ok = useCan3D();
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<ScrollHandle | null>(null);
+  const [live, setLive] = useState(false);
+  const [p, setP] = useState(0);
+
+  useEffect(() => {
+    if (!ok || !stage.current || !canvas.current) return;
+    let gone = false;
+    const el = stage.current;
+    const cv = canvas.current;
+    import("./scroll3d")
+      .then(({ createRackScene }) => createRackScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
+      .then((h) => {
+        if (gone) h.dispose();
+        else handle.current = h;
+      })
+      .catch((e) => console.warn("3D rack scene unavailable", e));
+    return () => {
+      gone = true;
+      handle.current?.dispose();
+      handle.current = null;
+    };
+  }, [ok, accent]);
+
+  useScrollProgress(
+    section,
+    (v) => {
+      handle.current?.setProgress(v);
+      setP(Math.round(v * 50) / 50);
+    },
+    ok,
+  );
+
+  if (!ok) return null;
+  return (
+    <section ref={section} className="ss ss-rack" aria-label="شاهد المنشر يفتح">
+      <div className="ss-sticky">
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}`}>
+          <canvas ref={canvas} aria-hidden="true" />
+        </div>
+        <Steps
+          p={p}
+          steps={[
+            { at: 0, text: "يفتح أذرعه" },
+            { at: 0.46, text: "ينزل الغطاء" },
+            { at: 0.76, text: "حرارة تجفّف" },
+          ]}
+        />
+        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
+      </div>
+    </section>
+  );
+}
+
+const PHOTOS: Record<string, { src: string; aspect: number }> = {
+  black: { src: "/product/cut-black-700.webp", aspect: 388 / 700 },
+  beige: { src: "/product/cut-beige-700.webp", aspect: 404 / 700 },
+};
+
+/** 42 + 43. Vegetables go into the machine and fill the bowl; then the 7 discs orbit it. */
+export function SaladCut({ accent, color }: { accent: string; color: string }) {
+  const ok = useCan3D();
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<(ScrollHandle & { setColor(k: string): void }) | null>(null);
+  const [live, setLive] = useState(false);
+  const [p, setP] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [names, setNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!ok || !stage.current || !canvas.current) return;
+    let gone = false;
+    const el = stage.current;
+    const cv = canvas.current;
+    import("./scroll3d")
+      .then(({ createSaladScene, DISCS }) => {
+        setNames(DISCS.map((d) => d.name));
+        return createSaladScene({
+          canvas: cv,
+          container: el,
+          accent,
+          photos: PHOTOS,
+          color,
+          onReady: () => !gone && setLive(true),
+          onPick: (i) => !gone && setPicked(i),
+        });
+      })
+      .then((h) => {
+        if (gone) h.dispose();
+        else handle.current = h;
+      })
+      .catch((e) => console.warn("3D salad scene unavailable", e));
+    const onColor = (e: Event) => handle.current?.setColor(String((e as CustomEvent).detail));
+    addEventListener("promax:color", onColor);
+    return () => {
+      gone = true;
+      removeEventListener("promax:color", onColor);
+      handle.current?.dispose();
+      handle.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ok, accent]);
+
+  useScrollProgress(
+    section,
+    (v) => {
+      handle.current?.setProgress(v);
+      setP(Math.round(v * 50) / 50);
+    },
+    ok,
+  );
+
+  if (!ok) return null;
+  return (
+    <section ref={section} className="ss ss-salad" aria-label="شاهد الماكنة تقطّع">
+      <div className="ss-sticky">
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${p >= 0.7 ? " is-tap" : ""}`}>
+          <canvas ref={canvas} aria-hidden="true" />
+        </div>
+        <Steps
+          p={p}
+          steps={[
+            { at: 0, text: "الخضار تدخل" },
+            { at: 0.3, text: "شرائح في الصحن" },
+            { at: 0.7, text: "7 أقراص" },
+          ]}
+        />
+        <p className={`ss-pick${p >= 0.72 ? " is-on" : ""}`} aria-live="polite">
+          {picked !== null && names[picked] ? (
+            <>
+              <span className="ss-pick-dot" aria-hidden /> قرص {names[picked]}
+            </>
+          ) : (
+            "المس أي قرص 👆"
+          )}
+        </p>
+        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
+      </div>
+    </section>
+  );
+}
