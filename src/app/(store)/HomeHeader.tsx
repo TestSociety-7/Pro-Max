@@ -1,0 +1,372 @@
+"use client";
+/* eslint-disable @next/next/no-img-element */
+// Home header (person 2026-12-07, ideas 1-6 inspired by bedu.io):
+// 1. the products move with the scroll (and back when scrolling up)
+// 2. «شفط. تجفيف. تقطيع.» appears word by word
+// 3. a plain photo shows at once, then turns into the 3D stage
+// 4. the header stays pinned while the product grows and turns
+// 5. the background colour follows the product (black / beige / orange)
+// 6. small effects: dust into the vacuum, drops off the rack, salad slices
+
+import { useEffect, useRef, useState } from "react";
+import type { CatalogItem } from "./catalog";
+import { openProduct } from "./catalog";
+import { chooseItem } from "./rack";
+import { openCheckout } from "./checkout";
+import { HelloName } from "./CustomerApp";
+
+type Beat = { key: string; word: string; ink: [number, number, number] };
+
+const BEATS: Beat[] = [
+  { key: "vacuum", word: "شفط.", ink: [255, 255, 255] },
+  { key: "rack", word: "تجفيف.", ink: [26, 18, 12] },
+  { key: "salad", word: "تقطيع.", ink: [255, 255, 255] },
+];
+
+const DISCS = [
+  { src: "/product/parts/d1.webp", x: -0.95, y: -0.3, r: -18 },
+  { src: "/product/parts/d2.webp", x: 0.95, y: -0.18, r: 14 },
+  { src: "/product/parts/d3.webp", x: -0.9, y: 0.28, r: 10 },
+  { src: "/product/parts/d4.webp", x: 0.9, y: 0.38, r: -12 },
+];
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const smooth = (a: number, b: number, v: number) => {
+  const t = clamp((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+type Bit = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; kind: number; rot: number; vr: number; tx?: number; ty?: number };
+const SLICE = [
+  ["#7cc16b", "#d9f2c4"],
+  ["#f28c28", "#ffc58a"],
+  ["#e3402d", "#ff9b85"],
+  ["#9b4fb0", "#e7c4f0"],
+];
+
+export function HomeHeader({ items }: { items: CatalogItem[] }) {
+  const beats = BEATS.filter((b) => items.some((i) => i.key === b.key && !i.soldOut));
+  const n = beats.length;
+  const root = useRef<HTMLElement>(null);
+  const [live, setLive] = useState(false);
+  const [at, setAt] = useState(0);
+
+  useEffect(() => {
+    const sec = root.current;
+    if (!sec || !n) return;
+    const pin = sec.querySelector<HTMLElement>(".hh-pin")!;
+    const prods = [...sec.querySelectorAll<HTMLElement>(".hh-prod")];
+    const bgs = [...sec.querySelectorAll<HTMLElement>(".hh-bg > i")];
+    const words = [...sec.querySelectorAll<HTMLElement>(".hh-word")];
+    const chip = sec.querySelector<HTMLElement>(".hh-chip");
+    const cv = sec.querySelector<HTMLCanvasElement>(".hh-fx")!;
+    const ctx = cv.getContext("2d");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // 3. the first photo is already on screen; once it has loaded, the 3D stage takes over
+    const first = prods[0]?.querySelector("img");
+    let goLive = 0;
+    let isLive = false;
+    const ready = () => {
+      goLive = window.setTimeout(() => {
+        isLive = true;
+        setLive(true);
+        sec.classList.add("hh-enter");
+        goLive = window.setTimeout(() => sec.classList.remove("hh-enter"), 1300);
+      }, 350);
+    };
+    if (!first || first.complete) ready();
+    else first.addEventListener("load", ready, { once: true });
+
+    let p = 0;
+    let shown = 0;
+    let raf = 0;
+    let visible = true;
+    let W = 0;
+    let H = 0;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const size = () => {
+      W = pin.clientWidth;
+      H = pin.clientHeight;
+      cv.width = W * dpr;
+      cv.height = H * dpr;
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    size();
+    addEventListener("resize", size);
+
+    const target = () => {
+      const r = sec.getBoundingClientRect();
+      const run = r.height - pin.clientHeight;
+      return run > 0 ? clamp(-r.top / run) : 0;
+    };
+    p = target();
+
+    const bits: Bit[] = [];
+    let last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const want = target();
+      p = reduce ? want : p + (want - p) * Math.min(1, dt * 9);
+      // the first product starts a little turned and small, the last one ends in the middle
+      const f = -0.35 + p * (n - 1 + 0.35);
+      const time = now / 1000;
+      let best = 0;
+      let bestVis = -1;
+      const ink = [0, 0, 0];
+      let inkSum = 0;
+      const pr = pin.getBoundingClientRect();
+      beats.forEach((b, i) => {
+        const d = f - i;
+        const ad = Math.abs(d);
+        const vis = i === 0 && d < 0 ? 1 : i === n - 1 && d > 0 ? 1 : 1 - smooth(0.38, 0.62, ad);
+        if (vis > bestVis) {
+          bestVis = vis;
+          best = i;
+        }
+        // 4. grows while it is in the middle, turns with the scroll (1)
+        const grow = 0.9 + 0.22 * smooth(-0.55, 0.05, d) - 0.2 * smooth(0.15, 0.6, d);
+        const wob = reduce ? 0 : Math.sin(time * 0.9 + i) * 7;
+        const rot = clamp(d, -0.8, 0.8) * 62 + wob;
+        const x = d * 46;
+        const y = reduce ? 0 : Math.sin(time * 1.3 + i * 2) * 5;
+        const el = prods[i];
+        el.style.opacity = String(vis);
+        el.style.zIndex = String(Math.round(vis * 10));
+        el.style.transform = `translate3d(${x}%, ${y}px, 0) rotateY(${rot}deg) scale(${grow})`;
+        el.style.pointerEvents = vis > 0.6 ? "auto" : "none";
+        // product's own move
+        if (b.key === "rack") {
+          const open = smooth(-0.35, 0.15, d);
+          el.style.setProperty("--open", String(open));
+        }
+        if (b.key === "salad") {
+          const spread = smooth(-0.4, -0.02, d);
+          el.style.setProperty("--spread", String(spread));
+        }
+        // 5. background and text colour follow the product
+        if (bgs[i]) bgs[i].style.opacity = String(vis);
+        if (words[i]) {
+          words[i].style.setProperty("--w", String(vis));
+        }
+        ink[0] += b.ink[0] * vis;
+        ink[1] += b.ink[1] * vis;
+        ink[2] += b.ink[2] * vis;
+        inkSum += vis;
+
+        // 6. small effects, only for the product on screen
+        if (!reduce && isLive && ctx && vis > 0.25 && visible) {
+          const r = el.querySelector("img")!.getBoundingClientRect();
+          const ox = r.left - pr.left;
+          const oy = r.top - pr.top;
+          const rate = vis * dt;
+          if (b.key === "vacuum" && Math.random() < rate * 40) {
+            // dust drawn into the floor head (bottom of the vacuum)
+            const tx = ox + r.width * 0.5;
+            const ty = oy + r.height * 0.95;
+            const a = Math.PI * (0.9 + Math.random() * 1.2);
+            const dist = 80 + Math.random() * 120;
+            bits.push({ x: tx + Math.cos(a) * dist, y: ty + Math.sin(a) * dist * 0.35 - 10, vx: 0, vy: 0, life: 0, max: 1.6, r: 1 + Math.random() * 2.4, kind: 0, rot: 0, vr: 0, tx, ty });
+          }
+          if (b.key === "rack" && Math.random() < rate * 26) {
+            // drops leave the rack and fade away (dry)
+            bits.push({ x: ox + r.width * (0.15 + Math.random() * 0.7), y: oy + r.height * (0.15 + Math.random() * 0.35), vx: (Math.random() - 0.5) * 8, vy: -18 - Math.random() * 22, life: 0, max: 1.8 + Math.random(), r: 2 + Math.random() * 2.5, kind: 1, rot: 0, vr: 0 });
+          }
+          if (b.key === "salad" && Math.random() < rate * 14) {
+            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+            const sp = 120 + Math.random() * 160;
+            bits.push({ x: ox + r.width * 0.5, y: oy + r.height * 0.35, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 1.6, r: 5 + Math.random() * 5, kind: 2 + Math.floor(Math.random() * SLICE.length), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 6 });
+          }
+        }
+      });
+      if (inkSum > 0) pin.style.setProperty("--hh-ink", `rgb(${Math.round(ink[0] / inkSum)} ${Math.round(ink[1] / inkSum)} ${Math.round(ink[2] / inkSum)})`);
+      if (chip) chip.style.opacity = String(clamp(bestVis * 1.4 - 0.3));
+      if (best !== shown) {
+        shown = best;
+        setAt(best);
+      }
+
+      if (ctx) {
+        ctx.clearRect(0, 0, W, H);
+        for (let k = bits.length - 1; k >= 0; k--) {
+          const t = bits[k];
+          t.life += dt;
+          if (t.life > t.max || bits.length > 160) {
+            bits.splice(k, 1);
+            continue;
+          }
+          const lf = t.life / t.max;
+          if (t.kind === 0 && t.tx !== undefined && t.ty !== undefined) {
+            // pulled harder as it gets closer
+            const dx = t.tx - t.x;
+            const dy = t.ty - t.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const pull = 220 + 2600 / dist;
+            t.vx += (dx / dist) * pull * dt - t.vy * 0.8 * dt;
+            t.vy += (dy / dist) * pull * dt + t.vx * 0.8 * dt;
+            t.vx *= 0.96;
+            t.vy *= 0.96;
+            if (dist < 8) t.life = t.max;
+          } else if (t.kind === 1) {
+            t.vy -= 6 * dt;
+          } else {
+            t.vy += 420 * dt;
+            t.rot += t.vr * dt;
+          }
+          t.x += t.vx * dt;
+          t.y += t.vy * dt;
+          ctx.save();
+          ctx.translate(t.x, t.y);
+          if (t.kind === 0) {
+            ctx.globalAlpha = Math.min(1, lf * 4) * 0.8;
+            ctx.fillStyle = "#e9ddc9";
+            ctx.beginPath();
+            ctx.arc(0, 0, t.r, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (t.kind === 1) {
+            ctx.globalAlpha = (1 - lf) * 0.85;
+            const s = t.r * (1 - lf * 0.6);
+            ctx.fillStyle = "rgba(120, 170, 210, 0.85)";
+            ctx.beginPath();
+            ctx.moveTo(0, -s * 1.6);
+            ctx.quadraticCurveTo(s, 0, 0, s);
+            ctx.quadraticCurveTo(-s, 0, 0, -s * 1.6);
+            ctx.fill();
+          } else {
+            const [c1, c2] = SLICE[t.kind - 2];
+            ctx.globalAlpha = 1 - smooth(0.6, 1, lf);
+            ctx.rotate(t.rot);
+            ctx.scale(1, Math.abs(Math.cos(t.rot * 1.3)) * 0.85 + 0.15);
+            ctx.fillStyle = c1;
+            ctx.beginPath();
+            ctx.arc(0, 0, t.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = c2;
+            ctx.beginPath();
+            ctx.arc(0, 0, t.r * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+      raf = visible && !document.hidden ? requestAnimationFrame(loop) : 0;
+    };
+    const kick = () => {
+      if (!raf && visible && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      if (!visible) bits.length = 0;
+      kick();
+    });
+    io.observe(sec);
+    document.addEventListener("visibilitychange", kick);
+    kick();
+    return () => {
+      clearTimeout(goLive);
+      cancelAnimationFrame(raf);
+      io.disconnect();
+      removeEventListener("resize", size);
+      document.removeEventListener("visibilitychange", kick);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+
+  if (!n) return null;
+  const cur = items.find((i) => i.key === beats[Math.min(at, n - 1)].key)!;
+  const canBuy = cur.open && !cur.soldOut;
+
+  return (
+    <section ref={root} className={`hh${live ? " is-live" : ""}`} style={{ "--n": n } as React.CSSProperties} aria-labelledby="hh-title">
+      <div className="hh-pin">
+        <div className="hh-bg" aria-hidden>
+          {beats.map((b, i) => (
+            <i key={b.key} className={`hh-bg-${b.key}`} style={{ opacity: i === 0 ? 1 : 0 }} />
+          ))}
+        </div>
+        <canvas className="hh-fx" aria-hidden />
+        <HelloName />
+        <div className="hh-copy">
+          <h1 id="hh-title" className="hh-title">
+            {beats.map((b, i) => (
+              <span key={b.key} className="hh-word" style={{ "--i": i } as React.CSSProperties}>
+                <span>{b.word}</span>
+              </span>
+            ))}
+          </h1>
+          <p className="hh-sub" style={{ "--i": n } as React.CSSProperties}>
+            كل بيتك أسهل مع <span dir="ltr">Pro Max</span>
+          </p>
+        </div>
+        <div className="hh-stage">
+          <span className="hh-floor" aria-hidden />
+          {beats.map((b, i) => {
+            const it = items.find((x) => x.key === b.key)!;
+            return (
+              <button
+                key={b.key}
+                type="button"
+                className={`hh-prod hh-prod-${b.key}`}
+                style={i === 0 ? undefined : { opacity: 0 }}
+                onClick={() => openProduct(b.key)}
+                aria-label={`تفاصيل ${it.name}`}
+                tabIndex={i === at ? 0 : -1}
+              >
+                {b.key === "rack" ? (
+                  <>
+                    <img src="/product/rack/cut-covered-700.webp" alt="" width={700} height={475} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+                    <img className="hh-rack-open" src="/product/rack/cut-open-700.webp" alt="" width={700} height={449} loading="lazy" decoding="async" />
+                  </>
+                ) : b.key === "salad" ? (
+                  <>
+                    {DISCS.map((d) => (
+                      <img
+                        key={d.src}
+                        className="hh-disc"
+                        src={d.src}
+                        alt=""
+                        width={230}
+                        height={180}
+                        loading="lazy"
+                        decoding="async"
+                        style={{ "--dx": d.x, "--dy": d.y, "--dr": `${d.r}deg` } as React.CSSProperties}
+                      />
+                    ))}
+                    <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+                  </>
+                ) : (
+                  <img src="/product/vacuum/cut-700.webp" alt="" width={177} height={700} loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="hh-chip">
+          <div className="hh-chip-text" key={cur.key}>
+            <strong>{cur.name}</strong>
+            <span>
+              {cur.price || "السعر يُعلن قريباً"}
+              {cur.note && cur.price ? <small> · {cur.note}</small> : null}
+            </span>
+          </div>
+          {canBuy && (
+            <button
+              type="button"
+              className="btn btn-primary hh-order"
+              onClick={() => {
+                chooseItem(cur.key);
+                openCheckout();
+              }}
+            >
+              اطلب الآن
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

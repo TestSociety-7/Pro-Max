@@ -7,10 +7,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chooseItem, VIEW_EVENT } from "./rack";
 import { openCheckout } from "./checkout";
-import { HelloName, InstallCard, useOrderCount } from "./CustomerApp";
+import { InstallCard, useOrderCount } from "./CustomerApp";
 import { useTilt } from "./offers";
 import { addToCart, openCart, useFavs } from "./cart";
 import { CartCount, CartIcon } from "./cartui";
+import { HomeHeader } from "./HomeHeader";
 
 export type CatalogItem = {
   key: string;
@@ -255,7 +256,8 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
 
   return (
     <div className="catalog">
-      <HelloName />
+      {/* the home header (person 2026-12-07); it shows the «أهلاً» line itself */}
+      {!q && <HomeHeader items={items} />}
       {!q && <Showcase items={items.filter((it) => !it.soldOut)} />}
 
       <div className="cat-head">

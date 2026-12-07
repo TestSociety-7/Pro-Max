@@ -4285,3 +4285,48 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .bundle-stage .bundle-rack { order: 1; } .bundle-stage .offer3d-qty { order: 2; } .bundle-stage .bundle-salad { order: 3; }
 .hx-badge { color: #fff; background: linear-gradient(160deg, #ff9550, var(--accent)); }
 .cc-badge:not(.is-out) { color: #fff; background: linear-gradient(160deg, #ff9550, var(--accent)); }
+
+/* ================= home header (person 2026-12-07, ideas 1-6) ================= */
+.hh { position: relative; width: 100vw; margin-inline: calc(50% - 50vw); margin-top: calc(-84px - env(safe-area-inset-top)); height: calc(100svh + (var(--n) - 0.65) * 90svh); }
+.announce ~ main .hh { margin-top: -18px; }
+.hh-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; isolation: isolate; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center; padding: calc(74px + env(safe-area-inset-top)) var(--gutter) calc(88px + env(safe-area-inset-bottom)); color: var(--hh-ink, #fff); }
+.hh-bg { position: absolute; inset: 0; z-index: -2; background: #0b0908; }
+.hh-bg > i { position: absolute; inset: 0; }
+.hh-bg::after { content: ""; position: absolute; inset: auto 0 0; height: 18%; background: linear-gradient(transparent, var(--bg)); }
+.hh-bg-vacuum { background: radial-gradient(70% 48% at 50% 58%, #322b26, #0b0908 72%); }
+.hh-bg-rack { background: radial-gradient(75% 55% at 50% 56%, #f7eedf, #dcc7a4 66%, #b99d77); }
+.hh-bg-salad { background: radial-gradient(70% 52% at 50% 58%, #ff9348, #c0470f 46%, #3a1406 88%); }
+.hh-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.hh-pin .hello-name { grid-row: 1; margin: 0 0 6px; max-width: 100%; }
+.hh-copy { grid-row: 2; display: grid; justify-items: center; text-align: center; }
+.hh-title { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.3em; font-size: clamp(2.1rem, 10.5vw, 4.6rem); line-height: 1.2; font-weight: 900; letter-spacing: 0; }
+.hh-word { position: relative; display: inline-block; overflow: hidden; padding: 0 0.04em 0.16em; }
+.hh-word > span { display: inline-block; animation: hh-up 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.35s + var(--i) * 0.3s); transition: opacity 0.2s; }
+.hh-word::after { content: ""; position: absolute; inset-inline: 0.04em; bottom: 0.07em; height: 0.07em; min-height: 3px; border-radius: 3px; background: var(--accent); transform-origin: 100% 50%; animation: hh-line 0.6s var(--ease) both; animation-delay: calc(0.15s + var(--i) * 0.3s); }
+.hh.is-live .hh-word > span { color: color-mix(in srgb, var(--accent) calc(var(--w, 0) * 100%), var(--hh-ink, #fff)); opacity: calc(0.4 + var(--w, 0) * 0.6); }
+.hh.is-live .hh-word::after { opacity: var(--w, 0); }
+.hh-sub { margin: 2px 0 0; font-size: clamp(1rem, 4.2vw, 1.35rem); font-weight: 600; opacity: 0.88; animation: hh-fade 0.8s var(--ease) both; animation-delay: calc(0.45s + var(--i) * 0.3s); }
+@keyframes hh-up { from { transform: translateY(115%); } }
+@keyframes hh-line { from { transform: scaleX(0); } }
+@keyframes hh-fade { from { opacity: 0; transform: translateY(10px); } }
+.hh-stage { grid-row: 3; align-self: stretch; position: relative; width: 100%; max-width: 720px; min-height: 0; perspective: 1100px; }
+.hh-floor { position: absolute; left: 50%; bottom: 2%; width: min(72vw, 400px); aspect-ratio: 4; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 42px -8px var(--accent); opacity: 0; transition: opacity 1s; }
+.hh.is-live .hh-floor { opacity: 1; }
+.hh-prod { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: none; cursor: pointer; transform-style: preserve-3d; will-change: transform, opacity; -webkit-tap-highlight-color: transparent; }
+.hh:not(.is-live) .hh-prod { transform: none !important; }
+.hh-enter .hh-prod { transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.hh-prod > img { position: absolute; inset: 0; margin: auto; z-index: 1; max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 26px 22px rgba(0, 0, 0, 0.55)); }
+.hh-prod-vacuum > img { height: 96%; width: auto; }
+.hh-prod-rack > img { inset: 0 0 6%; }
+.hh-prod-salad > img:not(.hh-disc) { height: 78%; width: auto; }
+.hh-prod-rack > img { width: min(94%, 560px); height: auto; opacity: calc(1 - var(--open, 0)); }
+.hh-prod-rack > .hh-rack-open { opacity: var(--open, 0); }
+.hh-disc { position: absolute !important; z-index: 0 !important; inset: auto !important; left: 50% !important; top: 46% !important; width: min(24vw, 118px) !important; height: auto !important; margin: calc(min(24vw, 118px) * -0.39) 0 0 calc(min(24vw, 118px) * -0.5) !important; opacity: var(--spread, 0); transform: translate(calc(var(--dx) * var(--spread, 0) * 100%), calc(var(--dy) * var(--spread, 0) * 170%)) rotate(calc(var(--dr) * var(--spread, 0) * 3)) scale(calc(0.4 + var(--spread, 0) * 0.5)); filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.45)) !important; }
+.hh-chip { grid-row: 4; align-self: end; position: relative; z-index: 4; display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 7px 7px 7px 7px; padding-inline-start: 18px; border-radius: 999px; background: rgba(12, 10, 9, 0.74); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); border: 1px solid var(--line-2); box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.8); color: #fff; }
+.hh-chip-text { display: grid; min-width: 0; line-height: 1.35; animation: hh-fade 0.45s var(--ease) both; }
+.hh-chip-text strong { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hh-chip-text span { font-weight: 900; color: #ffd2ad; }
+.hh-chip-text small { color: var(--muted); font-weight: 500; font-size: 0.76rem; }
+.hh-order { min-height: 46px; white-space: nowrap; }
+@media (min-width: 960px) { .hh-pin { padding-bottom: 30px; } .hh-chip-text strong { font-size: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .hh-word > span, .hh-word::after, .hh-sub, .hh-chip-text { animation: none; } .hh-enter .hh-prod { transition: none; } }
