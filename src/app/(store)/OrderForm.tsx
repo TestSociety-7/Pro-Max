@@ -348,7 +348,7 @@ export function OrderForm(p: Props) {
           ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={isRack ? "/product/rack/open-720.webp" : color === "beige" ? "/product/cut-beige-700.webp" : "/product/cut-black-700.webp"}
+            src={isRack ? "/product/rack/cut-open-700.webp" : color === "beige" ? "/product/cut-beige-700.webp" : "/product/cut-black-700.webp"}
             srcSet={isRack ? undefined : color === "beige" ? "/product/cut-beige-700.webp 1x, /product/cut-beige.webp 2x" : "/product/cut-black-700.webp 1x, /product/cut-black.webp 2x"}
             alt=""
             width={isRack ? 300 : 200}
@@ -512,7 +512,7 @@ export function OrderForm(p: Props) {
             <label className="item-option">
               <input type="radio" name="item_pick" value="rack" checked={isRack} disabled={!p.rack.orderable} onChange={() => pickItem("rack")} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/product/rack/open-720.webp" alt="" width={90} height={58} />
+              <img src="/product/rack/cut-open-700.webp" alt="" width={90} height={58} />
               <span>{p.rack.name}</span>
               <small className="item-price">{p.rack.orderable ? `${money(p.rack.priceCents, p.currency)}${p.rack.includesDelivery ? " مع التوصيل" : ""}` : "السعر يُعلن قريباً"}</small>
             </label>
@@ -521,7 +521,7 @@ export function OrderForm(p: Props) {
               <input type="radio" name="item_pick" value="salad" checked={!single && !isBundle} disabled={!p.saladOpen} onChange={() => pickItem("salad")} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/product/cut-black-700.webp" alt="" width={44} height={80} />
-              <span>ماكنة السلطة Pro Max</span>
+              <span>قطاعة السلطات Pro Max</span>
               <small className="item-price">{p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}</small>
             </label>
             {extras.filter((x) => x.id !== "vacuum").map((x, i, list) => pickExtra(x, i === list.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 === 1))}
@@ -574,7 +574,7 @@ export function OrderForm(p: Props) {
 
       {!single && (
       <fieldset className="field">
-        <legend>{offer ? "لون كل قطعة" : isBundle ? "لون ماكنة السلطة" : "اللون"}</legend>
+        <legend>{offer ? "لون كل قطعة" : isBundle ? "لون قطاعة السلطات" : "اللون"}</legend>
         <div className={offer ? "unit-color" : undefined}>
           {offer && <span className="unit-label">القطعة 1</span>}
           <div className="color-options">

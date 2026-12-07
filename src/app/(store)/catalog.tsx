@@ -258,6 +258,9 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
       <HelloName />
       {!q && <Showcase items={items.filter((it) => !it.soldOut)} />}
 
+      {/* the 3D showcase already shows every product, so the list only appears for search and favourites (person 2026-12-07) */}
+      {(q || onlyFav) && (
+      <>
       <div className="cat-head">
         <div>
           <h2>{q ? "نتائج البحث" : onlyFav ? "المفضلة" : "كل المنتجات"}</h2>
@@ -293,6 +296,8 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
         </ul>
       ) : (
         <p className="cat-empty">{onlyFav ? "لم تضف أي منتج إلى المفضلة بعد. اضغط ♡ على أي منتج." : "لا يوجد منتج بهذا الاسم. جرّب كلمة أخرى."}</p>
+      )}
+      </>
       )}
 
       {!q && <InstallCard home />}

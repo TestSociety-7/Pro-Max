@@ -191,10 +191,8 @@ export function OffersSection({ offers, currency }: { offers: OfferView[]; curre
   return (
     <section className="offers" id="offers" aria-labelledby="offers-title">
       <div className="offers-bg" aria-hidden />
-      <div className="offers-head" data-reveal>
-        <p className="eyebrow">{offers.some((o) => o.theme === "blackfriday") ? "Black Friday · الجمعة السوداء" : "عرض لفترة محدودة"}</p>
-        <h2 id="offers-title">{offers.length === 1 ? offers[0].title : "عروض Pro Max"}</h2>
-      </div>
+      {/* the card already carries the offer's name, so the heading is for screen readers only */}
+      <h2 id="offers-title" className="sr-only">{offers.length === 1 ? offers[0].title : "عروض Pro Max"}</h2>
       <div className={`offers-grid c${Math.min(offers.length, 3)}`}>
         {offers.map((o, i) => (
           <OfferCard key={o.id} o={o} currency={currency} featured={i === 0} />
@@ -223,10 +221,7 @@ export function BundleSection({ b, currency }: { b: BundleView; currency: string
   return (
     <section className="offers" aria-labelledby="bundle-title">
       <div className="offers-bg" aria-hidden />
-      <div className="offers-head" data-reveal>
-        <p className="eyebrow">Black Friday · الجمعة السوداء</p>
-        <h2 id="bundle-title">{b.title}</h2>
-      </div>
+      <h2 id="bundle-title" className="sr-only">{b.title}</h2>
       <div className="offers-grid c1">
         <article
           ref={ref}
@@ -254,7 +249,7 @@ export function BundleSection({ b, currency }: { b: BundleView; currency: string
               <span className="offer3d-qty">+</span>
             </div>
             <div className="offer3d-copy">
-              <h3>{b.rackName} + ماكنة السلطة Pro Max</h3>
+              <h3>{b.rackName} + قطاعة السلطات Pro Max</h3>
               <p className="offer3d-sub">القطعتان معاً بسعر واحد{b.includesDelivery ? " مع التوصيل لباب البيت" : ""}.</p>
               <div className="offer3d-price">
                 <strong>{money(b.priceCents, currency)}</strong>

@@ -87,7 +87,7 @@ export function PhotoStage({ name, photos, eager = false, dots = true }: { name:
 }
 
 /** Under the hero: the features (rack style), and the photos when there are several. */
-export function ExtraSection({ id, name, featuresTitle, features, photos }: { id: string; name: string; featuresTitle: string; features: string[]; photos: ExtraPhoto[] }) {
+export function ExtraSection({ id, name, features, photos }: { id: string; name: string; features: string[]; photos: ExtraPhoto[] }) {
   if (!features.length && photos.length < 2) return null;
   return (
     <section className="rack" id={`x-${id}`} aria-label={name}>
@@ -95,11 +95,6 @@ export function ExtraSection({ id, name, featuresTitle, features, photos }: { id
       <div className="rack-grid">
         {features.length > 0 && (
           <div className="rack-copy">
-            {featuresTitle && (
-              <p className="rack-ftitle" data-reveal>
-                {featuresTitle}
-              </p>
-            )}
             <ul className="rack-features">
               {features.map((f, i) => {
                 const [icon, text] = splitIcon(f);
@@ -119,7 +114,8 @@ export function ExtraSection({ id, name, featuresTitle, features, photos }: { id
           <div className="x-gallery" data-reveal>
             <p className="eyebrow">صور حقيقية</p>
             <div className="x-grid">
-              {photos.map((p, i) => (
+              {/* four real photos are enough (person 2026-12-07: less clutter) */}
+              {photos.slice(0, 4).map((p, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={p.full} src={p.full} alt={`${name}، صورة ${i + 1}`} width={p.w} height={p.h} loading="lazy" decoding="async" />
               ))}

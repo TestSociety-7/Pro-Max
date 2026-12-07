@@ -12,7 +12,7 @@ import { ZoomStage } from "./ZoomStage";
 import { ProductStage } from "./stage/ProductStage";
 import { RackUnfold, SaladCut, VacuumClean } from "./stage/ScrollScenes";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
-import { MiniProduct, ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
+import { ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
 import { CallIcon, CashIcon, PhoneIcon } from "./icons";
 
@@ -86,7 +86,8 @@ export default async function Home() {
   const bundleView: BundleView | null =
     saladOpen && rackOpen && bundleLive(bundle)
       ? {
-          title: bundle.title,
+          // one name for the salad maker across the store
+          title: bundle.title.replace("ماكنة السلطة", "قطاعة السلطات"),
           priceCents: toCents(bundle.price),
           includesDelivery: bundle.includesDelivery,
           badge: bundle.badge,
@@ -150,12 +151,6 @@ export default async function Home() {
   const VAC_CUT = "/product/vacuum/cut-700.webp";
   // the vacuum shows its cut-out photo everywhere, like the salad maker (person 2026-12-07)
   const thumbOf = (v: (typeof extraViews)[number]) => (isVac(v.x.id) ? VAC_CUT : v.photos[0].thumb);
-  // small cards of the added products, at the end of every other product page
-  const extraMinis = (except = "") =>
-    extraViews
-      .filter((v) => v.x.id !== except)
-      .map((v) => <MiniProduct key={v.x.id} item={v.x.id} name={v.x.name} price={v.price} note={v.note} img={thumbOf(v)} open={v.open} photo={!isVac(v.x.id)} />);
-
   // the home page: every product as a card (person 2026-12-06, many products coming)
   const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: isVac(v.x.id) ? VAC_CUT : v.photos[0].thumb, cut: isVac(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder });
   const catalogItems: CatalogItem[] = [
@@ -227,7 +222,7 @@ export default async function Home() {
               ? [
                   ...extraViews.filter((v) => isVac(v.x.id)).map((v) => ({ key: v.x.id, label: "المكنسة", img: VAC_CUT })),
                   ...(showRack ? [{ key: "rack", label: "منشر الغسيل", img: "/product/rack/cut-open-700.webp" }] : []),
-                  { key: "salad", label: "ماكنة السلطة", img: "/product/cut-black-700.webp" },
+                  { key: "salad", label: "قطاعة السلطات", img: "/product/cut-black-700.webp" },
                   ...extraViews.filter((v) => !isVac(v.x.id)).map((v) => ({ key: v.x.id, label: v.x.name, img: v.photos[0].thumb, photo: true })),
                 ]
               : []
@@ -279,7 +274,7 @@ export default async function Home() {
                   </div>
                 </section>
                 {isVac(v.x.id) && <VacuumClean accent={accent} />}
-                <ExtraSection id={v.x.id} name={v.x.name} featuresTitle={v.x.featuresTitle} features={v.x.features} photos={v.photos} />
+                <ExtraSection id={v.x.id} name={v.x.name} features={v.x.features} photos={v.photos} />
                 {isVac(v.x.id) && (
                   <section className="gallery salad-videos vac-video" aria-labelledby="vac-video-title">
                     <div className="gallery-copy" data-reveal>
@@ -293,9 +288,6 @@ export default async function Home() {
                     </div>
                   </section>
                 )}
-                {showRack && <MiniProduct item="rack" name={rack.name} price={rackPrice} note={[rack.includesDelivery ? "مع التوصيل" : "", rack.badge.trim()].filter(Boolean).join(" · ")} img="/product/rack/open-720.webp" open={rackOpen} />}
-                <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
-                {extraMinis(v.x.id)}
                 <StickyOrder price={v.price || "اطلب الآن"} open={open} name={v.x.name} img={v.photos[0] ? thumbOf(v) : ""} />
               </>,
             ]),
@@ -350,8 +342,6 @@ export default async function Home() {
 
         {bundleView && <BundleSection b={bundleView} currency={settings.currencyCode} />}
 
-              <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
-              {extraMinis()}
               <StickyOrder price={rackPrice || "اطلب الآن"} open={open} name={rack.name} img="/product/rack/cut-open-700.webp" />
             </>
           }
@@ -367,16 +357,8 @@ export default async function Home() {
               <span dir="ltr">{settings.storeName}</span> <span aria-hidden>·</span> <span dir="ltr">{product.modelNumber}</span>
             </p>
             <h1 id="hero-title">
-              {product.headline.includes("7 في 1") ? (
-                <>
-                  <span className="h1-line">{product.headline.replace("7 في 1", "").trim()}</span>
-                  <span className="seven">
-                    7<small>في</small>1
-                  </span>
-                </>
-              ) : (
-                product.headline
-              )}
+              {/* one name for the salad maker everywhere (person 2026-12-07) */}
+              {product.name}
             </h1>
             {product.subheadline && <p className="lede">{product.subheadline}</p>}
 
@@ -466,8 +448,6 @@ export default async function Home() {
             </div>
           </section>
           )}
-              {showRack && <MiniProduct item="rack" name={rack.name} price={rackPrice} note={[rack.includesDelivery ? "مع التوصيل" : "", rack.badge.trim()].filter(Boolean).join(" · ")} img="/product/rack/open-720.webp" open={rackOpen} />}
-              {extraMinis()}
               <StickyOrder price={price || "اطلب الآن"} open={open} name={product.name} img="/product/cut-black-700.webp" />
             </>
           }
@@ -537,7 +517,6 @@ export default async function Home() {
           <img src="/icon-192.png" alt="" width={40} height={40} className="ft-logo" />
           <div>
             <strong dir="ltr">{settings.storeName}</strong>
-            {settings.tagline && <span className="ft-tag">{settings.tagline}</span>}
           </div>
         </div>
         <nav className="ft-links" aria-label="روابط">
