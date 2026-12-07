@@ -10,6 +10,18 @@ type InstallEvt = Event & { prompt: () => Promise<void> };
  * The store as an app, without accounts: a premium welcome back by name, a «طلباتي» button,
  * an install card, and a clear yes / no question before any notification permission.
  */
+/** A small greeting with the customer's name at the top of the home page, every visit. */
+export function HelloName() {
+  const [name, setName] = useState("");
+  useEffect(() => setName(customerName().split(/\s+/)[0] ?? ""), []);
+  if (!name) return null;
+  return (
+    <p className="hello-name" dir="rtl">
+      <span aria-hidden>👋</span> أهلاً <strong dir="auto">{name}</strong>، سعداء بعودتك
+    </p>
+  );
+}
+
 export function WelcomeBack() {
   const [name, setName] = useState("");
   const [last, setLast] = useState<{ ref: string; statusLabel: string; t: string; pics: StagePic[] } | null>(null);

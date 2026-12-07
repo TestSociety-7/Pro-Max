@@ -315,6 +315,15 @@ export async function orderByToken(token: string): Promise<Order | null> {
 const digits = (p: string) => p.replace(/\D/g, "").replace(/^(972|970)/, "0").replace(/^0+/, "");
 
 /** Phone only (the person's choice, 2026-12-06) → every order placed with that phone, newest first. */
+/** First name on the newest order with this phone (to greet the customer on this phone). */
+export async function nameForPhone(phone: string): Promise<string> {
+  const want = digits(phone);
+  if (want.length < 8) return "";
+  const rows = await (await db()).query("SELECT phone, customer_name FROM orders ORDER BY id DESC LIMIT 5000", []);
+  const r = rows.find((x) => digits(String(x.phone)) === want);
+  return r ? String(r.customer_name ?? "").trim().split(/\s+/)[0].slice(0, 40) : "";
+}
+
 export async function tokensForPhone(phone: string): Promise<{ t: string; ref: string }[]> {
   const want = digits(phone);
   if (want.length < 8) return [];

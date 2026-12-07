@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chooseItem, VIEW_EVENT } from "./rack";
 import { openCheckout } from "./checkout";
-import { InstallCard, useOrderCount } from "./CustomerApp";
+import { HelloName, InstallCard, useOrderCount } from "./CustomerApp";
 import { useTilt } from "./offers";
 import { addToCart, openCart, useFavs } from "./cart";
 import { CartCount, CartIcon } from "./cartui";
@@ -255,7 +255,7 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
 
   return (
     <div className="catalog">
-
+      <HelloName />
       {!q && <Showcase items={items.filter((it) => !it.soldOut)} />}
 
       <div className="cat-head">

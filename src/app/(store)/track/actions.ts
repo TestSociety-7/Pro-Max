@@ -2,9 +2,9 @@
 
 import { headers } from "next/headers";
 import { createHash } from "node:crypto";
-import { rateLimited, tokensForPhone } from "@/lib/ops";
+import { nameForPhone, rateLimited, tokensForPhone } from "@/lib/ops";
 
-export type LookupState = { message?: string; found?: { t: string; ref: string }[] };
+export type LookupState = { message?: string; found?: { t: string; ref: string }[]; name?: string };
 
 async function ipKey() {
   const h = await headers();
@@ -20,7 +20,7 @@ export async function lookupOrder(_prev: LookupState, fd: FormData): Promise<Loo
   try {
     const found = await tokensForPhone(phone);
     if (!found.length) return { message: "لم نجد طلبات بهذا الرقم. تأكد منه وحاول مجدداً." };
-    return { found };
+    return { found, name: await nameForPhone(phone).catch(() => "") };
   } catch (e) {
     console.error("lookupOrder", e);
     return { message: "تعذّر البحث الآن. حاول بعد قليل." };

@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { lookupOrder, type LookupState } from "./actions";
-import { forgetOrder, rememberOrder, savedOrders } from "../customer";
+import { customerName, forgetOrder, rememberName, rememberOrder, savedOrders } from "../customer";
 import { MiniProgress, OrderStage, type StagePic } from "../OrderStage";
 
 export function LookupForm() {
@@ -12,12 +12,14 @@ export function LookupForm() {
     const f = state.found;
     if (!f?.length) return;
     [...f].reverse().forEach((o) => rememberOrder(o));
+    // the customer is recognised on this phone from now on (greeting with their name)
+    if (state.name && !customerName()) rememberName(state.name);
     if (f.length === 1) window.location.href = `/track/${f[0].t}`;
     else {
       window.scrollTo({ top: 0 });
       window.location.reload();
     }
-  }, [state.found]);
+  }, [state.found, state.name]);
   return (
     <form
       action={action}
