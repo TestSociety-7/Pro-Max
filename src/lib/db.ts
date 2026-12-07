@@ -15,6 +15,7 @@ import {
   DEFAULT_BUNDLE,
   type BundleContent,
   cleanCustomProducts,
+  withBuiltins,
   type CustomProduct,
   MEDIA_ID,
 } from "./content";
@@ -380,7 +381,7 @@ export async function saveRack(r: RackContent) {
   await writeContent("rack", r);
 }
 export async function getCustomProducts(): Promise<CustomProduct[]> {
-  return cleanCustomProducts(await readContent("products"));
+  return withBuiltins(cleanCustomProducts(await readContent("products")));
 }
 export async function saveCustomProducts(list: CustomProduct[]) {
   await writeContent("products", cleanCustomProducts(list));

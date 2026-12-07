@@ -1,7 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
-import { customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
+import { VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogItem } from "./catalog";
@@ -10,7 +10,7 @@ import { OrderForm } from "./OrderForm";
 import { RevealController, StickyOrder } from "./client";
 import { ZoomStage } from "./ZoomStage";
 import { ProductStage } from "./stage/ProductStage";
-import { RackUnfold, SaladCut } from "./stage/ScrollScenes";
+import { RackUnfold, SaladCut, VacuumClean } from "./stage/ScrollScenes";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
 import { MiniProduct, ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
@@ -153,14 +153,19 @@ export default async function Home() {
       .map((v) => <MiniProduct key={v.x.id} item={v.x.id} name={v.x.name} price={v.price} note={v.note} img={v.photos[0].thumb} open={v.open} photo />);
 
   // the home page: every product as a card (person 2026-12-06, many products coming)
+  const isVac = (id: string) => id === VACUUM_ID;
+  const VAC_CUT = "/product/vacuum/cut-700.webp";
+  const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: isVac(v.x.id) ? VAC_CUT : v.photos[0].thumb, cut: isVac(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder });
   const catalogItems: CatalogItem[] = [
+    // the new vacuum cleaner is shown first (person 2026-12-07)
+    ...extraViews.filter((v) => isVac(v.x.id)).map(extraItem),
     ...(showRack
       ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: rack.includesDelivery ? "شامل التوصيل" : "", badge: rack.badge.trim(), img: "/product/rack/cut-open-700.webp", cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder }]
       : []),
     ...(dbError
       ? []
       : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: heroOffer?.includesDelivery ? "شامل التوصيل" : "", badge: heroOffer ? heroOffer.badge.trim() || heroOffer.title : "", img: "/product/cut-black-700.webp", cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer }]),
-    ...extraViews.map((v) => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: v.photos[0].thumb, cut: false, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder })),
+    ...extraViews.filter((v) => !isVac(v.x.id)).map(extraItem),
   ];
   // «سلتي»: what the cart needs to price each product on the phone (same rule as the server)
   const cartInfo: CartInfo = {
@@ -171,7 +176,7 @@ export default async function Home() {
     products: {
       ...(showRack ? { rack: { name: rack.name, img: "/product/rack/cut-open-700.webp", cut: true, priceCents: toCents(rack.price), incl: rack.includesDelivery, inclAll: rack.includesDelivery, max: rack.maxPerOrder, orderable: rackOpen, colors: [] } } : {}),
       ...(dbError ? {} : { salad: { name: product.name, img: "/product/cut-black-700.webp", cut: true, priceCents: toCents(product.price), incl: settings.priceIncludesDelivery, inclAll: false, max: product.maxPerOrder, orderable: saladOpen, colors: product.colors.filter((c) => c.available).map((c) => ({ key: c.key, label: c.label })) } }),
-      ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: v.photos[0].thumb, cut: false, priceCents: toCents(v.x.price), incl: v.x.includesDelivery, inclAll: v.x.includesDelivery, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
+      ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: isVac(v.x.id) ? VAC_CUT : v.photos[0].thumb, cut: isVac(v.x.id), priceCents: toCents(v.x.price), incl: v.x.includesDelivery, inclAll: v.x.includesDelivery, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
     },
   };
 
@@ -218,9 +223,10 @@ export default async function Home() {
           tabs={
             showRack || extraViews.length
               ? [
+                  ...extraViews.filter((v) => isVac(v.x.id)).map((v) => ({ key: v.x.id, label: "المكنسة", img: VAC_CUT })),
                   ...(showRack ? [{ key: "rack", label: "منشر الغسيل", img: "/product/rack/cut-open-700.webp" }] : []),
                   { key: "salad", label: "ماكنة السلطة", img: "/product/cut-black-700.webp" },
-                  ...extraViews.map((v) => ({ key: v.x.id, label: v.x.name, img: v.photos[0].thumb, photo: true })),
+                  ...extraViews.filter((v) => !isVac(v.x.id)).map((v) => ({ key: v.x.id, label: v.x.name, img: v.photos[0].thumb, photo: true })),
                 ]
               : []
           }
@@ -228,11 +234,15 @@ export default async function Home() {
             extraViews.map((v) => [
               v.x.id,
               <>
-                <section className="hero hero-rack" aria-labelledby={`x-hero-${v.x.id}`}>
+                <section className={isVac(v.x.id) ? "hero hero-vacuum" : "hero hero-rack"} aria-labelledby={`x-hero-${v.x.id}`}>
                   <div className="hero-stage">
+                    {isVac(v.x.id) ? (
+                      <ProductStage kind="vacuum" colors={[]} accent={accent} name={v.x.name} />
+                    ) : (
                     <ZoomStage target=".rack-flip">
                       <PhotoStage name={v.x.name} photos={v.photos} eager />
                     </ZoomStage>
+                    )}
                   </div>
                   <div className="hero-copy">
                     <p className="eyebrow">
@@ -266,7 +276,21 @@ export default async function Home() {
                     {v.x.availability === "sold_out" && <p className="stock-note">نفدت الكمية حالياً.</p>}
                   </div>
                 </section>
+                {isVac(v.x.id) && <VacuumClean accent={accent} />}
                 <ExtraSection id={v.x.id} name={v.x.name} featuresTitle={v.x.featuresTitle} features={v.x.features} photos={v.photos} />
+                {isVac(v.x.id) && (
+                  <section className="gallery salad-videos vac-video" aria-labelledby="vac-video-title">
+                    <div className="gallery-copy" data-reveal>
+                      <p className="eyebrow">شاهد بالفيديو</p>
+                      <h2 id="vac-video-title">المكنسة على الطبيعة.</h2>
+                    </div>
+                    <div className="sv-grid">
+                      <figure className="sv-card" data-reveal>
+                        <video className="sv-video" src="/product/vacuum/video.mp4" poster="/product/vacuum/video-poster.webp" controls playsInline preload="none" width={352} height={624} aria-label={`فيديو ${v.x.name}`} />
+                      </figure>
+                    </div>
+                  </section>
+                )}
                 {showRack && <MiniProduct item="rack" name={rack.name} price={rackPrice} note={[rack.includesDelivery ? "مع التوصيل" : "", rack.badge.trim()].filter(Boolean).join(" · ")} img="/product/rack/open-720.webp" open={rackOpen} />}
                 <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
                 {extraMinis(v.x.id)}

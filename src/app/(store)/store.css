@@ -4217,3 +4217,8 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 @keyframes truck-bob { to { transform: translateY(-1.5px); } }
 @keyframes truck-puff { 0% { transform: translate(0, 0) scale(.4); opacity: .9; } 100% { transform: translate(16px, -6px) scale(1.6); opacity: 0; } }
 .btn.is-truck:disabled, .btn.is-truck[aria-busy="true"] { opacity: 1; }
+
+/* ---- vacuum cleaner page ---- */
+.ss-vacuum { height: 280svh; }
+.stage-vacuum .poster-back { display: none; }
+.vac-video .sv-grid { grid-template-columns: minmax(0, 360px); justify-content: center; }

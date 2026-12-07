@@ -822,3 +822,216 @@ export function createSaladScene(o: {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Vacuum: it glides over the rug and the crumbs fly up the tube into the clear
+// tank; then the 2500W ring lights up and the tools orbit it.
+// ---------------------------------------------------------------------------
+
+function textTexture(text: string, color: string) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 160;
+  const g = c.getContext("2d")!;
+  g.font = "900 120px system-ui, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.shadowColor = color;
+  g.shadowBlur = 30;
+  g.fillStyle = color;
+  g.fillText(text, 256, 84);
+  g.shadowBlur = 0;
+  g.fillStyle = "#fff";
+  g.globalAlpha = 0.85;
+  g.fillText(text, 256, 84);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+export function createVacuumScene(o: { canvas: HTMLCanvasElement; container: HTMLElement; accent: string; onReady(): void }): ScrollHandle {
+  const b = base(o.canvas, o.container, o.accent);
+  const { scene, camera, renderer } = b;
+
+  // rug
+  const rug = new Mesh(new CircleGeometry(2.3, 72), new MeshStandardMaterial({ color: 0x3b312a, roughness: 1, metalness: 0 }));
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.y = 0.012;
+  rug.scale.set(1.25, 0.75, 1);
+  scene.add(rug);
+
+  // the vacuum (owner's cut-out photo)
+  const H = 3.2;
+  const ASPECT = 322 / 1273;
+  const W = H * ASPECT;
+  const tex = new TextureLoader().load("/product/vacuum/cut-700.webp", () => requestAnimationFrame(() => o.onReady()));
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const vac = new Group();
+  const card = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+  card.position.y = H / 2;
+  vac.add(card);
+  const sh = new Mesh(
+    new PlaneGeometry(W * 1.6, 0.45),
+    new MeshBasicMaterial({ map: radialTexture("rgba(0,0,0,0.6)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }),
+  );
+  sh.rotation.x = -Math.PI / 2;
+  sh.position.y = 0.02;
+  vac.add(sh);
+  scene.add(vac);
+  const onCard = (u: number, v: number, out: Vector3) => out.set(-W / 2 + u * W, v * H, 0.04).applyMatrix4(vac.matrixWorld);
+
+  // crumbs on the rug
+  const N = 46;
+  const crumbGeo = new BoxGeometry(0.045, 0.03, 0.04);
+  const crumbs = new InstancedMesh(crumbGeo, new MeshStandardMaterial({ color: 0xe0c08f, roughness: 0.8 }), N);
+  const seeds = Array.from({ length: N }, (_, i) => ({
+    x: -0.95 + (i / (N - 1)) * 1.9 + MathUtils.randFloatSpread(0.06),
+    z: MathUtils.randFloat(-0.05, 0.3),
+    r: new Vector3(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU),
+    s: MathUtils.randFloat(0.7, 1.4),
+  }));
+  scene.add(crumbs);
+  // what has reached the tank
+  const tank = new InstancedMesh(crumbGeo, new MeshStandardMaterial({ color: 0xa08055, roughness: 0.9 }), N);
+  scene.add(tank);
+
+  // 2500W ring + label
+  const ringMat = new MeshBasicMaterial({ color: b.accent, toneMapped: false, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false });
+  const ring = new Mesh(new TorusGeometry(0.9, 0.02, 10, 140), ringMat);
+  ring.rotation.x = Math.PI / 2;
+  scene.add(ring);
+  const ring2 = new Mesh(new TorusGeometry(1.25, 0.01, 8, 140), ringMat);
+  ring2.rotation.x = Math.PI / 2;
+  scene.add(ring2);
+  const label = new Mesh(
+    new PlaneGeometry(1.6, 0.5),
+    new MeshBasicMaterial({ map: textTexture("2500W", "#ff5a2a"), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
+  );
+  scene.add(label);
+
+  // the tools that come in the box
+  const black = new MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.45, metalness: 0.2 });
+  const red = new MeshStandardMaterial({ color: 0xd42a2a, roughness: 0.35 });
+  const tools: Group[] = [];
+  {
+    const brush = new Group();
+    const neck = new Mesh(new CylinderGeometry(0.06, 0.06, 0.22, 20), black);
+    neck.position.y = 0.12;
+    const head = new Mesh(new BoxGeometry(0.3, 0.1, 0.12), black);
+    const btn = new Mesh(new BoxGeometry(0.05, 0.035, 0.03), red);
+    btn.position.set(0, 0.16, 0.06);
+    brush.add(neck, head, btn);
+    const crevice = new Group();
+    const cn = new Mesh(new CylinderGeometry(0.055, 0.05, 0.16, 20), black);
+    cn.position.y = 0.26;
+    const blade = new Mesh(new BoxGeometry(0.09, 0.45, 0.04), black);
+    blade.position.y = -0.04;
+    crevice.add(cn, blade);
+    const holder = new Group();
+    const back = new Mesh(new BoxGeometry(0.34, 0.08, 0.03), black);
+    holder.add(back);
+    for (let i = 0; i < 3; i++) {
+      const clip = new Mesh(new BoxGeometry(0.07, 0.07, 0.07), black);
+      clip.position.set(-0.11 + i * 0.11, 0, 0.05);
+      holder.add(clip);
+    }
+    tools.push(brush, crevice, holder);
+    for (const t of tools) {
+      t.scale.setScalar(0);
+      scene.add(t);
+    }
+  }
+
+  let target = 0;
+  let p = 0;
+  const tmp = new Object3D();
+  const a = new Vector3();
+  const bpt = new Vector3();
+  const mouth = new Vector3();
+  b.setTick((dt, t) => {
+    p += (target - p) * Math.min(1, dt * 6);
+
+    // 1. glide over the rug (left to right), leaning like in use
+    const glide = ease(span(p, 0.04, 0.56));
+    const back = ease(span(p, 0.6, 0.74));
+    const vx = MathUtils.lerp(-0.95, 0.95, glide) * (1 - back);
+    vac.position.set(vx, 0, 0);
+    vac.rotation.z = (glide > 0 && glide < 1 ? -0.1 : -0.1 * (1 - back)) + Math.sin(t * 3) * 0.006;
+    vac.updateMatrixWorld();
+    onCard(0.5, 0.04, mouth);
+
+    // 2. crumbs fly into the nozzle, up the tube, into the tank
+    let inTank = 0;
+    seeds.forEach((sd, i) => {
+      // driven by how far it has travelled, so crumbs stay in the tank on the way back
+      const s = clamp01((MathUtils.lerp(-0.95, 0.95, glide) - sd.x + 0.32) / 0.42);
+      if (s <= 0) {
+        tmp.position.set(sd.x, 0.03, sd.z);
+        tmp.rotation.set(sd.r.x, sd.r.y, sd.r.z);
+        tmp.scale.setScalar(sd.s);
+      } else if (s < 1) {
+        if (s < 0.3) {
+          const k = s / 0.3;
+          a.set(sd.x, 0.03, sd.z);
+          tmp.position.lerpVectors(a, mouth, ease(k));
+          tmp.position.y += Math.sin(k * Math.PI) * 0.12;
+        } else {
+          const k = (s - 0.3) / 0.7;
+          onCard(0.5, 0.06 + k * 0.6, bpt);
+          tmp.position.copy(bpt);
+          tmp.position.x += Math.sin(k * 30 + i) * 0.03;
+        }
+        tmp.rotation.set(sd.r.x + s * 20, sd.r.y + s * 14, 0);
+        tmp.scale.setScalar(sd.s * 0.8);
+      } else {
+        tmp.scale.setScalar(0);
+        inTank++;
+      }
+      tmp.updateMatrix();
+      crumbs.setMatrixAt(i, tmp.matrix);
+    });
+    crumbs.instanceMatrix.needsUpdate = true;
+    // the clear tank fills from the bottom (both sides of the red handle)
+    for (let i = 0; i < N; i++) {
+      if (i < inTank) {
+        const row = Math.floor(i / 3);
+        onCard(0.64 + ((i % 3) - 1) * 0.03, 0.645 + row * 0.009, tmp.position);
+        tmp.position.z += 0.01;
+        tmp.rotation.set(i, i * 2, 0);
+        tmp.scale.setScalar(0.45);
+      } else tmp.scale.setScalar(0);
+      tmp.updateMatrix();
+      tank.setMatrixAt(i, tmp.matrix);
+    }
+    tank.instanceMatrix.needsUpdate = true;
+
+    // 3. power ring and tools
+    const power = ease(span(p, 0.76, 0.9));
+    ringMat.opacity = power * (0.65 + Math.sin(t * 4) * 0.25);
+    ring.position.set(vx, 0.06, 0);
+    ring2.position.set(vx, 0.06, 0);
+    ring.scale.setScalar(0.7 + power * 0.3 + Math.sin(t * 2) * 0.03);
+    ring2.scale.setScalar(0.6 + power * 0.4);
+    const lm = label.material as MeshBasicMaterial;
+    lm.opacity = power;
+    label.position.set(vx, H + 0.25 + (1 - power) * 0.3, 0.1);
+    tools.forEach((tool, i) => {
+      const ang = (i / tools.length) * TAU + t * 0.5;
+      tool.position.set(vx + Math.sin(ang) * 1.05, 1.1 + i * 0.35 + Math.sin(t + i) * 0.06, Math.cos(ang) * 0.6);
+      tool.rotation.set(0.3, t * 0.8 + i, 0.2);
+      tool.scale.setScalar(power * 1.7);
+    });
+
+    const dist = b.distanceFor(1.38, 1.85);
+    camera.position.set(Math.sin(t * 0.2) * 0.15, 1.75 + dist * 0.16, dist);
+    camera.lookAt(0, 1.55, 0);
+  });
+
+  return {
+    setProgress(v) {
+      target = clamp01(v);
+    },
+    dispose: b.dispose,
+  };
+}

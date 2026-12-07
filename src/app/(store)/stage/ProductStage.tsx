@@ -9,6 +9,8 @@ const CUTS: Record<string, { src: string; srcHi: string; aspect: number }> = {
   black: { src: "/product/cut-black-700.webp", srcHi: "/product/cut-black.webp", aspect: 776 / 1400 },
   beige: { src: "/product/cut-beige-700.webp", srcHi: "/product/cut-beige.webp", aspect: 809 / 1400 },
 };
+// the vacuum cleaner (owner's photo, background removed)
+const VACUUM = { key: "red", src: "/product/vacuum/cut-700.webp", srcHi: "/product/vacuum/cut-1400.webp", aspect: 322 / 1273 };
 
 type Swatch = { key: string; label: string; available: boolean };
 
@@ -26,7 +28,8 @@ function webglAvailable() {
  * WebGL, and is what reduced-motion users keep). When the browser can, the
  * real-time 3D turntable loads on top of it.
  */
-export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accent: string; name: string }) {
+export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" }) {
+  const vac = kind === "vacuum";
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<StageHandle | null>(null);
@@ -44,13 +47,15 @@ export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accen
 
     let disposed = false;
     const hi = window.devicePixelRatio * el.clientHeight > 1100;
-    const stageColors = colors
-      .filter((c) => CUTS[c.key])
-      .map((c) => ({ key: c.key, src: hi ? CUTS[c.key].srcHi : CUTS[c.key].src, aspect: CUTS[c.key].aspect }));
+    const stageColors = vac
+      ? [{ key: VACUUM.key, src: hi ? VACUUM.srcHi : VACUUM.src, aspect: VACUUM.aspect }]
+      : colors
+          .filter((c) => CUTS[c.key])
+          .map((c) => ({ key: c.key, src: hi ? CUTS[c.key].srcHi : CUTS[c.key].src, aspect: CUTS[c.key].aspect }));
 
     import("./scene")
       .then(({ createStage }) =>
-        createStage({ canvas: cv, container: el, colors: stageColors, accent, onReady: () => !disposed && setLive(true) }),
+        createStage({ canvas: cv, container: el, colors: stageColors, accent, kind, onReady: () => !disposed && setLive(true) }),
       )
       .then((h) => {
         if (disposed) h.dispose();
@@ -68,7 +73,7 @@ export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accen
       setActive(k);
       handle.current?.focus(k);
     };
-    window.addEventListener("promax:color", onColor);
+    if (!vac) window.addEventListener("promax:color", onColor);
     const onZoom = (e: Event) => setZoomed(Number((e as CustomEvent).detail) > 1.02);
     el.addEventListener("stage:zoom", onZoom);
 
@@ -84,7 +89,13 @@ export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accen
   }, []);
 
   return (
-    <div className={`stage${live ? " is-live" : ""}`} ref={wrap}>
+    <div className={`stage${live ? " is-live" : ""}${vac ? " stage-vacuum" : ""}`} ref={wrap}>
+      {vac ? (
+        <div className="stage-poster" aria-hidden={live}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="poster-front" src={VACUUM.src} alt={name} width={177} height={700} fetchPriority="high" />
+        </div>
+      ) : (
       <div className="stage-poster" aria-hidden={live}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="poster-back" src={CUTS.beige.src} alt="" width={404} height={700} fetchPriority="high" />
@@ -98,8 +109,10 @@ export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accen
           fetchPriority="high"
         />
       </div>
+      )}
       <canvas ref={canvas} className="stage-canvas" aria-hidden="true" />
       <div className="stage-ui">
+        {!vac && (
         <div className="stage-swatches" role="radiogroup" aria-label="اختر اللون">
           {colors.map((c) => (
             <button
@@ -115,6 +128,7 @@ export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accen
             </button>
           ))}
         </div>
+        )}
         {live && <p className="stage-hint">اسحب لتدوير المنصّة</p>}
       </div>
       {live && (

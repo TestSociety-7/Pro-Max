@@ -430,6 +430,9 @@ export type CustomProduct = {
 export const MAX_CUSTOM_PRODUCTS = 12;
 export const MAX_PRODUCT_IMAGES = 8;
 export const MEDIA_ID = /^[a-z0-9]{8,40}$/;
+/** Photos shipped with the site (built-in products), e.g. /product/vacuum/studio-720.webp */
+const STATIC_IMG = /^\/product\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/;
+const imgId = (v: unknown): v is string => typeof v === "string" && (MEDIA_ID.test(v) || STATIC_IMG.test(v));
 
 export function newCustomProduct(): CustomProduct {
   return {
@@ -455,8 +458,8 @@ function cleanImages(raw: unknown): ProductImage[] {
   for (const r of raw) {
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;
-    if (typeof o.full !== "string" || !MEDIA_ID.test(o.full)) continue;
-    const thumb = typeof o.thumb === "string" && MEDIA_ID.test(o.thumb) ? o.thumb : o.full;
+    if (!imgId(o.full)) continue;
+    const thumb = imgId(o.thumb) ? o.thumb : o.full;
     const w = Math.round(Number(o.w));
     const h = Math.round(Number(o.h));
     out.push({ full: o.full, thumb, w: w > 0 && w < 10000 ? w : 1000, h: h > 0 && h < 10000 ? h : 1000 });
@@ -485,7 +488,44 @@ export function cleanCustomProducts(raw: unknown): CustomProduct[] {
   return out;
 }
 
-export const mediaUrl = (id: string) => `/media/${id}`;
+export const mediaUrl = (id: string) => (id.startsWith("/") ? id : `/media/${id}`);
+
+/**
+ * The Pro Max 2500W vacuum cleaner (person 2026-12-07): shipped with the site like
+ * the rack, but stored and edited like a product added from the admin. Shown first.
+ */
+export const VACUUM_ID = "vacuum";
+const vimg = (n: string, w: number, h: number): ProductImage => ({ full: `/product/vacuum/${n}-1122.webp`, thumb: `/product/vacuum/${n}-720.webp`, w, h });
+export const BUILTIN_VACUUM: CustomProduct = {
+  id: VACUUM_ID,
+  enabled: true,
+  name: "مكنسة كهربائية Pro Max 2500W",
+  whatsappTitle: "مكنسة كهربائية",
+  price: 270,
+  includesDelivery: true,
+  badge: "عرض لفترة محدودة",
+  availability: "in_stock",
+  maxPerOrder: 3,
+  intro: "قوة شفط عالية 2500 واط، تشغيل بزر واحد، وتتحوّل لمكنسة يدوية للكنب والزوايا.",
+  featuresTitle: "المميزات:",
+  features: [
+    "⚡ قوة 2500 واط وشفط عالي",
+    "🔘 تشغيل بزر واحد",
+    "🫙 خزان غبار شفاف سهل التفريغ",
+    "🛋️ تتحوّل لمكنسة يدوية للكنب والسيارة",
+    "🧹 فرشاة أرضيات + فرشاة للكنب + رأس للزوايا",
+    "🧲 حامل للحائط لتعليقها بسهولة",
+  ],
+  images: [vimg("studio", 1122, 1402), vimg("poster", 1122, 1402), vimg("carpet", 1122, 1402), vimg("handheld", 1122, 1402), vimg("home", 1122, 1402), vimg("crevice", 1122, 1402)],
+};
+
+/** The stored list, with the built-in vacuum first when the admin has not saved it yet. */
+export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
+  const i = list.findIndex((p) => p.id === VACUUM_ID);
+  if (i < 0) return [BUILTIN_VACUUM, ...list];
+  const v = list[i].images.length ? list[i] : { ...list[i], images: BUILTIN_VACUUM.images };
+  return [v, ...list.filter((_, k) => k !== i)];
+}
 
 export function customOrderable(p: CustomProduct, s: StoreSettings): boolean {
   return p.enabled && p.availability === "in_stock" && p.price > 0 && !!p.name.trim() && isValidCurrency(s.currencyCode);

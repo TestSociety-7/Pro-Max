@@ -217,3 +217,62 @@ export function SaladCut({ accent, color }: { accent: string; color: string }) {
     </section>
   );
 }
+
+/** The vacuum glides over the rug, crumbs fly up into the clear tank, then 2500W and its tools. */
+export function VacuumClean({ accent }: { accent: string }) {
+  const ok = useCan3D();
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<ScrollHandle | null>(null);
+  const [live, setLive] = useState(false);
+  const [p, setP] = useState(0);
+
+  useEffect(() => {
+    if (!ok || !stage.current || !canvas.current) return;
+    let gone = false;
+    const el = stage.current;
+    const cv = canvas.current;
+    import("./scroll3d")
+      .then(({ createVacuumScene }) => createVacuumScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
+      .then((h) => {
+        if (gone) h.dispose();
+        else handle.current = h;
+      })
+      .catch((e) => console.warn("3D vacuum scene unavailable", e));
+    return () => {
+      gone = true;
+      handle.current?.dispose();
+      handle.current = null;
+    };
+  }, [ok, accent]);
+
+  useScrollProgress(
+    section,
+    (v) => {
+      handle.current?.setProgress(v);
+      setP(Math.round(v * 50) / 50);
+    },
+    ok,
+  );
+
+  if (!ok) return null;
+  return (
+    <section ref={section} className="ss ss-vacuum" aria-label="شاهد المكنسة تنظّف">
+      <div className="ss-sticky">
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}`}>
+          <canvas ref={canvas} aria-hidden="true" />
+        </div>
+        <Steps
+          p={p}
+          steps={[
+            { at: 0, text: "تشفط الأوساخ" },
+            { at: 0.58, text: "خزان شفاف" },
+            { at: 0.76, text: "2500 واط + ملحقات" },
+          ]}
+        />
+        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
+      </div>
+    </section>
+  );
+}

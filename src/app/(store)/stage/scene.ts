@@ -33,6 +33,7 @@ import {
   PMREMGenerator,
   Scene,
   Shape,
+  SphereGeometry,
   SpotLight,
   ShaderMaterial,
   SRGBColorSpace,
@@ -58,6 +59,8 @@ type Opts = {
   container: HTMLElement;
   colors: StageColor[];
   accent: string;
+  /** salad maker (default) or the vacuum: one tall unit with a swirl of light instead of discs */
+  kind?: "salad" | "vacuum";
   onReady(): void;
 };
 
@@ -231,8 +234,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
 
   const shadowTex = radialTexture("rgba(0,0,0,0.75)", "rgba(0,0,0,0)");
   const products: { key: string; holder: Object3D; card: Mesh; mat: ShaderMaterial; shadow: Mesh; show: number; from: number; pour: number }[] = [];
-  const R = 1.18;
-  const H = 3.05;
+  const VAC = o.kind === "vacuum";
+  const R = VAC ? 0 : 1.18;
+  const H = VAC ? 4.3 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -345,6 +349,15 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     }));
     scene.add(mesh);
     veg.push({ mesh, seeds });
+  }
+
+  // ---- vacuum: no discs or slices; a cyclone of light spirals down into the nozzle
+  const swirl = VAC ? new InstancedMesh(new SphereGeometry(0.035, 8, 6), new MeshBasicMaterial({ color: accent, toneMapped: false, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }), 70) : null;
+  const swirlSeeds = Array.from({ length: 70 }, (_, i) => ({ ph: (i / 70) * TAU * 5, off: Math.random(), sp: MathUtils.randFloat(0.12, 0.2), s: MathUtils.randFloat(0.5, 1.3) }));
+  if (VAC) {
+    orbitGroup.visible = false;
+    for (const v of veg) v.mesh.visible = false;
+    scene.add(swirl!);
   }
 
   // ---- interaction state ---------------------------------------------
@@ -502,13 +515,13 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2.5);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2.5);
     const aspect = camera.aspect;
-    const dist = aspect < 0.8 ? 11.5 : 12.2;
+    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : 1);
     camPos.set(
       Math.sin(t * 0.12) * 0.5 + pointer.x * 0.7,
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, 1.75 + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -526,7 +539,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       const wp = p.holder.getWorldPosition(new Vector3());
       p.card.lookAt(camera.position.x, wp.y + H / 2, camera.position.z);
       p.card.rotateY(Math.sin(t * 0.7 + wp.x) * 0.06);
-      const front = MathUtils.clamp((wp.z + R) / (2 * R), 0, 1);
+      const front = R ? MathUtils.clamp((wp.z + R) / (2 * R), 0, 1) : 1;
       p.mat.uniforms.uB.value = 0.42 + 0.58 * front;
       // colour pour in progress
       if (p.pour < 1) {
@@ -555,6 +568,21 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     const ga = Math.PI * 1.15 - t * 0.14;
     grid.position.set(Math.sin(ga) * 3.1, 0.9 + Math.sin(t * 0.8) * 0.12, Math.cos(ga) * 2.2);
     grid.rotation.set(0.5, t * 0.6, 0.2);
+
+    // vacuum cyclone: each spark slides down a tightening spiral into the floor nozzle
+    if (swirl) {
+      swirlSeeds.forEach((q, i) => {
+        const k = (q.off + t * q.sp) % 1; // 0 = top, 1 = at the nozzle
+        const r = 1.5 * (1 - k) + 0.15;
+        const a = q.ph + k * 9 + t * 0.6;
+        tmp.position.set(Math.sin(a) * r, 0.5 + (1 - k) * 4.2, Math.cos(a) * r * 0.8);
+        tmp.rotation.set(0, 0, 0);
+        tmp.scale.setScalar(q.s * (0.4 + Math.sin(k * Math.PI) * 0.9));
+        tmp.updateMatrix();
+        swirl.setMatrixAt(i, tmp.matrix);
+      });
+      swirl.instanceMatrix.needsUpdate = true;
+    }
 
     // drifting slices
     for (const v of veg) {

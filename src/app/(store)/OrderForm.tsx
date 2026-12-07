@@ -307,6 +307,17 @@ export function OrderForm(p: Props) {
     setClientErrors(validateOrder(readForm(formRef.current), opts));
   }
 
+  const pickExtra = (x: (typeof extras)[number], wide: boolean) => (
+    // an odd product left at the end of the grid takes the whole row
+    <label key={x.id} className={`item-option${wide ? " item-wide" : ""}`}>
+      <input type="radio" name="item_pick" value={`x:${x.id}`} checked={extra?.id === x.id} disabled={!x.orderable} onChange={() => pickItem(`x:${x.id}`)} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={x.img} alt="" width={64} height={64} className="item-photo" />
+      <span>{x.name}</span>
+      <small className="item-price">{x.orderable ? `${money(x.priceCents, p.currency)}${x.includesDelivery ? " مع التوصيل" : ""}` : "غير متاح حالياً"}</small>
+    </label>
+  );
+
   if (shown) {
     return (
       <div className="order-success" ref={successRef} tabIndex={-1} role="status" aria-live="polite">
@@ -495,6 +506,8 @@ export function OrderForm(p: Props) {
         <fieldset className="field">
           <legend>اختر المنتج</legend>
           <div className={`item-options${p.bundle ? " n3" : ""}`}>
+            {/* the vacuum cleaner comes first (person 2026-12-07), the other added products last */}
+            {extras.filter((x) => x.id === "vacuum").map((x) => pickExtra(x, false))}
             {p.rack && (
             <label className="item-option">
               <input type="radio" name="item_pick" value="rack" checked={isRack} disabled={!p.rack.orderable} onChange={() => pickItem("rack")} />
@@ -511,16 +524,7 @@ export function OrderForm(p: Props) {
               <span>ماكنة السلطة Pro Max</span>
               <small className="item-price">{p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}</small>
             </label>
-            {extras.map((x, i) => (
-              // an odd product left at the end of the grid takes the whole row
-              <label key={x.id} className={`item-option${i === extras.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 ? " item-wide" : ""}`}>
-                <input type="radio" name="item_pick" value={`x:${x.id}`} checked={extra?.id === x.id} disabled={!x.orderable} onChange={() => pickItem(`x:${x.id}`)} />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={x.img} alt="" width={64} height={64} className="item-photo" />
-                <span>{x.name}</span>
-                <small className="item-price">{x.orderable ? `${money(x.priceCents, p.currency)}${x.includesDelivery ? " مع التوصيل" : ""}` : "غير متاح حالياً"}</small>
-              </label>
-            ))}
+            {extras.filter((x) => x.id !== "vacuum").map((x, i, list) => pickExtra(x, i === list.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 === 1))}
             {p.bundle && (
               <label className="item-option item-bundle">
                 <input type="radio" name="item_pick" value="bundle" checked={isBundle} onChange={() => pickItem("bundle")} />
