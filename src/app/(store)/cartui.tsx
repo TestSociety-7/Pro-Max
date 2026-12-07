@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { cartTotals } from "@/lib/cart";
 import { ADDED, OPEN_CART, addToCart, openCart, removeLine, setLine, useCart } from "./cart";
 import { chooseItem } from "./rack";
+import { openCheckout } from "./checkout";
 import { useSelectedColor } from "./client";
 
 export type CartProduct = {
@@ -99,7 +100,11 @@ export function AddToCart({ k, color = "", max = 10, label = "أضف للسلة"
       className={`${className}${done ? " is-done" : ""}`}
       onClick={(e) => {
         // the salad maker's page passes its chosen colour through data-color
-        addToCart(k, color, 1, max, e.currentTarget.getBoundingClientRect());
+        // on a product page the product itself lifts off the 3D stage and flies to the cart
+        const stage = e.currentTarget.closest(".hero")?.querySelector(".hero-stage");
+        const sr = stage?.getBoundingClientRect();
+        const from = sr && sr.bottom > 80 ? new DOMRect(sr.left + sr.width * 0.3, Math.max(70, sr.top + sr.height * 0.3), sr.width * 0.4, sr.height * 0.4) : e.currentTarget.getBoundingClientRect();
+        addToCart(k, color, 1, max, from);
         setDone(true);
         setTimeout(() => setDone(false), 1400);
       }}
@@ -154,7 +159,7 @@ export function CartLayer({ info }: { info: CartInfo }) {
   const checkout = () => {
     setOpen(false);
     chooseItem("cart");
-    setTimeout(() => document.getElementById("order")?.scrollIntoView({ behavior: "smooth" }), 80);
+    setTimeout(openCheckout, 80);
   };
   const shop = () => {
     setOpen(false);
@@ -295,8 +300,8 @@ function fly(src: string, from: { x: number; y: number }) {
   document.body.appendChild(img);
   const dx = r.left + r.width / 2 - from.x;
   const dy = r.top + r.height / 2 - from.y;
-  img.style.left = `${from.x - 40}px`;
-  img.style.top = `${from.y - 40}px`;
+  img.style.left = `${from.x - 60}px`;
+  img.style.top = `${from.y - 60}px`;
   const a = img.animate(
     [
       { transform: "translate(0,0) scale(0.6) rotateY(0deg)", opacity: 0 },
@@ -307,6 +312,19 @@ function fly(src: string, from: { x: number; y: number }) {
   );
   a.onfinish = () => {
     img.remove();
+    // a small burst of sparks where it lands
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement("i");
+      s.className = "cart-burst";
+      s.style.left = `${cx}px`;
+      s.style.top = `${cy}px`;
+      document.body.appendChild(s);
+      const ang = (i / 10) * Math.PI * 2;
+      const d = 26 + (i % 3) * 8;
+      s.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px, ${Math.sin(ang) * d}px) scale(0.2)`, opacity: 0 }], { duration: 520, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => s.remove();
+    }
     t.classList.remove("is-hit");
     void t.offsetWidth;
     t.classList.add("is-hit");

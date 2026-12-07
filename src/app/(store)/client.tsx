@@ -61,12 +61,18 @@ export function StickyOrder({ price, open }: { price: string; open: boolean }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     // hidden while the hero button, the "buy also" card or the order form is on screen
-    const els = [...document.querySelectorAll("#hero-cta, #order, .mini-wrap")];
-    if (!els.length || !("IntersectionObserver" in window)) return;
+    // shown only once the hero's buttons have scrolled up out of view, so it never covers the product
+    const cta = document.querySelector("#hero-cta");
+    const els = [...document.querySelectorAll("#hero-cta, .mini-wrap")];
+    if (!cta || !("IntersectionObserver" in window)) return;
     const seen = new Map<Element, boolean>();
+    let passed = false;
     const io = new IntersectionObserver((entries) => {
-      for (const e of entries) seen.set(e.target, e.isIntersecting);
-      setShow(!els.some((el) => seen.get(el)));
+      for (const e of entries) {
+        seen.set(e.target, e.isIntersecting);
+        if (e.target === cta) passed = !e.isIntersecting && e.boundingClientRect.top < 0;
+      }
+      setShow(passed && !els.some((el) => seen.get(el)));
     });
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();

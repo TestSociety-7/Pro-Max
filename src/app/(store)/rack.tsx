@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useTilt } from "./offers";
 import { onOpenProduct } from "./catalog";
+import { closeCheckout, openCheckout } from "./checkout";
 
 /** Tells the app bar which page is on screen ("home" or a product). */
 export const VIEW_EVENT = "promax:view";
@@ -222,22 +223,36 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
   useEffect(() => onOpenProduct((k) => valid(k) && pickRef.current(k)), []); // eslint-disable-line react-hooks/exhaustive-deps
   // a link to #order (top bar, shared links) always shows the order form
   useEffect(() => {
+    const d = document.documentElement;
+    // the order form now opens as a sheet over the page
+    d.dataset.sheetReady = "1";
     const on = () => {
-      if (location.hash === "#order") {
-        document.documentElement.dataset.checkout = "1";
-        requestAnimationFrame(() => document.getElementById("order")?.scrollIntoView());
+      if (location.hash === "#order") openCheckout();
+      else if (d.dataset.sheet) {
+        delete d.dataset.sheet;
       }
     };
     on();
     addEventListener("hashchange", on);
+    addEventListener("popstate", on);
     const click = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest?.('a[href="#order"]');
-      if (a) document.documentElement.dataset.checkout = "1";
+      if (a) {
+        e.preventDefault();
+        openCheckout();
+      }
+      if ((e.target as HTMLElement).closest?.("[data-close-sheet]")) closeCheckout();
     };
-    document.addEventListener("click", click, true);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && d.dataset.sheet && !document.querySelector(".cart-sheet")) closeCheckout();
+    };
+    document.addEventListener("click", click);
+    addEventListener("keydown", key);
     return () => {
       removeEventListener("hashchange", on);
-      document.removeEventListener("click", click, true);
+      removeEventListener("popstate", on);
+      document.removeEventListener("click", click);
+      removeEventListener("keydown", key);
     };
   }, []);
   useEffect(() => {
@@ -300,7 +315,7 @@ export function MiniProduct({ item, name, price, note, img, open, photo = false 
             onClick={(e) => {
               e.preventDefault();
               chooseItem(item);
-              document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
+              openCheckout();
             }}
           >
             اطلب

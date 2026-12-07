@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chooseItem, VIEW_EVENT } from "./rack";
+import { openCheckout } from "./checkout";
 import { InstallCard, useOrderCount } from "./CustomerApp";
 import { useTilt } from "./offers";
 import { addToCart, openCart, useFavs } from "./cart";
@@ -51,7 +52,7 @@ export const FAV_VIEW = "promax:fav-view";
 
 function orderNow(key: string) {
   chooseItem(key);
-  document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
+  openCheckout();
 }
 
 function Stage({ item, big = false }: { item: CatalogItem; big?: boolean }) {
@@ -217,9 +218,6 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
 
       {!q && <Featured items={items.filter((it) => it.price && !it.soldOut).slice(0, 5)} />}
 
-      {!q && <InstallCard home />}
-
-
       <div className="cat-head">
         <div>
           <h2>{q ? "نتائج البحث" : onlyFav ? "المفضلة" : "كل المنتجات"}</h2>
@@ -256,6 +254,8 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
       ) : (
         <p className="cat-empty">{onlyFav ? "لم تضف أي منتج إلى المفضلة بعد. اضغط ♡ على أي منتج." : "لا يوجد منتج بهذا الاسم. جرّب كلمة أخرى."}</p>
       )}
+
+      {!q && <InstallCard home />}
     </div>
   );
 }

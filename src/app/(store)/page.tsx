@@ -10,19 +10,11 @@ import { OrderForm } from "./OrderForm";
 import { ColorShowcase, RevealController, StickyOrder } from "./client";
 import { ProductPicture } from "./ProductPicture";
 import { ProductStage } from "./stage/ProductStage";
-import { DiscRing, Spotlight, type Callout } from "./showcase";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
 import { MiniProduct, ProductPages, RackGallery, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
-import { CallIcon, CashIcon, CheckIcon, PhoneIcon, TruckIcon } from "./icons";
+import { CallIcon, CashIcon, PhoneIcon } from "./icons";
 
-// close-ups on the rack, using the owner's own feature lines
-const RACK_CALLOUTS: Callout[] = [
-  { title: "هيكل ألمنيوم متين", text: "🛠 هيكل ألمنيوم متين.", x: 12, y: 18, zoom: 1.5 },
-  { title: "230 واط", text: "⚡ قدرة تشغيل 230 واط موفّرة للكهرباء.", x: 50, y: 22, zoom: 1.45 },
-  { title: "15 إلى 20 كيلو", text: "👕 يتحمّل من 15 إلى 20 كيلو من الملابس.", x: 45, y: 48, zoom: 1.35 },
-  { title: "داخل وخارج المنزل", text: "🌧 مناسب للاستخدام داخل وخارج المنزل، ومصمم لتحمّل المطر.", x: 50, y: 88, zoom: 1.35 },
-];
 
 /** A shared "?p=rack" link shows the rack's own name and photo in the WhatsApp / social preview. */
 export async function generateMetadata(
@@ -121,13 +113,6 @@ export default async function Home() {
       ? formatMoney(toCents(product.compareAtPrice), settings.currencyCode)
       : "";
   const zones = DELIVERY_ZONES.filter((z) => z.key === "inside" || settings.westBankEnabled).map((z) => ({ key: z.key, label: z.label, feeCents: zoneFee(settings, z.key) }));
-  const feeText = !settings.currencyCode
-    ? ""
-    : "رسوم التوصيل: " +
-      zones.map((z) => `${z.label} ${z.feeCents ? formatMoney(z.feeCents, settings.currencyCode) : "مجاني"}`).join("، ") +
-      (settings.freeDeliveryFrom > 0
-        ? `. مجاني للطلبات من ${formatMoney(toCents(settings.freeDeliveryFrom), settings.currencyCode)}`
-        : "");
   const offerViews: OfferView[] = saladOpen
     ? liveOffers(offers).map((o) => ({
         id: o.id,
@@ -331,14 +316,6 @@ export default async function Home() {
           </a>
         </section>
 
-        <Spotlight
-          wide
-          src="/product/rack/cut-open-1400.webp"
-          alt={`${rack.name} من قريب`}
-          eyebrow="من قريب"
-          title={rack.outro || rack.name}
-          callouts={RACK_CALLOUTS}
-        />
 
         <RackSection r={rackView} />
 
@@ -426,14 +403,12 @@ export default async function Home() {
 
         {bundleView && <BundleSection b={bundleView} currency={settings.currencyCode} />}
 
-        <Spotlight src="/product/cut-black.webp" alt={`${product.name} باللون الأسود من قريب`} />
 
         {/* 3. Cinematic presentation */}
         <section className="gallery" aria-labelledby="gallery-title">
           <div className="gallery-copy" data-reveal>
             <p className="eyebrow">لونان مميزان</p>
             <h2 id="gallery-title">اختر لون مطبخك.</h2>
-            <p className="gallery-text">صورتان حقيقيتان للجهاز مع الأقراص الأربعة وشبكة التقطيع. اختر اللون لتراه.</p>
           </div>
           <div data-reveal>
             <ColorShowcase
@@ -464,7 +439,6 @@ export default async function Home() {
           </div>
         </section>
 
-        <DiscRing />
 
           {product.faqs.length > 0 && (
             <section className="trust" aria-labelledby="faq-title"><div className="faq" data-reveal>
@@ -485,66 +459,22 @@ export default async function Home() {
           }
         />
 
-        {/* 4. Delivery & COD */}
-        <section className="delivery" id="delivery" aria-labelledby="delivery-title">
-          <div data-reveal>
-            <p className="eyebrow">التوصيل والدفع</p>
-            <h2 id="delivery-title">اطلب الآن، وادفع عند الاستلام.</h2>
-          </div>
-          <ol className="steps">
-            <li data-reveal>
-              <span className="step-icon">
-                <CheckIcon />
-              </span>
-              <h3>اطلب في دقيقة</h3>
-              <p>اكتب اسمك ورقمك وعنوانك فقط. بدون حساب وبدون بطاقة.</p>
-            </li>
-            <li data-reveal style={{ ["--d" as string]: "80ms" }}>
-              <span className="step-icon">
-                <CallIcon />
-              </span>
-              <h3>نتصل لتأكيد الطلب</h3>
-              <p>نراجع معك اللون والكمية والعنوان قبل الشحن.</p>
-            </li>
-            <li data-reveal style={{ ["--d" as string]: "160ms" }}>
-              <span className="step-icon">
-                <TruckIcon />
-              </span>
-              <h3>التوصيل</h3>
-              <p>
-                {settings.deliveryEstimate ? `خلال ${settings.deliveryEstimate}.` : "نخبرك بموعد التوصيل عند التأكيد."}
-                {settings.serviceArea && <> نوصّل إلى: {settings.serviceArea}.</>}
-              </p>
-            </li>
-            <li data-reveal style={{ ["--d" as string]: "240ms" }}>
-              <span className="step-icon">
-                <CashIcon />
-              </span>
-              <h3>ادفع نقداً عند الاستلام</h3>
-              <p>{feeText ? (feeText.endsWith(".") ? feeText : `${feeText}.`) : "تُحدَّد رسوم التوصيل عند تأكيد الطلب."}</p>
-            </li>
-          </ol>
-        </section>
 
 
         {/* 6. Order */}
-        <section className="order" id="order" aria-labelledby="order-title">
-          <div className="order-intro">
-            <p className="eyebrow">اطلب الآن</p>
-            <h2 id="order-title">أكمل طلبك</h2>
-            <ul className="order-points">
-              <li>
-                <CheckIcon /> الدفع نقداً عند الاستلام
-              </li>
-              <li>
-                <CheckIcon /> نتصل بك لتأكيد الطلب قبل الشحن
-              </li>
-              {settings.deliveryEstimate && (
-                <li>
-                  <CheckIcon /> التوصيل خلال {settings.deliveryEstimate}
-                </li>
-              )}
-            </ul>
+        <div className="order-bg" data-close-sheet aria-hidden />
+        <section className="order" id="order" aria-labelledby="order-title" role="dialog">
+          <div className="order-head">
+            <span className="oh-grip" aria-hidden />
+            <div>
+              <h2 id="order-title" tabIndex={-1}>أكمل طلبك</h2>
+              <p className="oh-points">
+                <CashIcon /> الدفع عند الاستلام <span aria-hidden>·</span> <CallIcon /> نتصل لتأكيد الطلب
+              </p>
+            </div>
+            <button type="button" className="oh-close" data-close-sheet aria-label="إغلاق">
+              ×
+            </button>
           </div>
           <div className="order-card">
             {dbError ? (

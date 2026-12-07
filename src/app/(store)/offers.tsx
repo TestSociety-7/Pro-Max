@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { openCheckout } from "./checkout";
 
 export type OfferView = {
   id: string;
@@ -126,7 +127,7 @@ function OfferCard({ o, currency, featured }: { o: OfferView; currency: string; 
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a")) return;
         chooseOffer(o.id);
-        document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
+        openCheckout();
       }}
       className={`offer3d${featured ? " featured" : ""}${o.theme === "blackfriday" ? " bf" : ""}`} data-reveal>
       <div className="offer3d-inner">
@@ -217,7 +218,7 @@ export function BundleSection({ b, currency }: { b: BundleView; currency: string
   const ref = useTilt<HTMLElement>();
   const pick = () => {
     window.dispatchEvent(new CustomEvent("promax:item", { detail: "bundle" }));
-    document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
+    openCheckout();
   };
   return (
     <section className="offers" aria-labelledby="bundle-title">
