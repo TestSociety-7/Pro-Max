@@ -3957,3 +3957,11 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 }
 .hx-item { bottom: 15%; }
 .hx-platform { bottom: 3%; }
+@media (max-width: 759px) {
+  .page-view .offer3d { margin-top: 10px; }
+  .page-view .offer3d-ribbon { top: -11px; bottom: auto; inset-inline-end: 14px; inset-inline-start: auto; left: auto; transform: none; translate: none; }
+}
+@media (max-width: 759px) {
+  .page-view .offer3d-ribbon { top: 12px; inset-inline-start: 14px; inset-inline-end: auto; }
+  .page-view .offer3d-copy { padding-top: 30px; }
+}
