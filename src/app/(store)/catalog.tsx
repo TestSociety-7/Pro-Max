@@ -256,7 +256,7 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
   return (
     <div className="catalog">
 
-      {!q && <Showcase items={items.filter((it) => !it.soldOut).slice(0, 7)} />}
+      {!q && <Showcase items={items.filter((it) => !it.soldOut)} />}
 
       <div className="cat-head">
         <div>
