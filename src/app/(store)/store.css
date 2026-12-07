@@ -4299,8 +4299,8 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .hh-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 .hh-pin .hello-name { grid-row: 1; margin: 0 0 6px; max-width: 100%; }
 .hh-copy { grid-row: 2; display: grid; justify-items: center; text-align: center; }
-.hh-title { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.3em; font-size: clamp(2.1rem, 10.5vw, 4.6rem); line-height: 1.2; font-weight: 900; letter-spacing: 0; }
-.hh-word { position: relative; display: inline-block; overflow: hidden; padding: 0 0.04em 0.16em; }
+.hh-title { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.3em; font-size: clamp(1.75rem, 8.4vw, 3.8rem); line-height: 1.2; font-weight: 900; letter-spacing: 0; }
+.hh-word { position: relative; display: inline-block; white-space: nowrap; overflow: hidden; padding: 0 0.04em 0.16em; }
 .hh-word > span { display: inline-block; animation: hh-up 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.35s + var(--i) * 0.3s); transition: opacity 0.2s; }
 .hh-word::after { content: ""; position: absolute; inset-inline: 0.04em; bottom: 0.07em; height: 0.07em; min-height: 3px; border-radius: 3px; background: var(--accent); transform-origin: 100% 50%; animation: hh-line 0.6s var(--ease) both; animation-delay: calc(0.15s + var(--i) * 0.3s); }
 .hh.is-live .hh-word > span { color: color-mix(in srgb, var(--accent) calc(var(--w, 0) * 100%), var(--hh-ink, #fff)); opacity: calc(0.4 + var(--w, 0) * 0.6); }
@@ -4330,3 +4330,5 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .hh-order { min-height: 46px; white-space: nowrap; }
 @media (min-width: 960px) { .hh-pin { padding-bottom: 30px; } .hh-chip-text strong { font-size: 1rem; } }
 @media (prefers-reduced-motion: reduce) { .hh-word > span, .hh-word::after, .hh-sub, .hh-chip-text { animation: none; } .hh-enter .hh-prod { transition: none; } }
+.hh-part { position: absolute !important; inset: auto !important; left: 50% !important; top: 50% !important; margin: 0 !important; width: min(17vw, 84px) !important; height: auto !important; max-height: none !important; filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.5)) !important; opacity: 0; transition: opacity 0.6s; }
+.hh:not(.is-live) .hh-part { opacity: 0 !important; }

@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 // Home header (person 2026-12-07, ideas 1-6 inspired by bedu.io):
 // 1. the products move with the scroll (and back when scrolling up)
-// 2. «شفط. تجفيف. تقطيع.» appears word by word
+// 2. «بيت أنظف. غسيل أسرع. سلطة أطيب.» appears phrase by phrase (person changed the words)
 // 3. a plain photo shows at once, then turns into the 3D stage
 // 4. the header stays pinned while the product grows and turns
 // 5. the background colour follows the product (black / beige / orange)
@@ -18,9 +18,16 @@ import { HelloName } from "./CustomerApp";
 type Beat = { key: string; word: string; ink: [number, number, number] };
 
 const BEATS: Beat[] = [
-  { key: "vacuum", word: "شفط.", ink: [255, 255, 255] },
-  { key: "rack", word: "تجفيف.", ink: [26, 18, 12] },
-  { key: "salad", word: "تقطيع.", ink: [255, 255, 255] },
+  { key: "vacuum", word: "بيت أنظف.", ink: [255, 255, 255] },
+  { key: "rack", word: "غسيل أسرع.", ink: [26, 18, 12] },
+  { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
+];
+
+// the vacuum's own tools turn around it (person 2026-12-07); cut from the owner's studio photo
+const PARTS = [
+  { src: "/product/vacuum/part-brush.webp", w: 106, h: 143, y: -0.22 },
+  { src: "/product/vacuum/part-crevice.webp", w: 120, h: 190, y: 0.02 },
+  { src: "/product/vacuum/part-bracket.webp", w: 135, h: 188, y: 0.26 },
 ];
 
 const DISCS = [
@@ -140,6 +147,20 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
         if (b.key === "rack") {
           const open = smooth(-0.35, 0.15, d);
           el.style.setProperty("--open", String(open));
+        }
+        if (b.key === "vacuum") {
+          const parts = el.querySelectorAll<HTMLElement>(".hh-part");
+          const R = Math.min(el.clientWidth * 0.36, 230);
+          const spin = reduce ? 0 : time * 0.8;
+          parts.forEach((pt, k) => {
+            const a = spin + (k * Math.PI * 2) / parts.length;
+            const depth = Math.sin(a);
+            const px = Math.cos(a) * R;
+            const py = PARTS[k].y * el.clientHeight + depth * 14;
+            pt.style.transform = `translate(-50%, -50%) translate3d(${px}px, ${py}px, 0) rotate(${Math.cos(a) * 18}deg) scale(${0.78 + depth * 0.22})`;
+            pt.style.zIndex = depth > 0 ? "2" : "0";
+            pt.style.opacity = String(0.55 + (depth + 1) * 0.225);
+          });
         }
         if (b.key === "salad") {
           const spread = smooth(-0.4, -0.02, d);
@@ -339,7 +360,12 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                     <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                   </>
                 ) : (
+                  <>
+                  {PARTS.map((pt) => (
+                    <img key={pt.src} className="hh-part" src={pt.src} alt="" width={pt.w} height={pt.h} loading="lazy" decoding="async" />
+                  ))}
                   <img src="/product/vacuum/cut-700.webp" alt="" width={177} height={700} loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async" />
+                  </>
                 )}
               </button>
             );
