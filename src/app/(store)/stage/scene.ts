@@ -48,6 +48,7 @@ export type StageColor = { key: string; src: string; aspect: number };
 export type StageHandle = {
   focus(key: string): void;
   setScrollProgress(p: number): void;
+  zoomTo(z: number): void;
   dispose(): void;
 };
 
@@ -306,29 +307,97 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   let dragging = false;
   let lastX = 0;
 
+  // pinch with two fingers (or ctrl + wheel / trackpad pinch) to zoom in on the product,
+  // double-tap to zoom in or back out; while zoomed in, one finger also tilts the view up/down
+  const pts = new Map<number, { x: number; y: number }>();
+  let zoomT = 1;
+  let zoom = 1;
+  let elev = 0;
+  let pinch0 = 0;
+  let zoom0 = 1;
+  let lastY = 0;
+  let downAt = { x: 0, y: 0, t: 0 };
+  let lastTap = 0;
+  const ZMAX = 2.6;
+  const setZoom = (z: number) => {
+    zoomT = MathUtils.clamp(z, 1, ZMAX);
+    if (zoomT <= 1.02) elev = 0;
+    // zoomed in: one finger turns the product in every direction instead of scrolling the page
+    container.style.touchAction = zoomT > 1.02 ? "none" : "";
+    container.dataset.zoomed = zoomT > 1.02 ? "1" : "";
+    container.dispatchEvent(new CustomEvent("stage:zoom", { detail: zoomT }));
+  };
+  const spread = () => {
+    const [a, b] = [...pts.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
   const onDown = (e: PointerEvent) => {
     // let the colour buttons receive their own clicks
     if ((e.target as Element | null)?.closest("button, a")) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    container.setPointerCapture?.(e.pointerId);
+    if (pts.size === 2) {
+      dragging = false;
+      pinch0 = spread();
+      zoom0 = zoomT;
+      return;
+    }
     dragging = true;
     lastX = e.clientX;
+    lastY = e.clientY;
+    downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
     target = null;
-    container.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: PointerEvent) => {
     const r = container.getBoundingClientRect();
     pointer.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
     pointer.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size >= 2) {
+      if (pinch0 > 0) setZoom(zoom0 * (spread() / pinch0));
+      return;
+    }
     if (dragging) {
       const dx = e.clientX - lastX;
       lastX = e.clientX;
       tableAngle += dx * 0.008;
       spinVel = dx * 0.5;
+      if (zoomT > 1.02) {
+        elev = MathUtils.clamp(elev + (e.clientY - lastY) * 0.006, -0.5, 0.9);
+      }
+      lastY = e.clientY;
     }
   };
-  const onUp = () => {
+  const onUp = (e: PointerEvent) => {
+    const had = pts.delete(e.pointerId);
+    if (pts.size === 1) {
+      // one finger left after a pinch: carry on turning from where it is
+      const [p] = [...pts.values()];
+      lastX = p.x;
+      lastY = p.y;
+      dragging = true;
+      return;
+    }
     dragging = false;
+    if (!had || e.type === "pointercancel") return;
+    // a quick tap that did not move: two of them in a row zoom in / out
+    const now = performance.now();
+    if (now - downAt.t < 260 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 10) {
+      if (now - lastTap < 320) {
+        setZoom(zoomT > 1.02 ? 1 : 2);
+        lastTap = 0;
+      } else lastTap = now;
+    }
+  };
+  const onWheel = (e: WheelEvent) => {
+    // only a pinch on a trackpad (or ctrl + wheel) zooms; plain scrolling still scrolls the page
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    setZoom(zoomT * Math.exp(-e.deltaY * 0.01));
   };
   container.addEventListener("pointerdown", onDown);
+  container.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("pointermove", onMove, { passive: true });
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
@@ -373,7 +442,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
         spinVel = 0;
       }
     } else if (!dragging) {
-      spinVel += (0.22 - spinVel) * Math.min(1, dt * 0.8);
+      spinVel += ((zoomT > 1.02 ? 0 : 0.22) - spinVel) * Math.min(1, dt * (zoomT > 1.02 ? 3 : 0.8));
       tableAngle += spinVel * dt;
     }
 
@@ -390,8 +459,17 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
+    lookAt.set(0, 1.75 + scroll * 0.6, 0);
+    // zoom: move towards the product at the front of the turntable
+    zoom += (zoomT - zoom) * Math.min(1, dt * 6);
+    if (zoom > 1.001) {
+      const k = (zoom - 1) / (ZMAX - 1);
+      lookAt.set(0, MathUtils.lerp(lookAt.y, 1.55, k), R * 0.75 * Math.min(1, k * 1.6));
+      camPos.sub(lookAt).divideScalar(zoom);
+      camPos.y += elev * 2.2;
+      camPos.add(lookAt);
+    }
     camera.position.copy(camPos);
-    lookAt.y = 1.75 + scroll * 0.6;
     camera.lookAt(lookAt);
 
     // billboards face the camera; the one in front is brighter
@@ -469,6 +547,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       // a slight angle keeps the other colour peeking out from behind
       target = goal + 0.5;
     },
+    zoomTo(z) {
+      setZoom(z);
+    },
     setScrollProgress(p) {
       scroll = MathUtils.clamp(p, 0, 1);
     },
@@ -478,6 +559,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       container.removeEventListener("pointerdown", onDown);
+      container.removeEventListener("wheel", onWheel);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);

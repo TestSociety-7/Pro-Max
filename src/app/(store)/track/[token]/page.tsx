@@ -59,14 +59,50 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
         <span className={`track-status st-${o.status}`}>{updates[0]?.publicText.split("\n")[0] || STATUS_LABEL[o.status]}</span>
 
         {o.status !== "cancelled" && (
-          <ol className="track-steps" aria-label="مراحل الطلب">
-            {STATUS_FLOW.map((s, i) => (
-              <li key={s} className={`${i < step ? "done" : ""}${i === step ? " now" : ""}${side && i === step ? ` side-${o.status}` : ""}`}>
-                <span className="ts-dot" aria-hidden />
-                <span>{side && i === step ? STATUS_LABEL[o.status] : STATUS_LABEL[s]}</span>
-              </li>
-            ))}
-          </ol>
+          <div
+            className={`road road-${o.status}`}
+            style={{ ["--p" as string]: String(step / (STATUS_FLOW.length - 1)), ["--steps" as string]: String(step) }}
+            role="group"
+            aria-label="مراحل الطلب"
+          >
+            <div className="road-line" aria-hidden>
+              <span className="road-fill" />
+            </div>
+            <span className="road-truck" aria-hidden>
+              <span className="rt-puff" />
+              <span className="rt-puff p2" />
+              <svg viewBox="0 0 64 40" width="54" height="34">
+                <rect x="23" y="5" width="38" height="23" rx="4" className="tk-box" />
+                <rect x="27" y="11" width="30" height="3" rx="1.5" className="tk-stripe" />
+                <path d="M23 11H13.5c-1 0-1.9.5-2.4 1.3L5.6 20c-.4.5-.6 1.2-.6 1.9V28h18z" className="tk-cab" />
+                <path d="M21 14h-6.4c-.6 0-1.1.3-1.4.8l-3.6 5.4H21z" className="tk-glass" />
+                <rect x="3" y="26" width="59" height="3" rx="1.5" className="tk-base" />
+                <g className="tk-wheel" style={{ transformOrigin: "15px 31px" }}>
+                  <circle cx="15" cy="31" r="5.5" />
+                  <path d="M15 26.5v9M10.5 31h9" />
+                </g>
+                <g className="tk-wheel" style={{ transformOrigin: "49px 31px" }}>
+                  <circle cx="49" cy="31" r="5.5" />
+                  <path d="M49 26.5v9M44.5 31h9" />
+                </g>
+              </svg>
+              {o.status === "delivered" && <span className="rt-flag">✓</span>}
+              {side && <span className="rt-flag rt-warn">!</span>}
+            </span>
+            <ol className="track-steps road-stops">
+              {STATUS_FLOW.map((s, i) => (
+                <li
+                  key={s}
+                  style={{ ["--i" as string]: String(i) }}
+                  className={`${i < step ? "done" : ""}${i === step ? " now" : ""}${side && i === step ? ` side-${o.status}` : ""}`}
+                  aria-current={i === step ? "step" : undefined}
+                >
+                  <span className="ts-dot" aria-hidden />
+                  <span>{side && i === step ? STATUS_LABEL[o.status] : STATUS_LABEL[s]}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
 
         <TrackLive token={token} version={version} vapidKey={key} orderRef={o.ref} />

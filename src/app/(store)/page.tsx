@@ -8,6 +8,7 @@ import { AppBar, Catalog, type CatalogItem } from "./catalog";
 import { AddToCart, CartLayer, SaladAddToCart, TopCart, type CartInfo } from "./cartui";
 import { OrderForm } from "./OrderForm";
 import { RevealController, StickyOrder } from "./client";
+import { ZoomStage } from "./ZoomStage";
 import { ProductStage } from "./stage/ProductStage";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
 import { MiniProduct, ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
@@ -228,7 +229,9 @@ export default async function Home() {
               <>
                 <section className="hero hero-rack" aria-labelledby={`x-hero-${v.x.id}`}>
                   <div className="hero-stage">
-                    <PhotoStage name={v.x.name} photos={v.photos} eager />
+                    <ZoomStage target=".rack-flip">
+                      <PhotoStage name={v.x.name} photos={v.photos} eager />
+                    </ZoomStage>
                   </div>
                   <div className="hero-copy">
                     <p className="eyebrow">
@@ -266,7 +269,7 @@ export default async function Home() {
                 {showRack && <MiniProduct item="rack" name={rack.name} price={rackPrice} note={[rack.includesDelivery ? "مع التوصيل" : "", rack.badge.trim()].filter(Boolean).join(" · ")} img="/product/rack/open-720.webp" open={rackOpen} />}
                 <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
                 {extraMinis(v.x.id)}
-                <StickyOrder price={v.price || "اطلب الآن"} open={open} />
+                <StickyOrder price={v.price || "اطلب الآن"} open={open} name={v.x.name} img={v.photos[0]?.thumb} />
               </>,
             ]),
           )}
@@ -274,7 +277,9 @@ export default async function Home() {
             <>
         <section className="hero hero-rack" aria-labelledby="rack-hero-title">
           <div className="hero-stage">
-            <RackTurntable name={rack.name} />
+            <ZoomStage target=".rt-product">
+              <RackTurntable name={rack.name} />
+            </ZoomStage>
           </div>
           <div className="hero-copy">
             <p className="eyebrow">
@@ -319,7 +324,7 @@ export default async function Home() {
 
               <MiniProduct item="salad" name={product.name} price={price} note={heroOffer ? heroOffer.title : ""} img="/product/cut-black-700.webp" open={saladOpen} />
               {extraMinis()}
-              <StickyOrder price={rackPrice || "اطلب الآن"} open={open} />
+              <StickyOrder price={rackPrice || "اطلب الآن"} open={open} name={rack.name} img="/product/rack/cut-open-700.webp" />
             </>
           }
           salad={
@@ -433,7 +438,7 @@ export default async function Home() {
           )}
               {showRack && <MiniProduct item="rack" name={rack.name} price={rackPrice} note={[rack.includesDelivery ? "مع التوصيل" : "", rack.badge.trim()].filter(Boolean).join(" · ")} img="/product/rack/open-720.webp" open={rackOpen} />}
               {extraMinis()}
-              <StickyOrder price={price || "اطلب الآن"} open={open} />
+              <StickyOrder price={price || "اطلب الآن"} open={open} name={product.name} img="/product/cut-black-700.webp" />
             </>
           }
         />

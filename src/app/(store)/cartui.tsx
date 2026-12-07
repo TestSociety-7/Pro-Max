@@ -286,45 +286,86 @@ export function CartLayer({ info }: { info: CartInfo }) {
   );
 }
 
-/** The product photo flies in a 3D arc into the cart button. */
+/**
+ * The product photo flies along a curve into the cart icon: it lifts off, arcs high over
+ * the page with a glowing trail, shrinks as it drops into the cart, the cart swallows it
+ * (bounce + «+1») and a burst of sparks marks the landing.
+ */
 function fly(src: string, from: { x: number; y: number }) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const targets = [...document.querySelectorAll<HTMLElement>("[data-cart-target]")].filter((t) => t.offsetParent);
   const t = targets.find((x) => x.closest(".app-bar")) ?? targets[0];
   if (!t) return;
   const r = t.getBoundingClientRect();
+  const end = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  // control point of the curve: well above the higher of the two ends, pulled sideways
+  const ctrl = {
+    x: from.x + (end.x - from.x) * 0.25 + (end.x > from.x ? -60 : 60),
+    y: Math.max(40, Math.min(from.y, end.y) - Math.max(160, Math.abs(end.y - from.y) * 0.45)),
+  };
+  const STEPS = 28;
+  const DUR = 1050;
+  const path = Array.from({ length: STEPS + 1 }, (_, i) => {
+    const k = i / STEPS;
+    const u = 1 - k;
+    return { k, x: u * u * from.x + 2 * u * k * ctrl.x + k * k * end.x, y: u * u * from.y + 2 * u * k * ctrl.y + k * k * end.y };
+  });
+  const SIZE = 120;
+  const frames = path.map(({ k, x, y }) => {
+    const scale = k < 0.18 ? 0.55 + (k / 0.18) * 0.65 : 1.2 - (k - 0.18) * (1.02 / 0.82);
+    return {
+      transform: `translate(${x - SIZE / 2}px, ${y - SIZE / 2}px) scale(${scale.toFixed(3)}) rotate(${(k * -28).toFixed(1)}deg)`,
+      opacity: k < 0.08 ? k / 0.08 : k > 0.92 ? 0.35 : 1,
+    };
+  });
+  const easing = "cubic-bezier(.45,.05,.35,1)";
+
+  // the glowing trail: small sparks that follow the same curve a little behind
+  for (let i = 1; i <= 6; i++) {
+    const dot = document.createElement("i");
+    dot.className = "fly-trail";
+    dot.style.setProperty("--s", String(1 - i * 0.12));
+    document.body.appendChild(dot);
+    dot
+      .animate(
+        path.map(({ k, x, y }) => ({ transform: `translate(${x}px, ${y}px)`, opacity: k < 0.1 || k > 0.9 ? 0 : 0.9 - i * 0.12 })),
+        { duration: DUR, delay: i * 55, easing, fill: "backwards" },
+      )
+      .finished.finally(() => dot.remove());
+  }
+
   const img = document.createElement("img");
   img.src = src;
   img.alt = "";
   img.className = "fly-pic";
+  img.style.left = "0";
+  img.style.top = "0";
   document.body.appendChild(img);
-  const dx = r.left + r.width / 2 - from.x;
-  const dy = r.top + r.height / 2 - from.y;
-  img.style.left = `${from.x - 60}px`;
-  img.style.top = `${from.y - 60}px`;
-  const a = img.animate(
-    [
-      { transform: "translate(0,0) scale(0.6) rotateY(0deg)", opacity: 0 },
-      { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 140}px) scale(1.15) rotateY(180deg)`, opacity: 1, offset: 0.4 },
-      { transform: `translate(${dx}px, ${dy}px) scale(0.18) rotateY(360deg)`, opacity: 0.4 },
-    ],
-    { duration: 800, easing: "cubic-bezier(.4,.1,.3,1)" },
-  );
+  // the cart opens up a little just before the product reaches it
+  setTimeout(() => t.classList.add("is-catching"), DUR * 0.7);
+  const a = img.animate(frames, { duration: DUR, easing, fill: "forwards" });
   a.onfinish = () => {
     img.remove();
-    // a small burst of sparks where it lands
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    for (let i = 0; i < 10; i++) {
+    t.classList.remove("is-catching");
+    // a burst of sparks where it lands
+    for (let i = 0; i < 12; i++) {
       const s = document.createElement("i");
       s.className = "cart-burst";
-      s.style.left = `${cx}px`;
-      s.style.top = `${cy}px`;
+      s.style.left = `${end.x}px`;
+      s.style.top = `${end.y}px`;
       document.body.appendChild(s);
-      const ang = (i / 10) * Math.PI * 2;
-      const d = 26 + (i % 3) * 8;
-      s.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px, ${Math.sin(ang) * d}px) scale(0.2)`, opacity: 0 }], { duration: 520, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => s.remove();
+      const ang = (i / 12) * Math.PI * 2;
+      const d = 26 + (i % 3) * 10;
+      s.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px, ${Math.sin(ang) * d}px) scale(0.2)`, opacity: 0 }], { duration: 560, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => s.remove();
     }
+    // «+1» rises from the cart
+    const plus = document.createElement("b");
+    plus.className = "cart-plus";
+    plus.textContent = "+1";
+    plus.style.left = `${end.x}px`;
+    plus.style.top = `${r.top}px`;
+    document.body.appendChild(plus);
+    plus.animate([{ transform: "translate(-50%, 0) scale(.6)", opacity: 0 }, { transform: "translate(-50%, -26px) scale(1.1)", opacity: 1, offset: 0.35 }, { transform: "translate(-50%, -46px) scale(1)", opacity: 0 }], { duration: 900, easing: "ease-out" }).onfinish = () => plus.remove();
     t.classList.remove("is-hit");
     void t.offsetWidth;
     t.classList.add("is-hit");

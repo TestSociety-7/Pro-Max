@@ -32,6 +32,7 @@ export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accen
   const handle = useRef<StageHandle | null>(null);
   const [live, setLive] = useState(false);
   const [active, setActive] = useState(colors[0]?.key ?? "black");
+  const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {
     const el = wrap.current;
@@ -68,11 +69,14 @@ export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accen
       handle.current?.focus(k);
     };
     window.addEventListener("promax:color", onColor);
+    const onZoom = (e: Event) => setZoomed(Number((e as CustomEvent).detail) > 1.02);
+    el.addEventListener("stage:zoom", onZoom);
 
     return () => {
       disposed = true;
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("promax:color", onColor);
+      el.removeEventListener("stage:zoom", onZoom);
       handle.current?.dispose();
       handle.current = null;
     };
@@ -113,6 +117,32 @@ export function ProductStage({ colors, accent, name }: { colors: Swatch[]; accen
         </div>
         {live && <p className="stage-hint">اسحب لتدوير المنصّة</p>}
       </div>
+      {live && (
+        <div className="zoom-ui">
+          <p className={`zoom-hint${zoomed ? " is-zoomed" : ""}`} aria-hidden>
+            {zoomed ? "حرّك بإصبعك لتدوير المنتج" : "قرّب بإصبعين · اسحب للتدوير"}
+          </p>
+          <button
+            type="button"
+            className="zoom-btn"
+            onClick={() => handle.current?.zoomTo(zoomed ? 1 : 2)}
+            aria-label={zoomed ? "تصغير" : "تكبير المنتج"}
+            aria-pressed={zoomed}
+          >
+            <ZoomIcon out={zoomed} />
+          </button>
+        </div>
+      )}
     </div>
+  );
+}
+
+export function ZoomIcon({ out }: { out: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L20 20M7.5 10.5h6" />
+      {!out && <path d="M10.5 7.5v6" />}
+    </svg>
   );
 }

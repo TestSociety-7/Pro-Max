@@ -6,6 +6,7 @@ import { shopDayStart, shopWeekStart } from "@/lib/shoptime";
 import { ORDER_STATUSES, STATUS_LABEL, formatMoney } from "@/lib/content";
 import { dayKey } from "../../fmt";
 import { CountUp, Tilt } from "../../LiveTools";
+import { CountMoney } from "../../SalesChart";
 import { IcShield } from "../../icons";
 
 export default async function ReportsPage() {
@@ -126,7 +127,9 @@ export default async function ReportsPage() {
         </Tilt>
         <Tilt className="stat">
           <span className="stat-label">كل ما تم تحصيله</span>
-          <span className="stat-value stat-money">{money(stats.cents.delivered ?? 0)}</span>
+          <span className="stat-value stat-money">
+            <CountMoney cents={stats.cents.delivered ?? 0} currency={cur} />
+          </span>
           <span className="stat-foot">{stats.counts.delivered ?? 0} طلب</span>
         </Tilt>
         <Tilt className="stat">

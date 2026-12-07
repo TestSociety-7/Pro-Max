@@ -56,36 +56,33 @@ export function RevealController() {
   return null;
 }
 
-/** Mobile sticky order bar. Hidden while the hero CTA or the order form is on screen. */
-export function StickyOrder({ price, open }: { price: string; open: boolean }) {
+/**
+ * Phone buy bar fixed at the bottom of the product page, like the big shopping apps:
+ * product photo, name and price on one side, «اطلب الآن» on the other. It stays in view
+ * the whole time (it slides in just after the page opens).
+ */
+export function StickyOrder({ price, open, name = "", img = "" }: { price: string; open: boolean; name?: string; img?: string }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    // hidden while the hero button, the "buy also" card or the order form is on screen
-    // shown only once the hero's buttons have scrolled up out of view, so it never covers the product
-    const cta = document.querySelector("#hero-cta");
-    const els = [...document.querySelectorAll("#hero-cta, .mini-wrap")];
-    if (!cta || !("IntersectionObserver" in window)) return;
-    const seen = new Map<Element, boolean>();
-    let passed = false;
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        seen.set(e.target, e.isIntersecting);
-        if (e.target === cta) passed = !e.isIntersecting && e.boundingClientRect.top < 0;
-      }
-      setShow(passed && !els.some((el) => seen.get(el)));
-    });
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    const t = setTimeout(() => setShow(true), 350);
+    return () => clearTimeout(t);
   }, []);
   return (
-    <div className={`sticky-order${show ? " show" : ""}`} aria-hidden={!show}>
+    <div className={`sticky-order sticky-buy${show ? " show" : ""}`} aria-hidden={!show}>
+      {img && (
+        <span className="sb-pic" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={img} alt="" width={44} height={44} loading="lazy" />
+        </span>
+      )}
       <div className="sticky-price">
-        <span className="sticky-label">الدفع عند الاستلام</span>
+        {name ? <span className="sb-name">{name}</span> : <span className="sticky-label">الدفع عند الاستلام</span>}
         <strong>{price}</strong>
+        {name && <span className="sticky-label">الدفع عند الاستلام</span>}
       </div>
       <div className="sticky-actions">
         <StickyTrack show={show} />
-        <a className="btn btn-primary" href="#order" tabIndex={show ? 0 : -1}>
+        <a className="btn btn-primary sb-go" href="#order" tabIndex={show ? 0 : -1}>
           {open ? "اطلب الآن" : "تواصل معنا"}
         </a>
       </div>

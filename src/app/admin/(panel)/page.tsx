@@ -13,6 +13,8 @@ import { LiveSearch } from "../LiveSearch";
 import { Welcome } from "../Welcome";
 import { dayKey, fmtDate } from "../fmt";
 import { orderPics, type OrderPic } from "@/lib/stock";
+import { ordersSince } from "@/lib/ops";
+import { CountMoney, SalesChart, type SalesDay } from "../SalesChart";
 
 export default async function OrdersPage({
   searchParams,
@@ -47,12 +49,14 @@ export default async function OrdersPage({
       countWhatsappNotOpened().catch(() => 0),
       manager ? listStaff().catch(() => []) : Promise.resolve([]),
     ]);
+    // sales for the chart: the last 60 days (30 shown + 30 to compare with)
+    const sales = manager ? await ordersSince(new Date(Date.now() - 61 * 86400000).toISOString()).catch(() => []) : [];
     const dupExtra = manager
       ? await findDuplicateGroups()
           .then((g) => g.reduce((n, x) => n + x.extra.length, 0))
           .catch(() => 0)
       : 0;
-    data = { stats, orders, product, settings, dupExtra, rack, extras, waMissingCount, staff };
+    data = { stats, orders, product, settings, dupExtra, rack, extras, waMissingCount, staff, sales };
   } catch (err) {
     console.error("admin orders", err);
     return (
@@ -62,7 +66,20 @@ export default async function OrdersPage({
       </div>
     );
   }
-  const { stats, product, settings, dupExtra, rack, extras, waMissingCount, staff } = data;
+  const { stats, product, settings, dupExtra, rack, extras, waMissingCount, staff, sales } = data;
+  const salesDays: SalesDay[] = [];
+  for (let i = 59; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000);
+    salesDays.push({ key: dayKey(d), label: d.toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "numeric", timeZone: "Asia/Jerusalem" }), cents: 0, n: 0 });
+  }
+  const dayIndex = new Map(salesDays.map((d, i) => [d.key, i]));
+  for (const o of sales) {
+    if (o.status === "cancelled") continue;
+    const i = dayIndex.get(dayKey(o.createdAt));
+    if (i === undefined) continue;
+    salesDays[i].cents += o.totalCents;
+    salesDays[i].n++;
+  }
   const driverName = new Map(staff.map((u) => [u.id, u.name]));
   const hasMore = data.orders.length > shown;
   const orders = hasMore ? data.orders.slice(0, shown) : data.orders;
@@ -153,16 +170,18 @@ export default async function OrdersPage({
         </Tilt>
         <Tilt className="stat">
           <span className="stat-label">للتحصيل عند التسليم</span>
-          <span className="stat-value stat-money">{money(toCollect)}</span>
+          <span className="stat-value stat-money">{isValidCurrency(cur) ? <CountMoney cents={toCollect} currency={cur} /> : money(toCollect)}</span>
           <span className="stat-foot">{openCount} طلب مفتوح</span>
         </Tilt>
         <Tilt className="stat">
           <span className="stat-label">تم تحصيله</span>
-          <span className="stat-value stat-money">{money(delivered)}</span>
+          <span className="stat-value stat-money">{isValidCurrency(cur) ? <CountMoney cents={delivered} currency={cur} /> : money(delivered)}</span>
           <span className="stat-foot">{counts.delivered ?? 0} طلب تم توصيله</span>
         </Tilt>
       </section>
       )}
+
+      {manager && isValidCurrency(cur) && <SalesChart days={salesDays} currency={cur} />}
 
       <div className="toolbar">
         <nav className="chips" aria-label="تصفية حسب الحالة">
