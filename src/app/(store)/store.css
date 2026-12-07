@@ -4284,3 +4284,4 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 }
 .bundle-stage .bundle-rack { order: 1; } .bundle-stage .offer3d-qty { order: 2; } .bundle-stage .bundle-salad { order: 3; }
 .hx-badge { color: #fff; background: linear-gradient(160deg, #ff9550, var(--accent)); }
+.cc-badge:not(.is-out) { color: #fff; background: linear-gradient(160deg, #ff9550, var(--accent)); }
