@@ -2226,3 +2226,38 @@ img, video, svg, canvas { max-width: 100%; }
 .pp-note { color: var(--muted); font-size: 0.72rem; }
 .pp-btn { margin-top: 4px; justify-self: start; padding: 5px 12px; border-radius: 999px; background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: #1a0d05; font-size: 0.75rem; font-weight: 700; }
 @media (min-width: 980px) { .pp-card { grid-template-columns: 1fr; text-align: center; justify-items: center; } .pp-pic { grid-row: auto; width: 100%; height: 190px; } .pp-btn { justify-self: center; } }
+
+/* order detail: one line per product of a «سلتي» order */
+.order-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.order-items li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.order-items .oi-qty {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.order-items strong {
+  white-space: nowrap;
+}
+.oi-note {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.dl .dl-wide {
+  grid-column: 1 / -1;
+}

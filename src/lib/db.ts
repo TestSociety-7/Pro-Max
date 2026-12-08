@@ -455,7 +455,7 @@ export type Order = {
 };
 
 /** One product line of a cart order. key = "salad:<color>", "rack" or "x:<id>". */
-export type CartLine = { key: string; name: string; qty: number; color: string };
+export type CartLine = { key: string; name: string; qty: number; color: string; /** shown price of one piece when ordered (missing on orders before 2026-12-08) */ priceCents?: number };
 
 function parseCart(v: unknown): CartLine[] {
   if (!v) return [];
@@ -464,7 +464,7 @@ function parseCart(v: unknown): CartLine[] {
     return Array.isArray(a)
       ? a
           .filter((l) => l && typeof l.key === "string" && Number.isInteger(l.qty) && l.qty > 0)
-          .map((l) => ({ key: String(l.key), name: String(l.name ?? ""), qty: Number(l.qty), color: String(l.color ?? "") }))
+          .map((l) => ({ key: String(l.key), name: String(l.name ?? ""), qty: Number(l.qty), color: String(l.color ?? ""), ...(Number.isInteger(l.priceCents) && l.priceCents >= 0 ? { priceCents: Number(l.priceCents) } : {}) }))
       : [];
   } catch {
     return [];

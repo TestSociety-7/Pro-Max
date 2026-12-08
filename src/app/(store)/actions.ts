@@ -542,7 +542,7 @@ async function placeCartOrder(
       productName: productName.slice(0, 480),
       waText,
       waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
-      cartItems: merged.map((l) => l.line),
+      cartItems: merged.map((l) => ({ ...l.line, priceCents: l.priceCents })),
     });
     if (!duplicate) {
       after(() =>
