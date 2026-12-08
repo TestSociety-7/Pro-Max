@@ -2318,3 +2318,37 @@ img, video, svg, canvas { max-width: 100%; }
 .ob-card.st-off .ob-media img, .ob-card.st-draft .ob-media img, .ob-card.st-expired .ob-media img { filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.55)) grayscale(0.7) brightness(0.8); }
 .ob-card.st-off.is-open .ob-media img { filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.55)); }
 @media (min-width: 900px) { .ob-card.is-open .ob-media { height: 200px; } .ob-card.is-open .ob-media img { height: 170px; } }
+/* order detail: one line per product of a «سلتي» order */
+.order-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.order-items li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.order-items .oi-qty {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.order-items strong {
+  white-space: nowrap;
+}
+.oi-note {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.dl .dl-wide {
+  grid-column: 1 / -1;
+}

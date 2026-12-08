@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can, requirePerm } from "@/lib/auth";
-import { getCustomProducts, getOrder, getRack } from "@/lib/db";
+import { getCustomProducts, getOrder, getProduct, getRack, getSettings } from "@/lib/db";
+import { cartTotals } from "@/lib/cart";
 import { ensureShortLink, listStaff, listOrderEvents } from "@/lib/ops";
-import { ORDER_STATUSES, STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney, orderWhatsappText } from "@/lib/content";
+import { DELIVERY_ZONES, ORDER_STATUSES, STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney, orderWhatsappText, toCents, zoneFee } from "@/lib/content";
 import { ROLE_SHORT, isRole } from "@/lib/roles";
 import { CopyOrder } from "../../../CopyOrder";
 import { f } from "@/app/admin/fieldProps";
@@ -22,12 +23,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!Number.isInteger(n) || n < 1) notFound();
   const o = await getOrder(n);
   if (!o) notFound();
-  const [rack, extras, events, staff] = await Promise.all([
+  const [rack, extras, events, staff, salad, settings] = await Promise.all([
     getRack(),
     getCustomProducts().catch(() => []),
     listOrderEvents(o.id).catch(() => []),
     listStaff().catch(() => []),
+    getProduct().catch(() => null),
+    getSettings().catch(() => null),
   ]);
+  const items = cartBreakdown(o, rack, extras, salad, settings);
   const short = can(me, "orders.assign") || can(me, "customers.contact") ? await ensureShortLink(o).catch(() => "") : "";
   const drivers = staff.filter((u) => u.role === "driver");
   const companies = staff.filter((u) => u.role === "delivery");
@@ -128,27 +132,77 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <dl className="dl">
             <dt>التاريخ</dt>
             <dd>{fmtDate(o.createdAt, true)}</dd>
-            <dt>المنتج</dt>
-            <dd dir="auto">{o.productName}</dd>
-            <dt>اللون</dt>
-            <dd dir="auto">{o.color}</dd>
-            <dt>الكمية</dt>
-            <dd>{o.quantity}</dd>
-            {isOffer ? (
+            {items ? (
               <>
-                <dt>سعر العرض</dt>
-                <dd>{m(o.totalCents - o.deliveryFeeCents)}</dd>
+                <dt className="dl-wide">المنتجات</dt>
+                <dd className="dl-wide">
+                  <ul className="order-items">
+                    {items.lines.map((l) => (
+                      <li key={l.key}>
+                        <span dir="auto">
+                          {l.name}
+                          {l.color && !l.name.includes(l.color) ? ` · ${l.color}` : ""}
+                        </span>
+                        <span className="oi-qty">× {l.qty}</span>
+                        {items.priced && <strong>{m(l.priceCents! * l.qty)}</strong>}
+                      </li>
+                    ))}
+                  </ul>
+                  {items.priced && <small className="oi-note">الأسعار كما ظهرت للزبون (شاملة التوصيل)</small>}
+                </dd>
+                <dt>عدد القطع</dt>
+                <dd>{o.quantity}</dd>
+                {items.priced ? (
+                  <>
+                    <dt>مجموع الأسعار</dt>
+                    <dd>{m(items.fullCents)}</dd>
+                    {items.diffCents < 0 ? (
+                      <>
+                        <dt>خصم</dt>
+                        <dd>−{m(-items.diffCents)} · توصيل واحد لكل الطلب</dd>
+                      </>
+                    ) : (
+                      <>
+                        <dt>التوصيل</dt>
+                        <dd>{items.diffCents ? `+${m(items.diffCents)}` : "مشمول في السعر"}</dd>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <dt>التوصيل</dt>
+                    <dd>{o.deliveryFeeCents ? m(o.deliveryFeeCents) : "مجاني"}</dd>
+                  </>
+                )}
               </>
             ) : (
               <>
-                <dt>سعر القطعة</dt>
-                <dd>{m(o.unitPriceCents)}</dd>
+                <dt>المنتج</dt>
+                <dd dir="auto">{o.productName}</dd>
+                <dt>اللون</dt>
+                <dd dir="auto">{o.color}</dd>
+                <dt>الكمية</dt>
+                <dd>{o.quantity}</dd>
+                {isOffer ? (
+                  <>
+                    <dt>سعر العرض</dt>
+                    <dd>{m(o.totalCents - o.deliveryFeeCents)}</dd>
+                  </>
+                ) : (
+                  <>
+                    <dt>سعر القطعة</dt>
+                    <dd>{m(o.unitPriceCents)}</dd>
+                  </>
+                )}
+                <dt>التوصيل</dt>
+                <dd>{o.deliveryFeeCents ? m(o.deliveryFeeCents) : isOffer ? "مشمول في العرض" : "مجاني"}</dd>
               </>
             )}
-            <dt>التوصيل</dt>
-            <dd>{o.deliveryFeeCents ? m(o.deliveryFeeCents) : isOffer ? "مشمول في العرض" : "مجاني"}</dd>
             <dt>الدفع</dt>
-            <dd>نقداً عند الاستلام{o.status === "delivered" ? " · تم التحصيل" : ""}</dd>
+            <dd>
+              نقداً عند الاستلام
+              {o.status === "delivered" ? " · تم التحصيل" : ""}
+            </dd>
             <dt>المخزن</dt>
             <dd>{o.readyAt ? `جاهز للاستلام · ${fmtDate(o.readyAt)}` : o.status === "confirmed" || o.status === "preparing" ? "قيد التجهيز" : "—"}</dd>
             <dt>شركة التوصيل</dt>
@@ -295,20 +349,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                       {e.kind === "created"
                         ? "إنشاء الطلب"
                         : e.kind === "status"
-                          ? STATUS_LABEL[e.status as keyof typeof STATUS_LABEL] ?? e.status
+                          ? (STATUS_LABEL[e.status as keyof typeof STATUS_LABEL] ?? e.status)
                           : e.kind === "assign"
                             ? "إسناد سائق"
                             : e.kind === "accept"
                               ? "قبول التوصيل"
                               : e.kind === "ready"
                                 ? "المخزن"
-                              : e.kind === "remind"
-                                ? "تذكير للزبون"
-                                : e.kind === "message"
-                                  ? "رسالة للزبون"
-                                  : e.kind === "edit"
-                                    ? "تعديل"
-                                    : "ملاحظة"}
+                                : e.kind === "remind"
+                                  ? "تذكير للزبون"
+                                  : e.kind === "message"
+                                    ? "رسالة للزبون"
+                                    : e.kind === "edit"
+                                      ? "تعديل"
+                                      : "ملاحظة"}
                     </strong>
                     <small>
                       {fmtDate(e.at, true)}
@@ -369,4 +423,84 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       </div>
     </>
   );
+}
+
+type Breakdown = {
+  lines: {
+    key: string;
+    name: string;
+    color: string;
+    qty: number;
+    priceCents?: number;
+  }[];
+  /** every line has its price, so the prices + the difference add up to the total */
+  priced: boolean;
+  fullCents: number;
+  /** total − sum of shown prices: negative = one delivery for the whole order, positive = delivery added */
+  diffCents: number;
+};
+
+/** «سلتي» orders: one line per product. Orders before 2026-12-08 have no stored prices; today's prices are used only if they give exactly the saved total. */
+function cartBreakdown(
+  o: NonNullable<Awaited<ReturnType<typeof getOrder>>>,
+  rack: Awaited<ReturnType<typeof getRack>>,
+  extras: Awaited<ReturnType<typeof getCustomProducts>>,
+  salad: Awaited<ReturnType<typeof getProduct>> | null,
+  settings: Awaited<ReturnType<typeof getSettings>> | null,
+): Breakdown | null {
+  if (!o.cartItems.length) return null;
+  const sum = (ls: { qty: number; priceCents?: number }[]) => ls.reduce((t, l) => t + (l.priceCents ?? 0) * l.qty, 0);
+  let lines: Breakdown["lines"] = o.cartItems.map((l) => ({ ...l }));
+  if (lines.every((l) => l.priceCents !== undefined)) {
+    const full = sum(lines);
+    return {
+      lines,
+      priced: true,
+      fullCents: full,
+      diffCents: o.totalCents - full,
+    };
+  }
+  if (settings) {
+    const now = o.cartItems.map((l) => {
+      if (l.key === "rack")
+        return {
+          price: rack.price,
+          incl: rack.includesDelivery,
+          all: rack.includesDelivery,
+        };
+      if (l.key.startsWith("salad:") && salad)
+        return {
+          price: salad.price,
+          incl: settings.priceIncludesDelivery,
+          all: false,
+        };
+      const x = l.key.startsWith("x:") ? extras.find((p) => p.id === l.key.slice(2)) : undefined;
+      return x ? { price: x.price, incl: x.includesDelivery, all: x.includesDelivery } : null;
+    });
+    if (now.every(Boolean)) {
+      const priced = now.map((p, i) => ({
+        qty: o.cartItems[i].qty,
+        priceCents: toCents(p!.price),
+        incl: p!.incl,
+        inclAll: p!.all,
+      }));
+      const matches = DELIVERY_ZONES.some(
+        (z) => cartTotals(priced, toCents(settings.deliveryFee), zoneFee(settings, z.key), toCents(settings.freeDeliveryFrom)).totalCents === o.totalCents,
+      );
+      if (matches) {
+        lines = lines.map((l, i) => ({
+          ...l,
+          priceCents: priced[i].priceCents,
+        }));
+        const full = sum(lines);
+        return {
+          lines,
+          priced: true,
+          fullCents: full,
+          diffCents: o.totalCents - full,
+        };
+      }
+    }
+  }
+  return { lines, priced: false, fullCents: 0, diffCents: 0 };
 }
