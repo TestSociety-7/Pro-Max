@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { actorOf, can, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
-import { createOrder, deleteAllOrders, deleteOrders, getOrder, getSettings } from "@/lib/db";
+import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings } from "@/lib/db";
 import {
   acceptAssignment,
   addOrderEvent,
@@ -31,6 +31,7 @@ import { cleanPhone } from "@/lib/validation";
 import { EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, type Role } from "@/lib/roles";
 import { deleteUserSessions } from "@/lib/db";
 import type { FormState } from "./actions";
+import { yesterdayStartIso } from "./fmt";
 
 const s = (fd: FormData, k: string, max = 2000) => {
   const v = fd.get(k);
@@ -251,6 +252,17 @@ export async function deleteAllOrdersForever() {
   if (me.role !== "developer") redirect("/admin");
   const n = await deleteAllOrders();
   await audit(await actorOf(me), "order.deleteAll", `${n} طلب`);
+  refresh();
+  redirect("/admin");
+}
+
+/** Developer account only: delete orders older than 2 days, keeping today's and yesterday's (shop time). */
+export async function deleteOldOrdersForever() {
+  const me = await requirePerm("orders.delete");
+  if (me.role !== "developer") redirect("/admin");
+  const cutoff = yesterdayStartIso();
+  const n = await deleteOrdersBefore(cutoff);
+  await audit(await actorOf(me), "order.deleteOld", `${n} طلب قبل ${cutoff}`);
   refresh();
   redirect("/admin");
 }

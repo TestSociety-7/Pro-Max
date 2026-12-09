@@ -692,6 +692,22 @@ export async function deleteAllOrders(): Promise<number> {
   return Number(n[0]?.n ?? 0);
 }
 
+/** How many orders were created before the given ISO time. */
+export async function countOrdersBefore(iso: string): Promise<number> {
+  const r = await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE created_at < ?", [iso]);
+  return Number(r[0]?.n ?? 0);
+}
+
+/** Developer only: delete orders created before the given ISO time (with their timeline and push links). */
+export async function deleteOrdersBefore(iso: string): Promise<number> {
+  const c = await db();
+  const n = await countOrdersBefore(iso);
+  await c.query("DELETE FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)", [iso]);
+  await c.query("DELETE FROM customer_push_subs WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)", [iso]);
+  await c.query("DELETE FROM orders WHERE created_at < ?", [iso]);
+  return n;
+}
+
 /* --------------------------- admin sessions ---------------------------- */
 // Each login gets a random id stored here, so logging out (or "sign out everywhere")
 // really ends the session on the server, not just in the browser.

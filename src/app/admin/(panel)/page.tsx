@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { can, requirePerm } from "@/lib/auth";
 import { listStaff } from "@/lib/ops";
-import { IcPlus } from "../icons";
-import { countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats } from "@/lib/db";
+import { IcPlus, IcTrash } from "../icons";
+import { countOrdersBefore, countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import { ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, orderWhatsappText } from "@/lib/content";
 import { CountUp, Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
 import { ConfirmDelete } from "../ConfirmDelete";
-import { deleteAllOrdersForever } from "../staff-actions";
+import { deleteAllOrdersForever, deleteOldOrdersForever } from "../staff-actions";
 import { LiveVisitors } from "../LiveVisitors";
 import { LiveSearch } from "../LiveSearch";
 import { Welcome } from "../Welcome";
-import { dayKey, fmtDate } from "../fmt";
+import { dayKey, fmtDate, yesterdayStartIso } from "../fmt";
 import { orderPics, type OrderPic } from "@/lib/stock";
 
 export default async function OrdersPage({
@@ -71,6 +71,8 @@ export default async function OrdersPage({
   const pics = await orderPics(orders).catch(() => new Map<number, OrderPic[]>());
   const counts = stats.counts;
   const totalCount = stats.total;
+  const isDev = me.role === "developer" && can(me, "orders.delete");
+  const oldCount = isDev ? await countOrdersBefore(yesterdayStartIso()).catch(() => 0) : 0;
   const today = dayKey(new Date());
   const todayCount = stats.recentCreated.filter((d) => dayKey(d) === today).length;
   const openCount = totalCount - (counts.delivered ?? 0) - (counts.cancelled ?? 0);
@@ -115,11 +117,6 @@ export default async function OrdersPage({
             <IcPlus /> طلب جديد
           </Link>
         )}
-        {me.role === "developer" && can(me, "orders.delete") && totalCount > 0 && (
-          <form action={deleteAllOrdersForever}>
-            <ConfirmDelete label={`حذف كل الطلبات (${totalCount})`} armedLabel="متأكد؟ اضغط مرة أخرى لحذف كل الطلبات نهائياً" />
-          </form>
-        )}
       </div>
 
       {manager && orderingClosed && (
@@ -140,6 +137,49 @@ export default async function OrdersPage({
             ←
           </span>
         </Link>
+      )}
+
+      {isDev && totalCount > 0 && (
+        <details className="dev-tools">
+          <summary>
+            <span className="dev-tools-icon" aria-hidden>
+              <IcTrash />
+            </span>
+            <span className="dev-tools-title">
+              تنظيف الطلبات
+              <small>للمطوّر فقط · الحذف نهائي</small>
+            </span>
+            <span className="dev-tools-chev" aria-hidden>
+              ‹
+            </span>
+          </summary>
+          <div className="dev-tools-body">
+            <div className="dev-tool">
+              <div className="dev-tool-text">
+                <strong>الطلبات الأقدم من يومين</strong>
+                <span>تبقى طلبات اليوم وأمس، ويُحذف ما قبلها.</span>
+              </div>
+              <span className="dev-tool-count">{oldCount}</span>
+              {oldCount > 0 ? (
+                <form action={deleteOldOrdersForever}>
+                  <ConfirmDelete label="حذف القديمة" armedLabel="اضغط مرة أخرى للتأكيد" />
+                </form>
+              ) : (
+                <span className="dev-tool-none">لا يوجد</span>
+              )}
+            </div>
+            <div className="dev-tool">
+              <div className="dev-tool-text">
+                <strong>كل الطلبات</strong>
+                <span>يحذف جميع الطلبات بدون استثناء.</span>
+              </div>
+              <span className="dev-tool-count">{totalCount}</span>
+              <form action={deleteAllOrdersForever}>
+                <ConfirmDelete label="حذف الكل" armedLabel="اضغط مرة أخرى للتأكيد" />
+              </form>
+            </div>
+          </div>
+        </details>
       )}
 
       {manager && (
