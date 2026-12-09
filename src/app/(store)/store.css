@@ -4373,3 +4373,10 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 /* the price line in the home chip stays on one line on small phones */
 .hh-chip-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 380px) { .hh-chip-text small { font-size: 0.7rem; } .hh-order { padding-inline: 18px; } }
+
+/* ---- meat mincer page (person 2026-12-09) ---- */
+.ss-mincer { height: 320svh; }
+.ss-mince { gap: 6px; }
+.stage-mincer .stage-poster img { height: auto; width: min(80%, 520px); }
+.hh-bg-mincer { background: radial-gradient(70% 50% at 50% 58%, #4b4f55, #1c1e21 60%, #0a0a0b); }
+.hh-prod-mincer > img { width: min(84%, 500px); height: auto; }

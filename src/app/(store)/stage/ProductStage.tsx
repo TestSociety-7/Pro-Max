@@ -15,6 +15,7 @@ const SINGLES = {
   fryer: { key: "steel", src: "/product/fryer/cut-700.webp", srcHi: "/product/fryer/cut-1400.webp", aspect: 599 / 660, w: 599, h: 660 },
   cooker: { key: "black", src: "/product/cooker/cut-700.webp", srcHi: "/product/cooker/cut-1400.webp", aspect: 803 / 491, w: 803, h: 491 },
   juicer: { key: "silver", src: "/product/juicer/cut-700.webp", srcHi: "/product/juicer/cut-1400.webp", aspect: 334 / 656, w: 334, h: 656 },
+  mincer: { key: "steel", src: "/product/mincer/cut-700.webp", srcHi: "/product/mincer/cut-1400.webp", aspect: 630 / 402, w: 630, h: 402 },
 };
 
 type Swatch = { key: string; label: string; available: boolean };
@@ -33,7 +34,7 @@ function webglAvailable() {
  * WebGL, and is what reduced-motion users keep). When the browser can, the
  * real-time 3D turntable loads on top of it.
  */
-export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" }) {
+export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" | "mincer" }) {
   const one = kind === "salad" ? null : SINGLES[kind];
   const vac = !!one;
   const wrap = useRef<HTMLDivElement>(null);

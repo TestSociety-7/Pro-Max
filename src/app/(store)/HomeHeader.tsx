@@ -24,6 +24,7 @@ const BEATS: Beat[] = [
   { key: "fryer", word: "أكل أخف.", ink: [255, 255, 255] },
   { key: "juicer", word: "عصير طازج.", ink: [255, 255, 255] },
   { key: "cooker", word: "طبخ أسهل.", ink: [255, 255, 255] },
+  { key: "mincer", word: "كبة بالبيت.", ink: [255, 255, 255] },
   { key: "rack", word: "غسيل أسرع.", ink: [26, 18, 12] },
   { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
 ];
@@ -233,6 +234,15 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             Object.assign(cookGlow, { on: true, x: ox + r.width * 0.41, y: oy + r.height * 0.38, w: r.width * 0.3, a: vis * (0.85 + Math.sin(time * 3) * 0.12) });
             if (Math.random() < rate * 18) bits.push({ x: ox + r.width * (0.2 + Math.random() * 0.42), y: oy + r.height * 0.36, vx: (Math.random() - 0.5) * 14, vy: -40 - Math.random() * 40, life: 0, max: 1.6, r: 1.5 + Math.random() * 2, kind: 10, rot: 0, vr: 0 });
           }
+          if (b.key === "mincer") {
+            // mince strands curl out of the plate (left of the photo) and fall; meat cubes hop into the top
+            if (Math.random() < rate * 20) bits.push({ x: ox + r.width * 0.02, y: oy + r.height * (0.36 + Math.random() * 0.1), vx: -30 - Math.random() * 40, vy: 10, life: 0, max: 1.3, r: 3 + Math.random() * 2, kind: 11, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 5 });
+            if (Math.random() < rate * 5) {
+              const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+              const sp = 140 + Math.random() * 110;
+              bits.push({ x: ox + r.width * 0.3, y: oy + r.height * 0.02, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 1.5, r: 5 + Math.random() * 3, kind: 12, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 6 });
+            }
+          }
           if (b.key === "salad" && Math.random() < rate * 14) {
             const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
             const sp = 120 + Math.random() * 160;
@@ -349,6 +359,25 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             ctx.beginPath();
             ctx.arc(0, 0, t.r * 0.68, 0, Math.PI * 2);
             ctx.fill();
+          } else if (t.kind === 11) {
+            // a curl of mince
+            ctx.globalAlpha = 1 - smooth(0.7, 1, lf);
+            ctx.rotate(t.rot);
+            ctx.strokeStyle = "#c9505a";
+            ctx.lineWidth = t.r;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(-t.r * 2, 0);
+            ctx.bezierCurveTo(-t.r, -t.r * 1.6, t.r, t.r * 1.6, t.r * 2, 0);
+            ctx.stroke();
+          } else if (t.kind === 12) {
+            // a cube of meat
+            ctx.globalAlpha = 1 - smooth(0.6, 1, lf);
+            ctx.rotate(t.rot);
+            ctx.fillStyle = "#a8202c";
+            ctx.fillRect(-t.r, -t.r, t.r * 2, t.r * 2);
+            ctx.fillStyle = "#e9d7c8";
+            ctx.fillRect(-t.r, -t.r, t.r * 2, t.r * 0.45);
           } else if (t.kind === 6) {
             // a golden fry
             ctx.globalAlpha = 1 - smooth(0.6, 1, lf);
@@ -480,6 +509,8 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                     ))}
                     <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                   </>
+                ) : b.key === "mincer" ? (
+                  <img src="/product/mincer/cut-700.webp" alt="" width={630} height={402} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "cooker" ? (
                   <img src="/product/cooker/cut-700.webp" alt="" width={803} height={491} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "juicer" ? (

@@ -61,7 +61,7 @@ type Opts = {
   accent: string;
   /** salad maker (default), the vacuum (one tall unit, a swirl of light pulled down instead of discs)
    *  or the air fryer (hot air spiralling up out of it, crispy fries floating around) */
-  kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker";
+  kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" | "mincer";
   onReady(): void;
 };
 
@@ -239,8 +239,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   const FRY = o.kind === "fryer";
   const JUICE = o.kind === "juicer";
   const COOK = o.kind === "cooker";
-  const R = VAC || FRY || JUICE || COOK ? 0 : 1.18;
-  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : COOK ? 2.35 : 3.05;
+  const MINCE = o.kind === "mincer";
+  const R = VAC || FRY || JUICE || COOK || MINCE ? 0 : 1.18;
+  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : COOK ? 2.35 : MINCE ? 2.55 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -436,6 +437,37 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     scene.add(halo);
   }
 
+  // ---- meat mincer: mince strands spiral in towards it like they are pulled into the grinder,
+  //      meat cubes and bulgur grains drift around (its own move)
+  const mince = MINCE
+    ? new InstancedMesh(new CylinderGeometry(0.03, 0.03, 0.16, 8), new MeshStandardMaterial({ color: 0xc8505a, roughness: 0.6, metalness: 0, emissive: 0x3a0a0e, emissiveIntensity: 0.25 }), 90)
+    : null;
+  const minceSeeds = Array.from({ length: 90 }, (_, i) => ({ ph: (i / 90) * TAU * 4, off: Math.random(), sp: MathUtils.randFloat(0.1, 0.18), s: MathUtils.randFloat(0.6, 1.3), y: MathUtils.randFloat(0.2, 1), w: Math.random() * TAU }));
+  if (MINCE) {
+    orbitGroup.visible = false;
+    for (const v of veg) v.mesh.visible = false;
+    scene.add(mince!);
+    const cubes: [number, number, number][] = [
+      [0xb02a34, 0.16, 10], // meat cubes
+      [0xd9b67c, 0.07, 22], // bulgur grains
+    ];
+    for (const [color, r, count] of cubes) {
+      const mesh = new InstancedMesh(new BoxGeometry(r, r * 0.85, r), new MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, emissive: color, emissiveIntensity: 0.1 }), count);
+      const seeds = Array.from({ length: count }, () => ({
+        p: new Vector3(MathUtils.randFloatSpread(11), MathUtils.randFloat(0.2, 6), MathUtils.randFloat(-7, -2.2)),
+        r: new Vector3(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU),
+        s: MathUtils.randFloat(0.8, 1.3),
+        v: MathUtils.randFloat(0.08, 0.2),
+      }));
+      scene.add(mesh);
+      veg.push({ mesh, seeds });
+    }
+    const glow = new Mesh(new PlaneGeometry(5, 5), new MeshBasicMaterial({ map: radialTexture("rgba(255,255,255,0.28)", "rgba(255,255,255,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.44;
+    scene.add(glow);
+  }
+
   // ---- interaction state ---------------------------------------------
   let tableAngle = 0;
   let spinVel = 0.22; // rad/s idle spin
@@ -591,13 +623,13 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2.5);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2.5);
     const aspect = camera.aspect;
-    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : JUICE ? 0.88 : COOK ? 0.86 : 1);
+    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : JUICE ? 0.88 : COOK ? 0.86 : MINCE ? 0.86 : 1);
     camPos.set(
       Math.sin(t * 0.12) * 0.5 + pointer.x * 0.7,
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.55 : 1.75) + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.55 : MINCE ? 1.6 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -686,6 +718,21 @@ export async function createStage(o: Opts): Promise<StageHandle> {
         embers.setMatrixAt(i, tmp.matrix);
       });
       embers.instanceMatrix.needsUpdate = true;
+    }
+
+    // mincer: strands spiral in from wide to the machine and shrink, like being pulled into the grinder
+    if (mince) {
+      minceSeeds.forEach((q, i) => {
+        const k = (q.off + t * q.sp) % 1; // 0 = far out, 1 = at the machine
+        const r = 0.5 + (1 - k) * 2.4;
+        const a = q.ph - k * 5 - t * 0.35;
+        tmp.position.set(Math.sin(a) * r, 0.5 + q.y * H * 0.9 + Math.sin(t * 1.1 + q.w) * 0.1, Math.cos(a) * r * 0.75);
+        tmp.rotation.set(Math.sin(t + q.w) * 0.6, a, Math.PI / 2 + Math.sin(t * 1.4 + q.w) * 0.8);
+        tmp.scale.setScalar(q.s * Math.min(1, Math.sin(k * Math.PI) * 2.2));
+        tmp.updateMatrix();
+        mince.setMatrixAt(i, tmp.matrix);
+      });
+      mince.instanceMatrix.needsUpdate = true;
     }
 
     // juicer: drops rise around it and fall back in an arc

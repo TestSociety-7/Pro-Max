@@ -522,3 +522,99 @@ export function CookerHeat({ accent }: { accent: string }) {
     </section>
   );
 }
+
+/** The meat mincer: the motor starts (2000W), meat drops in and is pressed down, mince pours into a bowl, then pick the food and the plate. */
+export function MincerGrind({ accent }: { accent: string }) {
+  const ok = useCan3D();
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<(ScrollHandle & { pickFood(i: number): void; pickPlate(i: number): void }) | null>(null);
+  const [live, setLive] = useState(false);
+  const [p, setP] = useState(0);
+  const [food, setFood] = useState(0);
+  const [plate, setPlate] = useState(0);
+  const [names, setNames] = useState<{ foods: string[]; plates: string[] }>({ foods: [], plates: [] });
+
+  useEffect(() => {
+    if (!ok || !stage.current || !canvas.current) return;
+    let gone = false;
+    const el = stage.current;
+    const cv = canvas.current;
+    import("./scroll3d")
+      .then(({ createMincerScene, MINCE_FOODS, MINCE_PLATES }) => {
+        setNames({ foods: MINCE_FOODS, plates: MINCE_PLATES });
+        return createMincerScene({
+          canvas: cv,
+          container: el,
+          accent,
+          onReady: () => !gone && setLive(true),
+          onPick: (f, pl) => {
+            if (gone) return;
+            setFood(f);
+            setPlate(pl);
+          },
+        });
+      })
+      .then((h) => {
+        if (gone) h.dispose();
+        else handle.current = h;
+      })
+      .catch((e) => console.warn("3D mincer scene unavailable", e));
+    return () => {
+      gone = true;
+      handle.current?.dispose();
+      handle.current = null;
+    };
+  }, [ok, accent]);
+
+  useScrollProgress(
+    section,
+    (v) => {
+      handle.current?.setProgress(v);
+      setP(Math.round(v * 50) / 50);
+    },
+    ok,
+  );
+
+  if (!ok) return null;
+  const tryOn = p >= 0.84;
+  // before the customer picks, the plate in use follows the story (coarse, then fine)
+  const shownPlate = p >= 0.68 || plate ? plate || (p >= 0.68 ? 1 : 0) : 0;
+  return (
+    <section ref={section} className="ss ss-mincer" aria-label="شاهد المفرمة تفرم">
+      <div className="ss-sticky">
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${tryOn ? " is-tap" : ""}`}>
+          <canvas ref={canvas} aria-hidden="true" />
+        </div>
+        <Steps
+          p={p}
+          section={section}
+          steps={[
+            { at: 0, go: 0.2, text: "قوة 2000 واط" },
+            { at: 0.28, go: 0.46, text: "حط اللحمة" },
+            { at: 0.5, go: 0.72, text: "ناعم أو خشن" },
+            { at: 0.82, go: 1, text: "لحمة، برغل، كبة" },
+          ]}
+        />
+        <div className={`ss-heads ss-fruits ss-mince${tryOn && live ? " is-on" : ""}`} role="group" aria-label="اختر">
+          <div className="ss-heads-row">
+            {names.foods.map((n, i) => (
+              <button key={n} type="button" className={`ss-head${food === i ? " is-on" : ""}`} aria-pressed={food === i} tabIndex={tryOn ? 0 : -1} onClick={() => handle.current?.pickFood(i)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className="ss-heads-row">
+            {names.plates.map((n, i) => (
+              <button key={n} type="button" className={`ss-head${shownPlate === i ? " is-on" : ""}`} aria-pressed={shownPlate === i} tabIndex={tryOn ? 0 : -1} onClick={() => handle.current?.pickPlate(i)}>
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
+      </div>
+    </section>
+  );
+}

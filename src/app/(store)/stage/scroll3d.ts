@@ -1139,32 +1139,278 @@ export function createVacuumScene(o: {
 // 18 programs circle the fryer (tap one).
 // ---------------------------------------------------------------------------
 
-/** The 18 programs as numbered tiles in the brand style (person 2026-12-09: no emojis). */
-const FRY_PROGRAMS = Array.from({ length: 18 }, (_, i) => String(i + 1));
+/** The 18 programs as food pictures with their name (person 2026-12-09: food instead of numbers, no emojis). */
+const FRY_PROGRAMS = ["بطاطا", "دجاج", "سمك", "روبيان", "ستيك", "بيتزا", "كيك", "خضار", "بيض", "نقانق", "خبز", "كباب", "دونات", "ذرة", "بسكويت", "فطر", "جزر", "تفاح"];
 
-function tileTexture(label: string, accent: string) {
+type G2 = CanvasRenderingContext2D;
+const fillPath = (g: G2, color: string, draw: () => void, stroke?: string) => {
+  g.beginPath();
+  draw();
+  g.fillStyle = color;
+  g.fill();
+  if (stroke) {
+    g.strokeStyle = stroke;
+    g.lineWidth = 3;
+    g.stroke();
+  }
+};
+/** simple flat food pictures, drawn in a 100 x 100 box at (0,0) */
+const FOOD_ART: ((g: G2) => void)[] = [
+  // fries
+  (g) => {
+    ["#f6c445", "#f0b330", "#f7cf5c", "#eeb032", "#f6c445"].forEach((c, i) => fillPath(g, c, () => g.roundRect(24 + i * 11, 10 + (i % 2) * 8, 9, 50, 3)));
+    fillPath(g, "#e03b2f", () => {
+      g.moveTo(18, 44);
+      g.lineTo(82, 44);
+      g.lineTo(74, 94);
+      g.lineTo(26, 94);
+      g.closePath();
+    });
+  },
+  // drumstick
+  (g) => {
+    fillPath(g, "#f3efe6", () => g.roundRect(14, 66, 30, 10, 5));
+    fillPath(g, "#f3efe6", () => g.arc(14, 64, 8, 0, TAU));
+    fillPath(g, "#f3efe6", () => g.arc(14, 80, 8, 0, TAU));
+    fillPath(g, "#c8742c", () => g.ellipse(62, 46, 34, 27, -0.6, 0, TAU));
+    fillPath(g, "#e09a46", () => g.ellipse(56, 38, 16, 9, -0.6, 0, TAU));
+  },
+  // fish
+  (g) => {
+    fillPath(g, "#5aa8d8", () => g.ellipse(46, 50, 36, 20, 0, 0, TAU));
+    fillPath(g, "#3d8cc0", () => {
+      g.moveTo(78, 50);
+      g.lineTo(98, 30);
+      g.lineTo(98, 70);
+      g.closePath();
+    });
+    fillPath(g, "#fff", () => g.arc(24, 45, 6, 0, TAU));
+    fillPath(g, "#1a1a1a", () => g.arc(24, 45, 3, 0, TAU));
+  },
+  // shrimp
+  (g) => {
+    g.lineCap = "round";
+    g.strokeStyle = "#f2774a";
+    g.lineWidth = 22;
+    g.beginPath();
+    g.arc(50, 50, 28, Math.PI * 0.85, Math.PI * 2.25);
+    g.stroke();
+    fillPath(g, "#f2774a", () => {
+      g.moveTo(22, 64);
+      g.lineTo(6, 82);
+      g.lineTo(30, 80);
+      g.closePath();
+    });
+    g.strokeStyle = "#ffb08c";
+    g.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI * (1.15 + i * 0.25);
+      g.beginPath();
+      g.moveTo(50 + Math.cos(a) * 18, 50 + Math.sin(a) * 18);
+      g.lineTo(50 + Math.cos(a) * 38, 50 + Math.sin(a) * 38);
+      g.stroke();
+    }
+  },
+  // steak
+  (g) => {
+    fillPath(g, "#9c2b25", () => {
+      g.moveTo(14, 40);
+      g.bezierCurveTo(20, 10, 80, 12, 88, 38);
+      g.bezierCurveTo(96, 70, 70, 90, 46, 84);
+      g.bezierCurveTo(20, 80, 8, 60, 14, 40);
+    });
+    fillPath(g, "#f1e3d3", () => g.ellipse(36, 50, 10, 7, 0.3, 0, TAU));
+    g.strokeStyle = "#5e1612";
+    g.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      g.moveTo(44 + i * 12, 30);
+      g.lineTo(60 + i * 12, 72);
+      g.stroke();
+    }
+  },
+  // pizza slice
+  (g) => {
+    fillPath(g, "#f2c25a", () => {
+      g.moveTo(50, 94);
+      g.lineTo(12, 18);
+      g.quadraticCurveTo(50, 2, 88, 18);
+      g.closePath();
+    });
+    fillPath(g, "#c98a36", () => {
+      g.moveTo(12, 18);
+      g.quadraticCurveTo(50, 2, 88, 18);
+      g.lineTo(84, 26);
+      g.quadraticCurveTo(50, 12, 16, 26);
+      g.closePath();
+    });
+    [[40, 36], [60, 40], [50, 60], [36, 52]].forEach(([x, y]) => fillPath(g, "#d13b2f", () => g.arc(x, y, 6, 0, TAU)));
+  },
+  // cupcake
+  (g) => {
+    fillPath(g, "#f2a7c0", () => {
+      g.arc(50, 46, 30, Math.PI, 0);
+      g.closePath();
+    });
+    fillPath(g, "#f7c3d4", () => g.arc(50, 22, 12, 0, TAU));
+    fillPath(g, "#d93b4a", () => g.arc(50, 10, 6, 0, TAU));
+    fillPath(g, "#c98a36", () => {
+      g.moveTo(22, 48);
+      g.lineTo(78, 48);
+      g.lineTo(70, 92);
+      g.lineTo(30, 92);
+      g.closePath();
+    });
+  },
+  // broccoli
+  (g) => {
+    fillPath(g, "#9fc95a", () => g.roundRect(42, 50, 16, 44, 6));
+    [[30, 42, 18], [50, 30, 20], [70, 42, 18], [50, 50, 16]].forEach(([x, y, r]) => fillPath(g, "#3f9a3a", () => g.arc(x, y, r, 0, TAU)));
+  },
+  // fried egg
+  (g) => {
+    fillPath(g, "#ffffff", () => {
+      g.moveTo(20, 50);
+      g.bezierCurveTo(10, 20, 50, 6, 70, 18);
+      g.bezierCurveTo(96, 30, 96, 70, 70, 84);
+      g.bezierCurveTo(44, 98, 26, 80, 20, 50);
+    });
+    fillPath(g, "#f6b72c", () => g.arc(54, 50, 16, 0, TAU));
+  },
+  // sausages
+  (g) => {
+    g.lineCap = "round";
+    ["#b5502f", "#c8643a"].forEach((c, i) => {
+      g.strokeStyle = c;
+      g.lineWidth = 20;
+      g.beginPath();
+      g.moveTo(16, 36 + i * 30);
+      g.quadraticCurveTo(50, 22 + i * 30, 84, 36 + i * 30);
+      g.stroke();
+    });
+  },
+  // bread loaf
+  (g) => {
+    fillPath(g, "#d89a4a", () => {
+      g.moveTo(10, 80);
+      g.lineTo(10, 46);
+      g.bezierCurveTo(10, 14, 90, 14, 90, 46);
+      g.lineTo(90, 80);
+      g.closePath();
+    });
+    g.strokeStyle = "#a56a26";
+    g.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      g.moveTo(30 + i * 18, 30);
+      g.lineTo(38 + i * 18, 46);
+      g.stroke();
+    }
+  },
+  // kebab skewer
+  (g) => {
+    g.strokeStyle = "#cfcfd4";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(10, 90);
+    g.lineTo(92, 8);
+    g.stroke();
+    ["#8f2f22", "#e0462f", "#8f2f22", "#4f9a3a", "#8f2f22"].forEach((c, i) => fillPath(g, c, () => g.roundRect(18 + i * 13, 58 - i * 13, 18, 18, 5)));
+  },
+  // donut
+  (g) => {
+    fillPath(g, "#d18b3c", () => g.arc(50, 50, 38, 0, TAU));
+    fillPath(g, "#f28bb0", () => g.arc(50, 47, 32, 0, TAU));
+    g.globalCompositeOperation = "destination-out";
+    fillPath(g, "#000", () => g.arc(50, 50, 12, 0, TAU));
+    g.globalCompositeOperation = "source-over";
+  },
+  // corn
+  (g) => {
+    fillPath(g, "#5aa83a", () => {
+      g.moveTo(50, 96);
+      g.quadraticCurveTo(14, 60, 30, 26);
+      g.quadraticCurveTo(40, 70, 50, 96);
+    });
+    fillPath(g, "#f5cc3a", () => g.ellipse(52, 44, 16, 38, 0, 0, TAU));
+    fillPath(g, "#4a9a30", () => {
+      g.moveTo(50, 96);
+      g.quadraticCurveTo(86, 60, 72, 30);
+      g.quadraticCurveTo(62, 70, 50, 96);
+    });
+  },
+  // cookie
+  (g) => {
+    fillPath(g, "#d9a25a", () => g.arc(50, 50, 38, 0, TAU));
+    [[36, 36], [60, 32], [64, 58], [40, 64], [52, 48]].forEach(([x, y]) => fillPath(g, "#4a2a16", () => g.arc(x, y, 5, 0, TAU)));
+  },
+  // mushroom
+  (g) => {
+    fillPath(g, "#efe4d2", () => g.roundRect(38, 48, 24, 42, 8));
+    fillPath(g, "#b8743e", () => {
+      g.arc(50, 52, 40, Math.PI, 0);
+      g.closePath();
+    });
+    [[34, 34], [56, 26], [66, 42]].forEach(([x, y]) => fillPath(g, "#e8cfa8", () => g.arc(x, y, 5, 0, TAU)));
+  },
+  // carrot
+  (g) => {
+    fillPath(g, "#f08a24", () => {
+      g.moveTo(30, 22);
+      g.lineTo(62, 30);
+      g.lineTo(26, 94);
+      g.closePath();
+    });
+    fillPath(g, "#3f9a3a", () => g.ellipse(52, 14, 6, 14, 0.6, 0, TAU));
+    fillPath(g, "#4fae3f", () => g.ellipse(40, 12, 6, 13, -0.2, 0, TAU));
+  },
+  // apple
+  (g) => {
+    fillPath(g, "#d83a34", () => {
+      g.moveTo(50, 30);
+      g.bezierCurveTo(20, 10, 4, 50, 22, 78);
+      g.bezierCurveTo(34, 96, 46, 88, 50, 86);
+      g.bezierCurveTo(54, 88, 66, 96, 78, 78);
+      g.bezierCurveTo(96, 50, 80, 10, 50, 30);
+    });
+    g.strokeStyle = "#5a3a1a";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(50, 30);
+    g.lineTo(54, 12);
+    g.stroke();
+    fillPath(g, "#4fae3f", () => g.ellipse(64, 16, 10, 5, -0.4, 0, TAU));
+  },
+];
+
+function tileTexture(i: number, accent: string) {
   const c = document.createElement("canvas");
-  c.width = c.height = 128;
+  c.width = c.height = 192;
   const g = c.getContext("2d")!;
   g.beginPath();
-  g.roundRect(6, 6, 116, 116, 26);
-  const bg = g.createLinearGradient(0, 0, 128, 128);
-  bg.addColorStop(0, "rgba(40,30,24,0.96)");
-  bg.addColorStop(1, "rgba(12,10,9,0.96)");
+  g.roundRect(8, 8, 176, 176, 36);
+  const bg = g.createLinearGradient(0, 0, 192, 192);
+  bg.addColorStop(0, "rgba(44,33,26,0.97)");
+  bg.addColorStop(1, "rgba(12,10,9,0.97)");
   g.fillStyle = bg;
   g.fill();
-  g.lineWidth = 5;
+  g.lineWidth = 6;
   g.strokeStyle = accent;
   g.stroke();
-  g.font = "900 58px system-ui, sans-serif";
+  g.save();
+  g.translate(56, 22);
+  g.scale(0.8, 0.8);
+  FOOD_ART[i](g);
+  g.restore();
+  g.font = "800 30px system-ui, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.shadowColor = accent;
-  g.shadowBlur = 16;
+  g.direction = "rtl";
   g.fillStyle = "#fff";
-  g.fillText(label, 64, 68);
+  g.fillText(FRY_PROGRAMS[i], 96, 150);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 
@@ -1286,8 +1532,8 @@ export function createFryerScene(o: { canvas: HTMLCanvasElement; container: HTML
 
   // the 18 programs circle the fryer at the end; tap one to bring it forward
   const accentCss = `#${b.accent.getHexString()}`;
-  const tiles = FRY_PROGRAMS.map((ic, i) => {
-    const m = new Mesh(new PlaneGeometry(0.42, 0.42), new MeshBasicMaterial({ map: tileTexture(ic, accentCss), transparent: true, depthWrite: false, toneMapped: false }));
+  const tiles = FRY_PROGRAMS.map((_, i) => {
+    const m = new Mesh(new PlaneGeometry(0.56, 0.56), new MeshBasicMaterial({ map: tileTexture(i, accentCss), transparent: true, depthWrite: false, toneMapped: false }));
     m.userData.i = i;
     m.renderOrder = 2;
     scene.add(m);
@@ -1391,9 +1637,11 @@ export function createFryerScene(o: { canvas: HTMLCanvasElement; container: HTML
     big.position.set(0, H + 0.35 + (1 - ringOn) * 0.3, 0.2);
     if (chosen >= 0 && t - chosenAt > 2.2) chosen = -1;
     tiles.forEach((m, i) => {
-      const a = (i / tiles.length) * TAU + t * 0.25;
+      // two rings of 9 so the food pictures never pile on each other
+      const row = i % 2;
+      const a = ((i >> 1) / 9) * TAU + row * (TAU / 18) + t * (row ? -0.2 : 0.22);
       const pick = chosen === i ? ease(Math.min(1, (t - chosenAt) / 0.4)) * (1 - ease(clamp01((t - chosenAt - 1.6) / 0.6))) : 0;
-      front.set(Math.sin(a) * 1.95, 1.3 + Math.sin(a * 2 + t) * 0.14, Math.cos(a) * 1.2);
+      front.set(Math.sin(a) * (row ? 2.05 : 1.85), (row ? 0.75 : 1.95) + Math.sin(a * 2 + t) * 0.08, Math.cos(a) * 1.2);
       m.position.copy(front);
       m.position.lerp(at(0.4, 0.62, 1.6), pick);
       m.quaternion.copy(camera.quaternion);
@@ -1719,7 +1967,9 @@ export function createCookerScene(o: { canvas: HTMLCanvasElement; container: HTM
   cook.rotation.x = -TH;
   cook.position.set(0, (H / 2) * Math.cos(TH), 0);
   scene.add(cook);
-  const card = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+  // the photo does not hide what stands on it: the pan sits ON the glass, never half inside it (person 2026-12-09)
+  const card = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false, depthWrite: false }));
+  card.renderOrder = -1;
   cook.add(card);
   const sh = new Mesh(new PlaneGeometry(W * 1.25, H * 0.9), new MeshBasicMaterial({ map: radialTexture("rgba(0,0,0,0.6)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2;
@@ -1924,6 +2174,369 @@ export function createCookerScene(o: { canvas: HTMLCanvasElement; container: HTM
     setProgress(v) {
       target = clamp01(v);
     },
+    dispose() {
+      o.container.removeEventListener("pointerdown", onDown);
+      o.container.removeEventListener("pointerup", onUp);
+      b.dispose();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The Pro Max meat mincer (person 2026-12-09): its own move. The motor starts
+// with 2000W and the speed dial turns, meat drops into the steel tray and the
+// pusher presses it down, mince pours out of the plate into a bowl (coarse,
+// then fine when the fine plate clicks on), then pick meat, bulgur or kibbeh
+// and the coarse or fine plate.
+// ---------------------------------------------------------------------------
+
+export const MINCE_FOODS = ["لحمة", "برغل", "كبة"];
+export const MINCE_PLATES = ["خشن", "ناعم"];
+/** [tray cube, mince] colours per food; kibbeh mixes meat and bulgur */
+const MINCE_COLORS: [number[], number][] = [
+  [[0xa8202c, 0xb52a33, 0x9c1c28], 0xc9505a],
+  [[0xd2ad6e, 0xdcb879, 0xc9a262], 0xd9b77e],
+  [[0xa8202c, 0xd2ad6e, 0xb52a33], 0xb9705f],
+];
+
+/** a cutting plate: steel disc with holes (fine = many small, coarse = 8 wide slots) */
+function plateTexture(fine: boolean) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  const grd = g.createLinearGradient(0, 0, 256, 256);
+  grd.addColorStop(0, "#f1f1f3");
+  grd.addColorStop(0.5, "#a9abb0");
+  grd.addColorStop(1, "#e4e5e8");
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(128, 128, 126, 0, TAU);
+  g.fill();
+  g.globalCompositeOperation = "destination-out";
+  g.beginPath();
+  g.arc(128, 128, 14, 0, TAU);
+  g.fill();
+  if (fine) {
+    for (let ring = 1; ring <= 4; ring++) {
+      const r = 18 + ring * 22;
+      const n = ring * 7;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + ring;
+        g.beginPath();
+        g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 7, 0, TAU);
+        g.fill();
+      }
+    }
+  } else {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      g.save();
+      g.translate(128, 128);
+      g.rotate(a);
+      g.beginPath();
+      g.moveTo(30, -9);
+      g.lineTo(104, -20);
+      g.arc(104, 0, 20, -Math.PI / 2, Math.PI / 2);
+      g.lineTo(30, 9);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+  }
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+export function createMincerScene(o: {
+  canvas: HTMLCanvasElement;
+  container: HTMLElement;
+  accent: string;
+  onReady(): void;
+  onPick(food: number, plate: number): void;
+}): ScrollHandle & { pickFood(i: number): void; pickPlate(i: number): void } {
+  const b = base(o.canvas, o.container, o.accent);
+  const { scene, camera, renderer } = b;
+
+  // the mincer: the owner's cut-out photo standing up (side view); the tray is modelled on top
+  const W = 3.4;
+  const H = W * (402 / 630);
+  const tex = new TextureLoader().load("/product/mincer/cut-700.webp", () => requestAnimationFrame(() => o.onReady()));
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const m = new Group();
+  m.position.x = 0.5;
+  scene.add(m);
+  const card = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+  card.position.y = H / 2;
+  m.add(card);
+  const sh = new Mesh(new PlaneGeometry(W * 1.2, 0.7), new MeshBasicMaterial({ map: radialTexture("rgba(0,0,0,0.65)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2;
+  sh.position.set(0.25, 0.02, 0);
+  m.add(sh);
+  /** a point on the photo (630 x 402 pixels) in the group */
+  const px = (x: number, y: number, z = 0) => new Vector3((x / 630 - 0.5) * W, (1 - y / 402) * H, z);
+  const NECK = px(135, 0);
+  const PLATE = px(6, 162, 0.02);
+  const DIAL = px(522, 147, 0.02);
+
+  const steelMat = new MeshStandardMaterial({ color: 0xd9dadd, roughness: 0.28, metalness: 0.92, side: DoubleSide });
+
+  // the steel tray on top of the neck (open box, slightly wider at the top)
+  const tray = new Group();
+  const TW = 1.08; // half width at the top
+  const TD = 0.5; // depth scale
+  const TH = 0.3;
+  const trayWall = new Mesh(new CylinderGeometry(TW * Math.SQRT2, TW * 0.9 * Math.SQRT2, TH, 4, 1, true), steelMat);
+  trayWall.rotation.y = Math.PI / 4;
+  trayWall.position.y = TH / 2;
+  const trayFloor = new Mesh(new BoxGeometry(TW * 1.8, 0.03, TW * 1.8), new MeshStandardMaterial({ color: 0x9a9ca1, roughness: 0.35, metalness: 0.9 }));
+  trayFloor.position.y = 0.015;
+  tray.add(trayWall, trayFloor);
+  tray.scale.set(1, 1, TD);
+  tray.position.set(NECK.x + 0.48, H + 0.005, 0);
+  m.add(tray);
+  const trayLip = new Mesh(new TorusGeometry(1, 0.02, 6, 4), steelMat);
+  trayLip.rotation.set(Math.PI / 2, 0, Math.PI / 4);
+  trayLip.scale.set(TW * Math.SQRT2, TW * Math.SQRT2 * TD, 1);
+  trayLip.position.set(tray.position.x, H + TH + 0.005, 0);
+  m.add(trayLip);
+
+  // the black pusher (stomper) that presses the meat into the neck
+  const pusher = new Group();
+  const blackMat = new MeshStandardMaterial({ color: 0x141416, roughness: 0.45, metalness: 0.1 });
+  const shaft = new Mesh(new CylinderGeometry(0.15, 0.13, 0.7, 28), blackMat);
+  shaft.position.y = 0.35;
+  const cap = new Mesh(new CylinderGeometry(0.2, 0.2, 0.09, 28), blackMat);
+  cap.position.y = 0.74;
+  const knob = new Mesh(new SphereGeometry(0.13, 20, 12), blackMat);
+  knob.scale.y = 0.55;
+  knob.position.y = 0.8;
+  pusher.add(shaft, cap, knob);
+  m.add(pusher);
+
+  // the food in the tray: cubes (meat or bulgur)
+  const CUBES = 22;
+  const cubes = new InstancedMesh(new BoxGeometry(0.15, 0.13, 0.15), new MeshStandardMaterial({ roughness: 0.55, metalness: 0 }), CUBES);
+  const cseed = Array.from({ length: CUBES }, (_, i) => ({
+    x: tray.position.x + MathUtils.randFloat(-0.85, 0.85),
+    z: MathUtils.randFloat(-0.32, 0.32),
+    ph: Math.random() * TAU,
+    ry: Math.random() * TAU,
+    drop: (i % 11) * 0.012,
+    spd: MathUtils.randFloat(0.22, 0.4),
+  }));
+  m.add(cubes);
+
+  // the motor: an accent ring around the speed dial, its pointer turns; 2000W floats up
+  const dialR = (50 / 630) * W;
+  const dialRing = new Mesh(new TorusGeometry(dialR, 0.018, 8, 64), new MeshBasicMaterial({ color: b.accent, transparent: true, opacity: 0, toneMapped: false }));
+  dialRing.position.copy(DIAL);
+  m.add(dialRing);
+  const pulse = new Mesh(new TorusGeometry(dialR, 0.012, 6, 64), new MeshBasicMaterial({ color: b.accent, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+  pulse.position.copy(DIAL);
+  m.add(pulse);
+  const pointer = new Mesh(new BoxGeometry(dialR * 0.95, 0.035, 0.01), new MeshBasicMaterial({ color: b.accent, transparent: true, opacity: 0, toneMapped: false }));
+  pointer.geometry.translate(dialR * 0.45, 0, 0);
+  pointer.position.copy(DIAL).setZ(0.03);
+  m.add(pointer);
+  const watt = new Mesh(new PlaneGeometry(1.7, 0.53), new MeshBasicMaterial({ map: textTexture("2000W", "#ffffff"), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  scene.add(watt);
+
+  // the bowl under the plate
+  const bowlPts: Vector2[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = (i / 16) * (Math.PI / 2);
+    bowlPts.push(new Vector2(0.18 + Math.sin(a) * 0.42, 0.3 - Math.cos(a) * 0.3));
+  }
+  const bowlMat = new MeshStandardMaterial({ color: 0xf4f1ec, roughness: 0.25, metalness: 0, side: DoubleSide });
+  const bowl = new Mesh(new LatheGeometry(bowlPts, 48), bowlMat);
+  const BX = PLATE.x - 0.42;
+  const BZ = 0.42;
+  bowl.position.set(BX, 0, BZ);
+  m.add(bowl);
+  // the mound of mince in the bowl
+  const moundMat = new MeshStandardMaterial({ color: MINCE_COLORS[0][1], roughness: 0.75, metalness: 0 });
+  const mound = new Mesh(new SphereGeometry(0.5, 32, 16, 0, TAU, 0, Math.PI / 2), moundMat);
+  mound.position.set(BX, 0.2, BZ);
+  m.add(mound);
+
+  // the strands of mince coming out of the plate and falling into the bowl
+  const STR = 70;
+  const strandMat = new MeshStandardMaterial({ color: MINCE_COLORS[0][1], roughness: 0.7, metalness: 0 });
+  const strands = new InstancedMesh(new CylinderGeometry(1, 1, 1, 7), strandMat, STR);
+  const sseed = Array.from({ length: STR }, (_, i) => ({ off: i / STR, dx: MathUtils.randFloatSpread(0.16), dz: MathUtils.randFloatSpread(0.16), w: Math.random() * TAU, l: MathUtils.randFloat(0.14, 0.24) }));
+  m.add(strands);
+
+  // the two plates on the counter in front: coarse and fine (the one in use lifts and glows)
+  const plates = [false, true].map((fine, i) => {
+    const g = new Group();
+    const disc = new Mesh(new CircleGeometry(0.3, 48), new MeshStandardMaterial({ map: plateTexture(fine), alphaTest: 0.5, roughness: 0.3, metalness: 0.85, side: DoubleSide }));
+    disc.userData.i = i;
+    g.add(disc);
+    const edge = new Mesh(new TorusGeometry(0.3, 0.014, 8, 48), steelMat);
+    g.add(edge);
+    const glow = new Mesh(new TorusGeometry(0.36, 0.012, 8, 64), new MeshBasicMaterial({ color: b.accent, transparent: true, opacity: 0, toneMapped: false }));
+    g.add(glow);
+    g.userData.glow = glow;
+    const hit = new Mesh(new CircleGeometry(0.45, 12), new MeshBasicMaterial({ visible: false }));
+    hit.userData.i = i;
+    g.add(hit);
+    g.scale.setScalar(0);
+    m.add(g);
+    return g;
+  });
+
+  const cubeCols = MINCE_COLORS[0][0].map((c) => new Color(c));
+  const minceWant = new Color(MINCE_COLORS[0][1]);
+  let food = 0;
+  let plate = 0;
+  let plateUser = false;
+  let swap = 1;
+  const applyCubes = () => {
+    for (let i = 0; i < CUBES; i++) cubes.setColorAt(i, cubeCols[i % 3].set(MINCE_COLORS[food][0][i % 3]));
+    if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true;
+  };
+  applyCubes();
+  const pickFood = (i: number) => {
+    if (i === food || i < 0 || i >= MINCE_FOODS.length) return;
+    food = i;
+    minceWant.setHex(MINCE_COLORS[i][1]);
+    applyCubes();
+    swap = 0;
+    o.onPick(food, plate);
+  };
+  const pickPlate = (i: number) => {
+    plateUser = true;
+    if (i === plate || i < 0 || i > 1) return;
+    plate = i;
+    swap = 0;
+    o.onPick(food, plate);
+  };
+
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  let down: { x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    down = { x: e.clientX, y: e.clientY };
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+    down = null;
+    if (p < 0.8) return;
+    const r = o.canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(plates, true).find((h) => h.object.userData.i !== undefined);
+    if (hit) pickPlate(hit.object.userData.i as number);
+  };
+  o.container.addEventListener("pointerdown", onDown);
+  o.container.addEventListener("pointerup", onUp);
+
+  let target = 0;
+  let p = 0;
+  const tmp = new Object3D();
+  const wW = new Vector3();
+  let thick = 0.034;
+  b.setTick((dt, t) => {
+    p += (target - p) * Math.min(1, dt * 6);
+    swap = Math.min(1, swap + dt / 0.6);
+    strandMat.color.lerp(minceWant, Math.min(1, dt * 4));
+    moundMat.color.copy(strandMat.color);
+
+    // 1. the motor starts: dial ring lights, the pointer turns through the speeds, 2000W
+    const power = ease(span(p, 0.03, 0.14));
+    const run = p > 0.08 ? 1 : 0;
+    (dialRing.material as MeshBasicMaterial).opacity = power;
+    (pointer.material as MeshBasicMaterial).opacity = power;
+    pointer.rotation.z = Math.PI * 0.75 - ease(span(p, 0.05, 0.22)) * Math.PI * 1.1;
+    const pk = (t * 0.9) % 1;
+    pulse.scale.setScalar(1 + pk * 1.6);
+    (pulse.material as MeshBasicMaterial).opacity = power * (1 - pk) * 0.8 * (1 - ease(span(p, 0.3, 0.4)));
+    // a soft hum: the machine shivers while it runs
+    m.position.y = run * Math.sin(t * 70) * 0.0035;
+    const wm = watt.material as MeshBasicMaterial;
+    wm.opacity = ease(span(p, 0.06, 0.14)) * (1 - ease(span(p, 0.25, 0.3)));
+    wW.copy(DIAL).add(m.position);
+    watt.position.set(0, H + 1.25 + wm.opacity * 0.15, 0.3);
+    watt.quaternion.copy(camera.quaternion);
+
+    // 2. meat drops into the tray, the pusher comes down and presses it
+    const fill = span(p, 0.28, 0.42);
+    const grind = p > 0.48 ? 1 : 0;
+    for (let i = 0; i < CUBES; i++) {
+      const s = cseed[i];
+      const k = ease(span(fill, s.drop * 4, s.drop * 4 + 0.5));
+      let x = s.x;
+      let z = s.z;
+      let y = H + 0.1 + (1 - k) * 1.6 + (i % 3) * 0.04;
+      let sc = k > 0 ? (food === 1 ? 0.62 : 1) : 0;
+      if (grind) {
+        // each cube slides to the neck, sinks in, then a new one falls in its place
+        const c = (s.ph / TAU + t * s.spd * 0.35) % 1;
+        const go = ease(span(c, 0.55, 1));
+        x = MathUtils.lerp(s.x, NECK.x, go);
+        z = MathUtils.lerp(s.z, 0, go);
+        y = H + 0.1 - go * 0.2 + (1 - ease(span(c, 0, 0.12))) * 0.6;
+        sc *= (1 - span(c, 0.85, 1)) * Math.min(1, c * 8);
+      }
+      tmp.position.set(x, y, z);
+      tmp.rotation.set(s.ph * 0.3, s.ry + (grind ? t * 0.3 : 0), 0);
+      tmp.scale.setScalar(sc);
+      tmp.updateMatrix();
+      cubes.setMatrixAt(i, tmp.matrix);
+    }
+    cubes.instanceMatrix.needsUpdate = true;
+    const push = ease(span(p, 0.4, 0.5));
+    pusher.visible = p > 0.36;
+    pusher.position.set(NECK.x, H + 0.02 + (1 - push) * 1.1 + (grind ? Math.sin(t * 2.4) * 0.07 : 0), 0);
+    pusher.scale.setScalar(Math.min(1, span(p, 0.36, 0.4) * 1.2 + 0.0001));
+
+    // 3. mince pours from the plate into the bowl; the fine plate clicks on half way
+    const pour = span(p, 0.5, 0.82);
+    const flowing = pour > 0 ? Math.min(1, pour * 10) : 0;
+    if (!plateUser) plate = p >= 0.68 ? 1 : 0;
+    const wantThick = plate ? 0.022 : 0.036;
+    thick += (wantThick - thick) * Math.min(1, dt * 5);
+    for (let i = 0; i < STR; i++) {
+      const s = sseed[i];
+      const k = (s.off + t * 0.55) % 1;
+      const fall = k * k;
+      tmp.position.set(PLATE.x - 0.08 - k * 0.32 + s.dx * k, PLATE.y - 0.05 - fall * (PLATE.y - 0.35) + Math.sin(t * 3 + s.w) * 0.01, PLATE.z + 0.08 + s.dz * k + k * (BZ - 0.1));
+      tmp.rotation.set(Math.sin(s.w + t) * 0.3, 0, (1 - k) * 1.2 + Math.sin(s.w) * 0.3);
+      tmp.scale.set(thick, s.l, thick);
+      tmp.scale.multiplyScalar(flowing > 0.02 ? 1 : 0);
+      tmp.updateMatrix();
+      strands.setMatrixAt(i, tmp.matrix);
+    }
+    strands.instanceMatrix.needsUpdate = true;
+    const heap = ease(span(p, 0.52, 0.85));
+    mound.visible = heap > 0.01;
+    mound.scale.set(0.3 + heap * 0.62, 0.05 + heap * 0.75, 0.3 + heap * 0.62);
+
+    // 4. the plates on the counter: pick coarse or fine
+    const show = ease(span(p, 0.56, 0.66));
+    plates.forEach((g, i) => {
+      const on = plate === i;
+      const bump = on ? 1 + 0.25 * Math.sin(swap * Math.PI) : 1;
+      g.scale.setScalar(show * (on ? 1.08 : 0.92) * bump);
+      g.position.set(0.15 + i * 0.85, 0.32 + (on ? 0.12 + Math.sin(t * 2) * 0.03 : 0), 0.95);
+      g.rotation.set(-0.35, 0, on ? t * 0.5 : 0);
+      (g.userData.glow.material as MeshBasicMaterial).opacity = on ? show : 0;
+    });
+
+    const tall = o.container.clientHeight > o.container.clientWidth * 1.2;
+    const dist = b.distanceFor(2.6, 1.8) * (tall ? 1.04 : 1);
+    camera.position.set(Math.sin(t * 0.25) * 0.2, 1.5 + dist * 0.27, dist);
+    camera.lookAt(0, tall ? 1.6 : 1.4, 0);
+  });
+
+  return {
+    setProgress(v) {
+      target = clamp01(v);
+    },
+    pickFood,
+    pickPlate,
     dispose() {
       o.container.removeEventListener("pointerdown", onDown);
       o.container.removeEventListener("pointerup", onUp);

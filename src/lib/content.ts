@@ -595,12 +595,35 @@ export const BUILTIN_COOKER: CustomProduct = {
   images: [cimg("glow"), cimg("wok"), cimg("pan"), cimg("pot"), cimg("hot"), cimg("box")],
 };
 
+/**
+ * The Pro Max meat mincer (person 2026-12-09): built in like the cooker, the person's own text
+ * and 5 features. 520 ₪ including delivery to all areas. Name without the 🥩 (no emojis).
+ */
+export const MINCER_ID = "mincer";
+const mimg = (n: string): ProductImage => ({ full: `/product/mincer/${n}-1122.webp`, thumb: `/product/mincer/${n}-720.webp`, w: 1122, h: 1402 });
+export const BUILTIN_MINCER: CustomProduct = {
+  id: MINCER_ID,
+  enabled: true,
+  name: "مفرمة اللحمة برو ماكس",
+  whatsappTitle: "مفرمة اللحمة برو ماكس",
+  price: 520,
+  includesDelivery: true,
+  badge: "",
+  availability: "in_stock",
+  maxPerOrder: 3,
+  intro: "فرّمي اللحمة وحضّري الكبة والبرغل بالبيت بكل سهولة! قوة وأداء عملي لمساعدتك بتحضير أكلاتك المفضلة.",
+  featuresTitle: "المميزات:",
+  features: ["قوة 2000 واط", "هيكل من الستانلس ستيل", "عدة رؤوس للفرم الناعم والخشن", "سرعات متعددة", "مناسبة للحمة والبرغل وتحضير الكبة"],
+  images: [mimg("meat"), mimg("kibbeh"), mimg("kofta"), mimg("bulgur"), mimg("chicken")],
+};
+
 /** Built-in products shown with their cut-out photo (no background) on cards, cart and orders. */
 export const CUT_PHOTOS: Record<string, string> = {
   [VACUUM_ID]: "/product/vacuum/cut-700.webp",
   [FRYER_ID]: "/product/fryer/cut-700.webp",
   [JUICER_ID]: "/product/juicer/cut-700.webp",
   [COOKER_ID]: "/product/cooker/cut-700.webp",
+  [MINCER_ID]: "/product/mincer/cut-700.webp",
 };
 
 /** The stored list, with the built-in vacuum, air fryer and slow juicer first when the admin has not saved them yet. */
@@ -616,7 +639,8 @@ export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
   const fry = pull(BUILTIN_FRYER);
   const juice = pull(BUILTIN_JUICER);
   const cooker = pull(BUILTIN_COOKER);
-  return [vac, fry, juice, cooker, ...list];
+  const mincer = pull(BUILTIN_MINCER);
+  return [vac, fry, juice, cooker, mincer, ...list];
 }
 
 export function customOrderable(p: CustomProduct, s: StoreSettings): boolean {
