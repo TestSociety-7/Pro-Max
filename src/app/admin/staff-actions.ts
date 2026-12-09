@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { actorOf, can, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
-import { createOrder, deleteOrders, getOrder, getSettings } from "@/lib/db";
+import { createOrder, deleteAllOrders, deleteOrders, getOrder, getSettings } from "@/lib/db";
 import {
   acceptAssignment,
   addOrderEvent,
@@ -241,6 +241,16 @@ export async function deleteOrderForever(fd: FormData) {
     await deleteOrderEvents([o.id]);
     await audit(await actorOf(me), "order.delete", o.ref, JSON.stringify(o));
   }
+  refresh();
+  redirect("/admin");
+}
+
+/** Developer account only: delete every order in one go (the person asked for this; no other role can). */
+export async function deleteAllOrdersForever() {
+  const me = await requirePerm("orders.delete");
+  if (me.role !== "developer") redirect("/admin");
+  const n = await deleteAllOrders();
+  await audit(await actorOf(me), "order.deleteAll", `${n} طلب`);
   refresh();
   redirect("/admin");
 }

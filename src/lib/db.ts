@@ -682,6 +682,16 @@ export async function deleteOrders(ids: number[]) {
   await c.query(`DELETE FROM customer_push_subs WHERE order_id IN (${marks})`, clean);
 }
 
+/** Developer only: wipe every order with its timeline and customer push links. Returns how many orders were removed. */
+export async function deleteAllOrders(): Promise<number> {
+  const c = await db();
+  const n = await c.query("SELECT COUNT(*) AS n FROM orders");
+  await c.query("DELETE FROM order_events");
+  await c.query("DELETE FROM customer_push_subs");
+  await c.query("DELETE FROM orders");
+  return Number(n[0]?.n ?? 0);
+}
+
 /* --------------------------- admin sessions ---------------------------- */
 // Each login gets a random id stored here, so logging out (or "sign out everywhere")
 // really ends the session on the server, not just in the browser.

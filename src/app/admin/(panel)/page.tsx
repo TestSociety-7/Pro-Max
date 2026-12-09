@@ -8,6 +8,8 @@ import { ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, o
 import { CountUp, Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
+import { ConfirmDelete } from "../ConfirmDelete";
+import { deleteAllOrdersForever } from "../staff-actions";
 import { LiveVisitors } from "../LiveVisitors";
 import { LiveSearch } from "../LiveSearch";
 import { Welcome } from "../Welcome";
@@ -112,6 +114,11 @@ export default async function OrdersPage({
           <Link href="/admin/orders/new" className="a-btn a-btn-primary">
             <IcPlus /> طلب جديد
           </Link>
+        )}
+        {me.role === "developer" && can(me, "orders.delete") && totalCount > 0 && (
+          <form action={deleteAllOrdersForever}>
+            <ConfirmDelete label={`حذف كل الطلبات (${totalCount})`} armedLabel="متأكد؟ اضغط مرة أخرى لحذف كل الطلبات نهائياً" />
+          </form>
         )}
       </div>
 

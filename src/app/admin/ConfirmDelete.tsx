@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 import { IcTrash } from "./icons";
 
 /** Two-step delete: first tap arms it, second tap (within 4s) deletes. No browser dialogs. */
-export function ConfirmDelete({ label = "حذف الطلب" }: { label?: string }) {
+export function ConfirmDelete({ label = "حذف الطلب", armedLabel = "اضغط مرة أخرى للتأكيد" }: { label?: string; armedLabel?: string }) {
   const [armed, setArmed] = useState(false);
   const { pending } = useFormStatus();
   return (
@@ -25,7 +25,7 @@ export function ConfirmDelete({ label = "حذف الطلب" }: { label?: string 
       }}
     >
       <IcTrash />
-      {pending ? "جارٍ الحذف…" : armed ? "اضغط مرة أخرى للتأكيد" : label}
+      {pending ? "جارٍ الحذف…" : armed ? armedLabel : label}
     </button>
   );
 }
