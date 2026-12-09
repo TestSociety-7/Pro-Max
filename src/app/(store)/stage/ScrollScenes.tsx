@@ -52,17 +52,33 @@ function useScrollProgress(section: React.RefObject<HTMLElement | null>, on: (p:
   }, [section, active]);
 }
 
-function Steps({ steps, p }: { steps: { at: number; text: string }[]; p: number }) {
+function Steps({ steps, p, section }: { steps: { at: number; text: string; go?: number }[]; p: number; section?: React.RefObject<HTMLElement | null> }) {
   let cur = 0;
   steps.forEach((s, i) => {
     if (p >= s.at) cur = i;
   });
+  // with a section, each step is a button that scrolls the story to that part (air fryer, person 2026-12-09)
+  const jump = (v: number) => {
+    const el = section?.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + scrollY;
+    scrollTo({ top: top + Math.max(0, el.offsetHeight - innerHeight) * v, behavior: "smooth" });
+  };
   return (
-    <ol className="ss-steps">
+    <ol className={`ss-steps${section ? " is-nav" : ""}`}>
       {steps.map((s, i) => (
         <li key={s.text} className={i === cur ? "is-on" : i < cur ? "is-done" : undefined}>
-          <span className="ss-num">{i + 1}</span>
-          {s.text}
+          {section ? (
+            <button type="button" onClick={() => jump(s.go ?? s.at)} aria-current={i === cur ? "step" : undefined}>
+              <span className="ss-num">{i + 1}</span>
+              {s.text}
+            </button>
+          ) : (
+            <>
+              <span className="ss-num">{i + 1}</span>
+              {s.text}
+            </>
+          )}
         </li>
       ))}
     </ol>
@@ -353,11 +369,12 @@ export function FryerCook({ accent }: { accent: string }) {
         </div>
         <Steps
           p={p}
+          section={section}
           steps={[
-            { at: 0, text: "شاشة لمس" },
-            { at: 0.18, text: "حضّر أكلتك" },
-            { at: 0.56, text: "طبخ صحي" },
-            { at: 0.82, text: "18 برنامج" },
+            { at: 0, go: 0.1, text: "شاشة لمس" },
+            { at: 0.18, go: 0.45, text: "حضّر أكلتك" },
+            { at: 0.56, go: 0.72, text: "طبخ صحي" },
+            { at: 0.82, go: 1, text: "18 برنامج" },
           ]}
         />
         <p className={`ss-pick${p >= 0.88 && live ? " is-on" : ""}`}>المس أي برنامج 👆</p>

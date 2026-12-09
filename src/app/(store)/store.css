@@ -4339,3 +4339,9 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .stage-fryer .stage-poster img { height: min(50%, 380px); }
 .hh-bg-fryer { background: radial-gradient(70% 50% at 50% 58%, #5a3418, #1c0f07 62%, #0b0908); }
 .hh-prod-fryer > img { width: min(70%, 400px); height: auto; }
+/* the fryer's 4 steps fit on a phone and each one is tappable */
+.ss-steps.is-nav { gap: 4px; padding: 0 8px; pointer-events: auto; z-index: 3; }
+.ss-steps.is-nav li { padding: 0; min-width: 0; }
+.ss-steps.is-nav li > button { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 44px; padding: 6px 7px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ss-steps.is-nav .ss-num { width: 18px; height: 18px; font-size: .68rem; }
+@media (max-width: 420px) { .ss-steps.is-nav li { font-size: .72rem; } }
