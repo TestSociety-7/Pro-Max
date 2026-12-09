@@ -355,10 +355,10 @@ function readAccount(fd: FormData, allowed: Role[], isNew: boolean) {
   return { errors, name, username, password, role: role as Role, perms: role === "employee" ? perms : [] };
 }
 
-/** Who may manage accounts: owner/developer (staff.manage) or a delivery company (its own drivers). */
+/** Who may manage accounts: the developer only (the person, 2026-12-09). */
 async function accountManager(): Promise<Staff> {
   const me = await requireStaff();
-  if (!can(me, "staff.manage") && !can(me, "delivery.manage")) redirect("/admin");
+  if (me.role !== "developer") redirect("/admin");
   return me;
 }
 
@@ -413,6 +413,14 @@ async function checkPasswordFree(me: Staff, password: string, exceptId = -1): Pr
 export async function createAccount(_prev: FormState, fd: FormData): Promise<FormState> {
   // only the developer creates accounts (the person, 2026-12-06)
   const me = await requirePerm("accounts.all");
+  if (me.role !== "developer") redirect("/admin");
+  // the new-account form has one name field; the internal username is made automatically
+  let auto = "";
+  for (let i = 0; i < 20 && !auto; i++) {
+    const u = `user${randomBytes(3).toString("hex")}`;
+    if (!(await findStaffForLogin(u))) auto = u;
+  }
+  fd.set("username", auto);
   const a = readAccount(fd, manageableRoles(me.role), true);
   if (!a.errors.username && (await findStaffForLogin(a.username))) a.errors.username = "اسم المستخدم مستخدم من قبل.";
   if (!a.errors.password) {

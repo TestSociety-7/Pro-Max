@@ -276,7 +276,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <h2>التوصيل</h2>
             {drivers.length === 0 && companies.length === 0 ? (
               <p className="muted">
-                لا توجد شركة توصيل أو سائقون بعد. <Link href="/admin/accounts">أنشئ الحسابات</Link>.
+                لا توجد شركة توصيل أو سائقون بعد.{me.role === "developer" && <> <Link href="/admin/accounts">أنشئ الحسابات</Link>.</>}
               </p>
             ) : (
               <AdminForm action={assignOrder} submitLabel={o.driverId || o.companyId ? "حفظ التغيير" : "إسناد"}>

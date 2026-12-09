@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { can, getMainRole, requireStaff } from "@/lib/auth";
+import { getMainRole, requireStaff } from "@/lib/auth";
 import { driverStats, listStaff } from "@/lib/ops";
 import { EMPLOYEE_PERMS, ROLE_LABEL, ROLE_SHORT, manageableRoles } from "@/lib/roles";
 import { AdminForm, Field } from "../../AdminForm";
@@ -10,12 +10,12 @@ import { fmtDate } from "../../fmt";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
   const me = await requireStaff();
-  // owner / developer: the team; a delivery company: its own drivers
-  if (!can(me, "staff.manage") && !can(me, "delivery.manage")) redirect("/admin");
+  // only the developer creates and controls accounts (the person, 2026-12-09)
+  if (me.role !== "developer") redirect("/admin");
   const roles = manageableRoles(me.role);
   const [all, dstats, mainRole] = await Promise.all([listStaff(), driverStats().catch(() => []), getMainRole()]);
   const list = all.filter((u) => roles.includes(u.role) && (me.role !== "delivery" || u.parentId === me.id));
-  const companies = me.role === "delivery" ? [] : all.filter((u) => u.role === "delivery").map((u) => ({ id: u.id, name: u.name }));
+  const companies = all.filter((u) => u.role === "delivery").map((u) => ({ id: u.id, name: u.name }));
   const companyName = new Map(all.map((u) => [u.id, u.name]));
   const created = Number((await searchParams).created) || 0;
   const order = ["developer", "owner", "employee", "supplier", "delivery", "driver"];
@@ -26,12 +26,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       <div className="page-head">
         <div>
           <p className="eyebrow">الفريق</p>
-          <h1>{me.role === "delivery" ? "سائقو الشركة" : "الحسابات"}</h1>
+          <h1>الحسابات</h1>
         </div>
       </div>
       <p className="lead">
         {me.role === "developer"
-          ? "أنشئ حساباً بالاسم واسم المستخدم وكلمة المرور والدور. الدخول بكلمة المرور فقط، لذلك لكل حساب كلمة مرور مختلفة. اسم المستخدم يظهر داخل اللوحة."
+          ? "أنشئ حساباً بالاسم وكلمة المرور والدور. الدخول بكلمة المرور فقط، لذلك لكل حساب كلمة مرور مختلفة."
           : "إنشاء الحسابات من المطوّر فقط. يمكنك هنا تعديل الحسابات أو إيقافها."}
       </p>
 
