@@ -27,11 +27,13 @@ export function Presence() {
   useEffect(() => {
     if (/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent) && !navigator.userAgent.includes("PMTest")) return;
     const id = visitorId();
+    // "order" = the checkout sheet is open (html[data-sheet]), or the inline order form is on screen
     const where = () => {
+      if (document.documentElement.dataset.sheet) return "order";
       const order = document.getElementById("order");
       if (!order) return "home";
       const r = order.getBoundingClientRect();
-      return r.top < innerHeight * 0.6 && r.bottom > 0 ? "order" : "home";
+      return r.height > 0 && r.top < innerHeight * 0.6 && r.bottom > 0 ? "order" : "home";
     };
     const send = (bye = false) => {
       const body = JSON.stringify({ id, path: where(), bye });
@@ -42,18 +44,19 @@ export function Presence() {
       fetch("/api/presence", { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => {});
     };
     send();
-    // tell the admin straight away when someone reaches the order form
+    // tell the admin straight away when someone opens or closes the checkout
     let last = where();
+    const check = () => {
+      const now = where();
+      if (now !== last) {
+        last = now;
+        send();
+      }
+    };
+    const mo = new MutationObserver(check);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-sheet"] });
     const order = document.getElementById("order");
-    const io = order
-      ? new IntersectionObserver(() => {
-          const now = where();
-          if (now !== last) {
-            last = now;
-            send();
-          }
-        }, { threshold: [0, 0.2, 0.5] })
-      : null;
+    const io = order ? new IntersectionObserver(check, { threshold: [0, 0.2, 0.5] }) : null;
     if (order) io?.observe(order);
     const t = setInterval(() => document.visibilityState === "visible" && send(), BEAT_MS);
     const onVis = () => (document.visibilityState === "visible" ? send() : send(true));
@@ -63,6 +66,7 @@ export function Presence() {
     return () => {
       clearInterval(t);
       io?.disconnect();
+      mo.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       removeEventListener("pagehide", onHide);
     };
