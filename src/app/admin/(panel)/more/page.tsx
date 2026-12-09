@@ -13,7 +13,7 @@ export default async function MorePage() {
     can(me, "products.manage") && { href: "/admin/offers", label: "العروض", Icon: IcGift },
     can(me, "customers.manage") && { href: "/admin/customers", label: "الزبائن", Icon: IcUsers },
     me.role === "developer" && { href: "/admin/accounts", label: "الحسابات", Icon: IcKey },
-    can(me, "reports.view") && { href: "/admin/reports", label: "التقارير", Icon: IcChart },
+    me.role === "developer" && { href: "/admin/reports", label: "التقارير", Icon: IcChart }, // developer only (person 2026-12-09)
     can(me, "audit.view") && { href: "/admin/audit", label: "سجل التدقيق", Icon: IcShield },
     can(me, "settings.manage") && { href: "/admin/settings", label: "الإعدادات", Icon: IcGear },
   ].filter(Boolean) as { href: string; label: string; Icon: () => React.JSX.Element }[];

@@ -14,9 +14,10 @@ export function navFor(s: Staff): { side: NavKey[]; tabs: NavKey[] } {
   const side: NavKey[] =
     s.role === "developer"
       ? ["orders", "customers", "product", "offers", "accounts", "reports", "settings"]
-      : ["orders", "customers", "product", "offers", "reports", "settings"]; // accounts: developer only (2026-12-09)
+      : ["orders", "customers", "product", "offers", "settings"]; // accounts + reports: developer only (2026-12-09)
   // person 2026-12-07: «المخزن» and «التوصيل» are not in the main panel's menu (the supplier and
   // delivery-company accounts still open their own pages)
-  if (s.role === "developer" || s.role === "owner") return { side, tabs: ["orders", "product", "offers", "reports", "more"] };
+  if (s.role === "developer") return { side, tabs: ["orders", "product", "offers", "reports", "more"] };
+  // person 2026-12-09: «التقارير» is developer only
   return { side, tabs: ["orders", "product", "offers", "settings", "more"] };
 }

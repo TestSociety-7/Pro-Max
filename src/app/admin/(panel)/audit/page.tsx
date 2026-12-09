@@ -37,13 +37,14 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await requirePerm("audit.view");
+  const me = await requirePerm("audit.view");
+  const dev = me.role === "developer"; // «التقارير» is developer only
   const q = ((await searchParams).q ?? "").slice(0, 80);
   const list = await listAudit({ q, limit: 300 });
   return (
     <>
-      <Link href="/admin/reports" className="back">
-        <IcArrow /> التقارير
+      <Link href={dev ? "/admin/reports" : "/admin/more"} className="back">
+        <IcArrow /> {dev ? "التقارير" : "المزيد"}
       </Link>
       <div className="page-head">
         <div>

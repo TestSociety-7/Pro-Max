@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { getSettings, orderStats } from "@/lib/db";
 import { cashByDriver, deliveredSince, driverStats, listStaff, ordersSince } from "@/lib/ops";
@@ -11,6 +12,7 @@ import { seesSales } from "@/lib/roles";
 
 export default async function ReportsPage() {
   const me = await requirePerm("reports.view");
+  if (me.role !== "developer") redirect("/admin"); // «التقارير» is developer only (person 2026-12-09)
   const sales = seesSales(me.role); // money totals: developer only
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const dayStart = shopDayStart(0);
