@@ -1,3 +1,4 @@
+import { ordersVisibleSince } from "@/lib/roles";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
@@ -21,6 +22,8 @@ export default async function DriverOrder({ params }: { params: Promise<{ id: st
   if (!o || o.driverId !== me.id) notFound();
   const events = (await listOrderEvents(o.id).catch(() => [])).filter((e) => e.kind === "status" || e.kind === "accept" || e.kind === "assign");
   const closed = o.status === "delivered" || o.status === "cancelled";
+  const visibleSince = ordersVisibleSince(me.role);
+  if (closed && visibleSince && o.createdAt < visibleSince) redirect("/admin/driver"); // finished + older than 24h
   const step = flowStep(o.status);
   const side = o.status === "delayed" || o.status === "failed";
 

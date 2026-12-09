@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { seesSales } from "@/lib/roles";
+import { ordersVisibleSince, seesSales } from "@/lib/roles";
 import { can, requirePerm } from "@/lib/auth";
 import { listStaff } from "@/lib/ops";
 import { IcPlus, IcTrash } from "../icons";
@@ -30,6 +30,7 @@ export default async function OrdersPage({
   }>;
 }) {
   const me = await requirePerm("orders.view");
+  const visibleSince = ordersVisibleSince(me.role); // non-developer: last 24 hours only
   const manager = can(me, "reports.view");
   const sp = await searchParams;
   const status = isStatus(sp.status) ? sp.status : "all";
@@ -42,13 +43,13 @@ export default async function OrdersPage({
   let data;
   try {
     const [stats, orders, product, settings, rack, extras, waMissingCount, staff] = await Promise.all([
-      orderStats(new Date(Date.now() - 2 * 86400000).toISOString()),
-      listOrders({ status, q, limit: shown + 1, waMissing }),
+      orderStats(new Date(Date.now() - 2 * 86400000).toISOString(), visibleSince),
+      listOrders({ status, q, limit: shown + 1, waMissing, createdSince: visibleSince }),
       getProduct(),
       getSettings(),
       getRack(),
       getCustomProducts().catch(() => []),
-      countWhatsappNotOpened().catch(() => 0),
+      countWhatsappNotOpened(visibleSince).catch(() => 0),
       manager ? listStaff().catch(() => []) : Promise.resolve([]),
     ]);
     const dupExtra = manager

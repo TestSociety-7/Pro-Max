@@ -600,8 +600,10 @@ export async function markWhatsappOpened(ref: string, key: string) {
   ]);
 }
 
-export async function countWhatsappNotOpened(): Promise<number> {
-  const rows = await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status <> 'cancelled'");
+export async function countWhatsappNotOpened(createdSince?: string | null): Promise<number> {
+  const rows = createdSince
+    ? await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status <> 'cancelled' AND created_at >= ?", [createdSince])
+    : await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status <> 'cancelled'");
   return Number(rows[0]?.n ?? 0);
 }
 
@@ -613,9 +615,15 @@ export async function listOrders(opts: {
   driverId?: number;
   companyId?: number;
   statuses?: OrderStatus[];
+  /** only orders created at or after this ISO time (non-developer accounts: last 24 hours) */
+  createdSince?: string | null;
 }) {
   const where: string[] = [];
   const args: (string | number)[] = [];
+  if (opts.createdSince) {
+    where.push("created_at >= ?");
+    args.push(opts.createdSince);
+  }
   if (opts.driverId) {
     where.push("driver_id = ?");
     args.push(opts.driverId);
@@ -650,11 +658,14 @@ export async function listOrders(opts: {
 }
 
 /** Totals over ALL orders (no row limit), for the admin summary cards. */
-export async function orderStats(sinceIso: string) {
+export async function orderStats(sinceIso: string, createdSince?: string | null) {
   const c = await db();
-  const rows = await c.query(
-    `SELECT status, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders GROUP BY status`,
-  );
+  const rows = createdSince
+    ? await c.query(
+        `SELECT status, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders WHERE created_at >= ? GROUP BY status`,
+        [createdSince],
+      )
+    : await c.query(`SELECT status, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders GROUP BY status`);
   const counts: Record<string, number> = {};
   const cents: Record<string, number> = {};
   let total = 0;

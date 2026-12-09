@@ -109,3 +109,11 @@ export function manageableRoles(role: Role): Role[] {
 export function seesSales(role: Role): boolean {
   return role === "developer";
 }
+
+/** Orders older than 24 hours disappear from the panel for every account except the developer
+ *  (person 2026-12-09). They are NOT deleted. Returns the ISO time orders must be created after,
+ *  or null when the account sees everything. */
+export const ORDER_WINDOW_MS = 24 * 60 * 60 * 1000;
+export function ordersVisibleSince(role: Role, now = Date.now()): string | null {
+  return role === "developer" ? null : new Date(now - ORDER_WINDOW_MS).toISOString();
+}
