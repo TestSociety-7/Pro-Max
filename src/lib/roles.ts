@@ -103,3 +103,9 @@ export function manageableRoles(role: Role): Role[] {
   if (role === "delivery") return ["driver"]; // its own drivers only
   return [];
 }
+
+/** Sales and cash totals (e.g. «تم تحصيله» sums) are shown to the developer only (person 2026-12-09).
+ *  Each order's own price stays visible to whoever can open the order. */
+export function seesSales(role: Role): boolean {
+  return role === "developer";
+}

@@ -10,6 +10,8 @@ import { IcLogout } from "../icons";
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
   const nav = navFor(me);
+  // person 2026-12-09: an employee sees only the orders, with no menu at all
+  const solo = me.role === "employee";
   const liveMode = me.role === "driver" || me.role === "supplier" || me.role === "delivery" ? "driver" : me.perms.includes("orders.view") ? "orders" : "none";
   let storeName = "Pro Max";
   try {
@@ -18,7 +20,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     /* the page below shows a friendly message */
   }
   return (
-    <div className="panel">
+    <div className={solo ? "panel panel-solo" : "panel"}>
+      {!solo && (
       <aside className="side">
         <div className="side-brand">
           <span className="brand-cube" aria-hidden>
@@ -39,6 +42,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           </button>
         </form>
       </aside>
+      )}
 
       <div className="panel-body">
         <header className="panel-top">
@@ -58,9 +62,11 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <main className="panel-main">{children}</main>
       </div>
 
+      {!solo && (
       <nav className="tabbar" aria-label="التنقل">
         <NavLinks items={nav.tabs} compact />
       </nav>
+      )}
     </div>
   );
 }

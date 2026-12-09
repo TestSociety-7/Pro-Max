@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { can, requireStaff } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/roles";
 import { logout } from "../../actions";
@@ -6,6 +7,7 @@ import { IcBox, IcChart, IcGift, IcGear, IcKey, IcLogout, IcShield, IcStore, IcU
 
 export default async function MorePage() {
   const me = await requireStaff();
+  if (me.role === "employee") redirect("/admin"); // employees see only the orders
   const items = [
     can(me, "products.manage") && { href: "/admin/products", label: "المنتجات", Icon: IcBox },
     can(me, "products.manage") && { href: "/admin/offers", label: "العروض", Icon: IcGift },

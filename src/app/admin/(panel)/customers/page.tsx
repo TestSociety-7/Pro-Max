@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { seesSales } from "@/lib/roles";
 import { requirePerm } from "@/lib/auth";
 import { listCustomers } from "@/lib/ops";
 import { formatMoney } from "@/lib/content";
@@ -6,7 +7,8 @@ import { IcPhone, IcSearch } from "../../icons";
 import { fmtDate } from "../../fmt";
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await requirePerm("customers.manage");
+  const me = await requirePerm("customers.manage");
+  const sales = seesSales(me.role); // money totals: developer only (person 2026-12-09)
   const q = ((await searchParams).q ?? "").slice(0, 60);
   const list = await listCustomers(q);
 
@@ -57,8 +59,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                     {c.orders} {c.orders === 1 ? "طلب" : "طلبات"}
                     {c.openOrders ? ` · ${c.openOrders} مفتوح` : ""}
                   </span>
-                  <span className="o-total">{formatMoney(c.deliveredCents, c.currency)}</span>
-                  <span className="badge badge-delivered">تم تحصيله</span>
+                  {sales && (
+                    <>
+                      <span className="o-total">{formatMoney(c.deliveredCents, c.currency)}</span>
+                      <span className="badge badge-delivered">تم تحصيله</span>
+                    </>
+                  )}
                 </Link>
                 <a href={`tel:${c.phone}`} className="o-call" aria-label={`اتصل بـ ${c.name}`}>
                   <IcPhone />

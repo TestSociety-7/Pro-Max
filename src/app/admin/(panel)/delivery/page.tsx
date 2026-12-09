@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { seesSales } from "@/lib/roles";
 import { requirePerm } from "@/lib/auth";
 import { listOrders } from "@/lib/db";
 import { cashByDriver, listStaff } from "@/lib/ops";
@@ -26,6 +27,7 @@ export default async function DeliveryCompanyPage() {
   const myCash = today.filter((c) => drivers.some((d) => d.id === c.driverId));
   const cur = orders[0]?.currency ?? "ILS";
   const totalToday = myCash.reduce((n, c) => n + c.cents, 0);
+  const sales = seesSales(me.role); // money totals: developer only (person 2026-12-09)
   const pics = await orderPics(open).catch(() => new Map());
 
   return (
@@ -54,14 +56,18 @@ export default async function DeliveryCompanyPage() {
           <span className="stat-foot">{open.filter((o) => o.readyAt).length} جاهز في المخزن</span>
         </div>
         <div className="stat">
-          <span className="stat-label">تحصيل اليوم</span>
-          <span className="stat-value stat-money">{formatMoney(totalToday, cur)}</span>
+          <span className="stat-label">{sales ? "تحصيل اليوم" : "تم توصيله اليوم"}</span>
+          {sales ? (
+            <span className="stat-value stat-money">{formatMoney(totalToday, cur)}</span>
+          ) : (
+            <span className="stat-value">{myCash.reduce((n, c) => n + c.orders, 0)}</span>
+          )}
           <span className="stat-foot">{myCash.reduce((n, c) => n + c.orders, 0)} طلب تم توصيله اليوم</span>
         </div>
       </section>
 
       <section className="card">
-        <h2>تحصيل السائقين اليوم</h2>
+        <h2>{sales ? "تحصيل السائقين اليوم" : "توصيلات السائقين اليوم"}</h2>
         {drivers.length === 0 ? (
           <p className="muted">
             لا يوجد سائقون بعد.{me.role === "developer" && <> <Link href="/admin/accounts">أضف سائقاً</Link>.</>}
@@ -74,7 +80,8 @@ export default async function DeliveryCompanyPage() {
                 <div key={d.id} style={{ display: "contents" }}>
                   <dt dir="auto">{d.name}</dt>
                   <dd>
-                    {formatMoney(c?.cents ?? 0, cur)} · {c?.orders ?? 0} طلب
+                    {sales && <>{formatMoney(c?.cents ?? 0, cur)} · </>}
+                    {c?.orders ?? 0} طلب
                   </dd>
                 </div>
               );

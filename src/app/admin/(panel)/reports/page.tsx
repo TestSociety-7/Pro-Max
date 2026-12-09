@@ -7,9 +7,11 @@ import { ORDER_STATUSES, STATUS_LABEL, formatMoney } from "@/lib/content";
 import { dayKey } from "../../fmt";
 import { CountUp, Tilt } from "../../LiveTools";
 import { IcShield } from "../../icons";
+import { seesSales } from "@/lib/roles";
 
 export default async function ReportsPage() {
   const me = await requirePerm("reports.view");
+  const sales = seesSales(me.role); // money totals: developer only
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const dayStart = shopDayStart(0);
   const weekStart = shopWeekStart();
@@ -86,14 +88,25 @@ export default async function ReportsPage() {
                 </b>
                 طلب جديد
               </span>
+              {sales && (
               <span>
                 <b>{money(p.cents)}</b>
                 قيمة الطلبات
               </span>
+              )}
+              {sales ? (
               <span>
                 <b>{money(d.cents)}</b>
                 تم تحصيله ({d.orders})
               </span>
+              ) : (
+              <span>
+                <b>
+                  <CountUp value={d.orders} />
+                </b>
+                تم توصيله
+              </span>
+              )}
             </div>
             {p.products.length > 0 && (
               <dl className="dl">
@@ -122,13 +135,15 @@ export default async function ReportsPage() {
           <span className="stat-value">
             <CountUp value={delivered30.length} />
           </span>
-          <span className="stat-foot">{money(delivered30.reduce((n, o) => n + o.totalCents, 0))}</span>
+          {sales && <span className="stat-foot">{money(delivered30.reduce((n, o) => n + o.totalCents, 0))}</span>}
         </Tilt>
+        {sales && (
         <Tilt className="stat">
           <span className="stat-label">كل ما تم تحصيله</span>
           <span className="stat-value stat-money">{money(stats.cents.delivered ?? 0)}</span>
           <span className="stat-foot">{stats.counts.delivered ?? 0} طلب</span>
         </Tilt>
+        )}
         <Tilt className="stat">
           <span className="stat-label">فشل / ملغي</span>
           <span className="stat-value">
@@ -163,7 +178,8 @@ export default async function ReportsPage() {
                   <span className={`badge badge-${s}`}>{STATUS_LABEL[s]}</span>
                 </dt>
                 <dd>
-                  {stats.counts[s] ?? 0} · {money(stats.cents[s] ?? 0)}
+                  {stats.counts[s] ?? 0}
+                  {sales && <> · {money(stats.cents[s] ?? 0)}</>}
                 </dd>
               </div>
             ))}
@@ -182,7 +198,8 @@ export default async function ReportsPage() {
                   <div key={p} style={{ display: "contents" }}>
                     <dt dir="auto">{p}</dt>
                     <dd>
-                      {v.n} · {money(v.cents)}
+                      {v.n}
+                      {sales && <> · {money(v.cents)}</>}
                     </dd>
                   </div>
                 ))}
@@ -203,7 +220,9 @@ export default async function ReportsPage() {
                   <div key={id} style={{ display: "contents" }}>
                     <dt dir="auto">{name.get(id) ?? "سائق محذوف"}</dt>
                     <dd>
-                      اليوم {money(d?.cents ?? 0)} ({d?.orders ?? 0}) · الأسبوع {money(w?.cents ?? 0)} ({w?.orders ?? 0})
+                      {sales
+                        ? `اليوم ${money(d?.cents ?? 0)} (${d?.orders ?? 0}) · الأسبوع ${money(w?.cents ?? 0)} (${w?.orders ?? 0})`
+                        : `اليوم ${d?.orders ?? 0} طلب · الأسبوع ${w?.orders ?? 0} طلب`}
                     </dd>
                   </div>
                 );

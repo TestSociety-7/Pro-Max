@@ -1,3 +1,4 @@
+import { seesSales } from "@/lib/roles";
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { listOrders } from "@/lib/db";
@@ -35,6 +36,7 @@ export default async function DriverHome() {
   const since = shopDayStart(0);
   const today = mine.filter((o) => o.status === "delivered" && o.statusUpdatedAt >= since);
   const collectedToday = today.reduce((n, o) => n + o.totalCents, 0);
+  const sales = seesSales(me.role); // money totals: developer only (person 2026-12-09)
 
   return (
     <>
@@ -50,14 +52,20 @@ export default async function DriverHome() {
           <span className="stat-value">{open.length}</span>
           <span className="stat-foot">{open.filter((o) => !o.driverAcceptedAt).length} بانتظار قبولك</span>
         </div>
+        {sales && (
         <div className="stat">
           <span className="stat-label">للتحصيل</span>
           <span className="stat-value stat-money">{formatMoney(toCollect, cur)}</span>
           <span className="stat-foot">نقداً عند الاستلام</span>
         </div>
+        )}
         <div className="stat">
-          <span className="stat-label">حصّلت اليوم</span>
-          <span className="stat-value stat-money">{formatMoney(collectedToday, cur)}</span>
+          <span className="stat-label">{sales ? "حصّلت اليوم" : "وصّلت اليوم"}</span>
+          {sales ? (
+            <span className="stat-value stat-money">{formatMoney(collectedToday, cur)}</span>
+          ) : (
+            <span className="stat-value">{today.length}</span>
+          )}
           <span className="stat-foot">
             {today.length} طلب اليوم · {done.filter((o) => o.status === "delivered").length} منذ البداية
           </span>

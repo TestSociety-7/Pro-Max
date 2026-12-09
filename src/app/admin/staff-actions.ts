@@ -31,7 +31,7 @@ import { cleanPhone } from "@/lib/validation";
 import { EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, type Role } from "@/lib/roles";
 import { deleteUserSessions } from "@/lib/db";
 import type { FormState } from "./actions";
-import { yesterdayStartIso } from "./fmt";
+import { isKeepDays, keepFromIso } from "./fmt";
 
 const s = (fd: FormData, k: string, max = 2000) => {
   const v = fd.get(k);
@@ -256,11 +256,13 @@ export async function deleteAllOrdersForever() {
   redirect("/admin");
 }
 
-/** Developer account only: delete orders older than 2 days, keeping today's and yesterday's (shop time). */
-export async function deleteOldOrdersForever() {
+/** Developer account only: keep the last 2, 3 or 5 days of orders (shop time) and delete the rest. */
+export async function deleteOldOrdersForever(fd: FormData) {
   const me = await requirePerm("orders.delete");
   if (me.role !== "developer") redirect("/admin");
-  const cutoff = yesterdayStartIso();
+  const keep = fd.get("keep");
+  if (!isKeepDays(keep)) redirect("/admin");
+  const cutoff = keepFromIso(Number(keep));
   const n = await deleteOrdersBefore(cutoff);
   await audit(await actorOf(me), "order.deleteOld", `${n} طلب قبل ${cutoff}`);
   refresh();

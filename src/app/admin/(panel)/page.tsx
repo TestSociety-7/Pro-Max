@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { seesSales } from "@/lib/roles";
 import { can, requirePerm } from "@/lib/auth";
 import { listStaff } from "@/lib/ops";
 import { IcPlus, IcTrash } from "../icons";
@@ -13,7 +14,8 @@ import { deleteAllOrdersForever, deleteOldOrdersForever } from "../staff-actions
 import { LiveVisitors } from "../LiveVisitors";
 import { LiveSearch } from "../LiveSearch";
 import { Welcome } from "../Welcome";
-import { dayKey, fmtDate, yesterdayStartIso } from "../fmt";
+import { KEEP_DAYS, dayKey, fmtDate, keepFromIso } from "../fmt";
+import { KeepDaysCleaner } from "../KeepDaysCleaner";
 import { orderPics, type OrderPic } from "@/lib/stock";
 
 export default async function OrdersPage({
@@ -72,7 +74,9 @@ export default async function OrdersPage({
   const counts = stats.counts;
   const totalCount = stats.total;
   const isDev = me.role === "developer" && can(me, "orders.delete");
-  const oldCount = isDev ? await countOrdersBefore(yesterdayStartIso()).catch(() => 0) : 0;
+  const keepCounts = isDev
+    ? await Promise.all(KEEP_DAYS.map(async (days) => ({ days, count: await countOrdersBefore(keepFromIso(days)).catch(() => 0) })))
+    : [];
   const today = dayKey(new Date());
   const todayCount = stats.recentCreated.filter((d) => dayKey(d) === today).length;
   const openCount = totalCount - (counts.delivered ?? 0) - (counts.cancelled ?? 0);
@@ -154,20 +158,7 @@ export default async function OrdersPage({
             </span>
           </summary>
           <div className="dev-tools-body">
-            <div className="dev-tool">
-              <div className="dev-tool-text">
-                <strong>الطلبات الأقدم من يومين</strong>
-                <span>تبقى طلبات اليوم وأمس، ويُحذف ما قبلها.</span>
-              </div>
-              <span className="dev-tool-count">{oldCount}</span>
-              {oldCount > 0 ? (
-                <form action={deleteOldOrdersForever}>
-                  <ConfirmDelete label="حذف القديمة" armedLabel="اضغط مرة أخرى للتأكيد" />
-                </form>
-              ) : (
-                <span className="dev-tool-none">لا يوجد</span>
-              )}
-            </div>
+            <KeepDaysCleaner counts={keepCounts} action={deleteOldOrdersForever} />
             <div className="dev-tool">
               <div className="dev-tool-text">
                 <strong>كل الطلبات</strong>
@@ -198,6 +189,8 @@ export default async function OrdersPage({
           </span>
           <span className="stat-foot">من أصل {totalCount} طلب</span>
         </Tilt>
+        {seesSales(me.role) && (
+        <>
         <Tilt className="stat">
           <span className="stat-label">للتحصيل عند التسليم</span>
           <span className="stat-value stat-money">{money(toCollect)}</span>
@@ -208,6 +201,8 @@ export default async function OrdersPage({
           <span className="stat-value stat-money">{money(delivered)}</span>
           <span className="stat-foot">{counts.delivered ?? 0} طلب تم توصيله</span>
         </Tilt>
+        </>
+        )}
       </section>
       )}
 
