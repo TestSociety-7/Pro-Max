@@ -22,7 +22,7 @@ type Beat = { key: string; word: string; ink: [number, number, number] };
 const BEATS: Beat[] = [
   { key: "vacuum", word: "بيت أنظف.", ink: [255, 255, 255] },
   { key: "fryer", word: "أكل أخف.", ink: [255, 255, 255] },
-  { key: "juicer", word: "عصير أطزج.", ink: [255, 255, 255] },
+  { key: "juicer", word: "عصير طازج.", ink: [255, 255, 255] },
   { key: "rack", word: "غسيل أسرع.", ink: [26, 18, 12] },
   { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
 ];
