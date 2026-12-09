@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FeatureIcon } from "./FeatureIcon";
 import { useTilt } from "./offers";
 
 export type ExtraPhoto = { full: string; thumb: string; w: number; h: number };
@@ -97,11 +98,11 @@ export function ExtraSection({ id, name, features, photos }: { id: string; name:
           <div className="rack-copy">
             <ul className="rack-features">
               {features.map((f, i) => {
-                const [icon, text] = splitIcon(f);
+                const [, text] = splitIcon(f);
                 return (
                   <li key={f} data-reveal style={{ ["--d" as string]: `${i * 70}ms` }}>
                     <span className="rack-icon" aria-hidden>
-                      {icon || "✓"}
+                      <FeatureIcon text={text} />
                     </span>
                     <span>{text}</span>
                   </li>

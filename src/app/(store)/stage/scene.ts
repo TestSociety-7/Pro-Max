@@ -61,7 +61,7 @@ type Opts = {
   accent: string;
   /** salad maker (default), the vacuum (one tall unit, a swirl of light pulled down instead of discs)
    *  or the air fryer (hot air spiralling up out of it, crispy fries floating around) */
-  kind?: "salad" | "vacuum" | "fryer" | "juicer";
+  kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker";
   onReady(): void;
 };
 
@@ -238,8 +238,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   const VAC = o.kind === "vacuum";
   const FRY = o.kind === "fryer";
   const JUICE = o.kind === "juicer";
-  const R = VAC || FRY || JUICE ? 0 : 1.18;
-  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : 3.05;
+  const COOK = o.kind === "cooker";
+  const R = VAC || FRY || JUICE || COOK ? 0 : 1.18;
+  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : COOK ? 2.35 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -420,6 +421,21 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     veg.push({ mesh: seedMesh, seeds: ps });
   }
 
+  // ---- electric cooker: red embers float up off the glass, a hot red halo glows under it
+  const embers = COOK
+    ? new InstancedMesh(new SphereGeometry(0.03, 8, 6), new MeshBasicMaterial({ color: new Color(0xff4a1f), toneMapped: false, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }), 70)
+    : null;
+  const emberSeeds = Array.from({ length: 70 }, () => ({ x: MathUtils.randFloatSpread(2.6), z: MathUtils.randFloatSpread(1.4), off: Math.random(), sp: MathUtils.randFloat(0.12, 0.25), s: MathUtils.randFloat(0.5, 1.4), w: Math.random() * TAU }));
+  if (COOK) {
+    orbitGroup.visible = false;
+    for (const v of veg) v.mesh.visible = false;
+    scene.add(embers!);
+    const halo = new Mesh(new PlaneGeometry(5, 5), new MeshBasicMaterial({ map: radialTexture("rgba(255,50,20,0.55)", "rgba(255,30,10,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.44;
+    scene.add(halo);
+  }
+
   // ---- interaction state ---------------------------------------------
   let tableAngle = 0;
   let spinVel = 0.22; // rad/s idle spin
@@ -575,13 +591,13 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2.5);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2.5);
     const aspect = camera.aspect;
-    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : JUICE ? 0.88 : 1);
+    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : JUICE ? 0.88 : COOK ? 0.86 : 1);
     camPos.set(
       Math.sin(t * 0.12) * 0.5 + pointer.x * 0.7,
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : 1.75) + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.55 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -657,6 +673,19 @@ export async function createStage(o: Opts): Promise<StageHandle> {
         heat.setMatrixAt(i, tmp.matrix);
       });
       heat.instanceMatrix.needsUpdate = true;
+    }
+
+    // cooker: embers drift up from the top and fade
+    if (embers) {
+      emberSeeds.forEach((q, i) => {
+        const k = (q.off + t * q.sp) % 1;
+        tmp.position.set(q.x + Math.sin(t * 1.3 + q.w) * 0.15 * k, 0.42 + H * 0.75 + k * 3.4, q.z);
+        tmp.rotation.set(0, 0, 0);
+        tmp.scale.setScalar(q.s * Math.sin(k * Math.PI) * 1.2);
+        tmp.updateMatrix();
+        embers.setMatrixAt(i, tmp.matrix);
+      });
+      embers.instanceMatrix.needsUpdate = true;
     }
 
     // juicer: drops rise around it and fall back in an arc

@@ -15,7 +15,7 @@ import { useCartLines, type CartInfo } from "./cartui";
 import { cartEntries, clearCart, openCart } from "./cart";
 
 /** Built-in products listed before the rack and the salad maker in the picker. */
-const FIRST = ["vacuum", "fryer", "juicer"];
+const FIRST = ["vacuum", "fryer", "juicer", "cooker"];
 
 const NO_CART: CartInfo = { products: {}, currency: "ILS", insideCents: 0, zoneFeeCents: 0, freeFromCents: 0 };
 

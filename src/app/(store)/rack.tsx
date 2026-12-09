@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FeatureIcon } from "./FeatureIcon";
 import { flushSync } from "react-dom";
 import { useTilt } from "./offers";
 import { onOpenProduct } from "./catalog";
@@ -52,14 +53,12 @@ export function RackSection({ r }: { r: RackView }) {
             <>
               <ul className="rack-features">
                 {r.features.map((f, i) => {
-                  const [icon, text] = splitIcon(f);
+                  const [, text] = splitIcon(f);
                   return (
                     <li key={f} data-reveal style={{ ["--d" as string]: `${i * 70}ms` }}>
-                      {icon && (
-                        <span className="rack-icon" aria-hidden>
-                          {icon}
-                        </span>
-                      )}
+                      <span className="rack-icon" aria-hidden>
+                        <FeatureIcon text={text} />
+                      </span>
                       <span>{text}</span>
                     </li>
                   );

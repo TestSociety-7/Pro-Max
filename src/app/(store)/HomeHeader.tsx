@@ -23,6 +23,7 @@ const BEATS: Beat[] = [
   { key: "vacuum", word: "بيت أنظف.", ink: [255, 255, 255] },
   { key: "fryer", word: "أكل أخف.", ink: [255, 255, 255] },
   { key: "juicer", word: "عصير طازج.", ink: [255, 255, 255] },
+  { key: "cooker", word: "طبخ أسهل.", ink: [255, 255, 255] },
   { key: "rack", word: "غسيل أسرع.", ink: [26, 18, 12] },
   { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
 ];
@@ -116,6 +117,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
 
     const bits: Bit[] = [];
     const fryGlow = { on: false, x: 0, y: 0, w: 0, a: 0 };
+    const cookGlow = { on: false, x: 0, y: 0, w: 0, a: 0 };
     let last = performance.now();
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -131,6 +133,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
       let inkSum = 0;
       const pr = pin.getBoundingClientRect();
       fryGlow.on = false;
+      cookGlow.on = false;
       beats.forEach((b, i) => {
         const d = f - i;
         const ad = Math.abs(d);
@@ -225,6 +228,11 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
               bits.push({ x: ox + r.width * 0.47, y: oy + r.height * 0.03, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 1.6, r: 6 + Math.random() * 4, kind: Math.random() < 0.5 ? 3 : 9, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 6 });
             }
           }
+          if (b.key === "cooker") {
+            // the glass glows red and embers drift up off it
+            Object.assign(cookGlow, { on: true, x: ox + r.width * 0.41, y: oy + r.height * 0.38, w: r.width * 0.3, a: vis * (0.85 + Math.sin(time * 3) * 0.12) });
+            if (Math.random() < rate * 18) bits.push({ x: ox + r.width * (0.2 + Math.random() * 0.42), y: oy + r.height * 0.36, vx: (Math.random() - 0.5) * 14, vy: -40 - Math.random() * 40, life: 0, max: 1.6, r: 1.5 + Math.random() * 2, kind: 10, rot: 0, vr: 0 });
+          }
           if (b.key === "salad" && Math.random() < rate * 14) {
             const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
             const sp = 120 + Math.random() * 160;
@@ -241,6 +249,21 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
 
       if (ctx) {
         ctx.clearRect(0, 0, W, H);
+        if (cookGlow.on) {
+          ctx.save();
+          ctx.translate(cookGlow.x, cookGlow.y);
+          ctx.scale(1, 0.62);
+          const g = ctx.createRadialGradient(0, 0, 0, 0, 0, cookGlow.w);
+          g.addColorStop(0, `rgba(255, 80, 30, ${1 * cookGlow.a})`);
+          g.addColorStop(0.75, `rgba(240, 40, 15, ${0.8 * cookGlow.a})`);
+          g.addColorStop(1, "rgba(200, 20, 10, 0)");
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, cookGlow.w, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         if (fryGlow.on) {
           const g = ctx.createRadialGradient(fryGlow.x, fryGlow.y, 0, fryGlow.x, fryGlow.y, fryGlow.w);
           g.addColorStop(0, `rgba(255, 150, 60, ${0.55 * fryGlow.a})`);
@@ -270,7 +293,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             t.vx *= 0.96;
             t.vy *= 0.96;
             if (dist < 8) t.life = t.max;
-          } else if (t.kind === 1 || t.kind === 7) {
+          } else if (t.kind === 1 || t.kind === 7 || t.kind === 10) {
             t.vy -= 6 * dt;
           } else {
             t.vy += 420 * dt;
@@ -294,6 +317,15 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             ctx.moveTo(0, -s * 1.6);
             ctx.quadraticCurveTo(s, 0, 0, s);
             ctx.quadraticCurveTo(-s, 0, 0, -s * 1.6);
+            ctx.fill();
+          } else if (t.kind === 10) {
+            // an ember
+            ctx.globalAlpha = Math.sin(lf * Math.PI) * 0.95;
+            ctx.fillStyle = "#ff5a2a";
+            ctx.shadowColor = "#ff3a10";
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(0, 0, t.r, 0, Math.PI * 2);
             ctx.fill();
           } else if (t.kind === 8) {
             // a drop of juice
@@ -448,6 +480,8 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                     ))}
                     <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                   </>
+                ) : b.key === "cooker" ? (
+                  <img src="/product/cooker/cut-700.webp" alt="" width={803} height={491} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "juicer" ? (
                   <img src="/product/juicer/cut-700.webp" alt="" width={334} height={656} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "fryer" ? (

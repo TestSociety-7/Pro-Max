@@ -1,7 +1,8 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
+import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
-import { CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
+import { COOKER_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogItem } from "./catalog";
@@ -10,7 +11,7 @@ import { OrderForm } from "./OrderForm";
 import { RevealController, StickyOrder } from "./client";
 import { ZoomStage } from "./ZoomStage";
 import { ProductStage } from "./stage/ProductStage";
-import { FryerCook, JuicerPress, RackUnfold, SaladCut, VacuumClean } from "./stage/ScrollScenes";
+import { CookerHeat, FryerCook, JuicerPress, RackUnfold, SaladCut, VacuumClean } from "./stage/ScrollScenes";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
 import { ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
@@ -60,6 +61,8 @@ export default async function Home() {
   let dbError = false;
   try {
     [product, settings, offers, rack, bundle, extras] = await Promise.all([getProduct(), getSettings(), getOffers(), getRack(), getBundle(), getCustomProducts().catch(() => [])]);
+    // product texts without emojis; features get line icons instead (person 2026-12-09)
+    [product, offers, rack, bundle, extras] = [noEmojiDeep(product), noEmojiDeep(offers), noEmojiDeep(rack), noEmojiDeep(bundle), noEmojiDeep(extras)];
   } catch (err) {
     console.error("storefront: could not load content:", (err as Error)?.message ?? err);
     dbError = true;
@@ -150,6 +153,9 @@ export default async function Home() {
   const isVac = (id: string) => id === VACUUM_ID;
   const isFry = (id: string) => id === FRYER_ID;
   const isJuice = (id: string) => id === JUICER_ID;
+  const isCook = (id: string) => id === COOKER_ID;
+  const STAGE_KIND = { [VACUUM_ID]: "vacuum", [FRYER_ID]: "fryer", [JUICER_ID]: "juicer", [COOKER_ID]: "cooker" } as const;
+  const TAB_LABEL: Record<string, string> = { [VACUUM_ID]: "المكنسة", [FRYER_ID]: "المقلى", [JUICER_ID]: "العصارة", [COOKER_ID]: "الغاز" };
   // built-ins with a cut-out photo (vacuum, air fryer) come before the rack and the salad maker
   const isCut = (id: string) => !!CUT_PHOTOS[id];
   // the vacuum shows its cut-out photo everywhere, like the salad maker (person 2026-12-07)
@@ -223,7 +229,7 @@ export default async function Home() {
           tabs={
             showRack || extraViews.length
               ? [
-                  ...extraViews.filter((v) => isCut(v.x.id)).map((v) => ({ key: v.x.id, label: isVac(v.x.id) ? "المكنسة" : isFry(v.x.id) ? "المقلى" : "العصارة", img: thumbOf(v) })),
+                  ...extraViews.filter((v) => isCut(v.x.id)).map((v) => ({ key: v.x.id, label: TAB_LABEL[v.x.id] ?? v.x.name, img: thumbOf(v) })),
                   ...(showRack ? [{ key: "rack", label: "منشر الغسيل", img: "/product/rack/cut-open-700.webp" }] : []),
                   { key: "salad", label: "قطاعة السلطات", img: "/product/cut-black-700.webp" },
                   ...extraViews.filter((v) => !isCut(v.x.id)).map((v) => ({ key: v.x.id, label: v.x.name, img: v.photos[0].thumb, photo: true })),
@@ -234,10 +240,10 @@ export default async function Home() {
             extraViews.map((v) => [
               v.x.id,
               <>
-                <section className={isVac(v.x.id) ? "hero hero-vacuum" : isFry(v.x.id) ? "hero hero-vacuum hero-fryer" : isJuice(v.x.id) ? "hero hero-vacuum hero-juicer" : "hero hero-rack"} aria-labelledby={`x-hero-${v.x.id}`}>
+                <section className={isVac(v.x.id) ? "hero hero-vacuum" : isFry(v.x.id) ? "hero hero-vacuum hero-fryer" : isJuice(v.x.id) ? "hero hero-vacuum hero-juicer" : isCook(v.x.id) ? "hero hero-vacuum hero-cooker" : "hero hero-rack"} aria-labelledby={`x-hero-${v.x.id}`}>
                   <div className="hero-stage">
                     {isCut(v.x.id) ? (
-                      <ProductStage kind={isVac(v.x.id) ? "vacuum" : isFry(v.x.id) ? "fryer" : "juicer"} colors={[]} accent={accent} name={v.x.name} />
+                      <ProductStage kind={STAGE_KIND[v.x.id as keyof typeof STAGE_KIND]} colors={[]} accent={accent} name={v.x.name} />
                     ) : (
                     <ZoomStage target=".rack-flip">
                       <PhotoStage name={v.x.name} photos={v.photos} eager />
@@ -279,6 +285,7 @@ export default async function Home() {
                 {isVac(v.x.id) && <VacuumClean accent={accent} />}
                 {isFry(v.x.id) && <FryerCook accent={accent} />}
                 {isJuice(v.x.id) && <JuicerPress accent={accent} />}
+                {isCook(v.x.id) && <CookerHeat accent={accent} />}
                 <ExtraSection id={v.x.id} name={v.x.name} features={v.x.features} photos={v.photos} />
                 {isVac(v.x.id) && (
                   <section className="gallery salad-videos vac-video" aria-labelledby="vac-video-title">

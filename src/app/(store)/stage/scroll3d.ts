@@ -1139,24 +1139,30 @@ export function createVacuumScene(o: {
 // 18 programs circle the fryer (tap one).
 // ---------------------------------------------------------------------------
 
-/** One icon per program for the ring (the person's text: 18 programs). */
-const FRY_ICONS = ["🍟", "🍗", "🥩", "🐟", "🍤", "🥦", "🧁", "🍕", "🥔", "🌽", "🍖", "🥓", "🍞", "🍪", "🥐", "🍳", "🌭", "🍠"];
+/** The 18 programs as numbered tiles in the brand style (person 2026-12-09: no emojis). */
+const FRY_PROGRAMS = Array.from({ length: 18 }, (_, i) => String(i + 1));
 
-function tileTexture(icon: string, accent: string) {
+function tileTexture(label: string, accent: string) {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const g = c.getContext("2d")!;
   g.beginPath();
   g.roundRect(6, 6, 116, 116, 26);
-  g.fillStyle = "rgba(18,15,13,0.92)";
+  const bg = g.createLinearGradient(0, 0, 128, 128);
+  bg.addColorStop(0, "rgba(40,30,24,0.96)");
+  bg.addColorStop(1, "rgba(12,10,9,0.96)");
+  g.fillStyle = bg;
   g.fill();
   g.lineWidth = 5;
   g.strokeStyle = accent;
   g.stroke();
-  g.font = "64px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+  g.font = "900 58px system-ui, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(icon, 64, 70);
+  g.shadowColor = accent;
+  g.shadowBlur = 16;
+  g.fillStyle = "#fff";
+  g.fillText(label, 64, 68);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   return t;
@@ -1280,7 +1286,7 @@ export function createFryerScene(o: { canvas: HTMLCanvasElement; container: HTML
 
   // the 18 programs circle the fryer at the end; tap one to bring it forward
   const accentCss = `#${b.accent.getHexString()}`;
-  const tiles = FRY_ICONS.map((ic, i) => {
+  const tiles = FRY_PROGRAMS.map((ic, i) => {
     const m = new Mesh(new PlaneGeometry(0.42, 0.42), new MeshBasicMaterial({ map: tileTexture(ic, accentCss), transparent: true, depthWrite: false, toneMapped: false }));
     m.userData.i = i;
     m.renderOrder = 2;
@@ -1643,6 +1649,281 @@ export function createJuicerScene(o: {
       target = clamp01(v);
     },
     pick,
+    dispose() {
+      o.container.removeEventListener("pointerdown", onDown);
+      o.container.removeEventListener("pointerup", onUp);
+      b.dispose();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The single electric cooker (person 2026-12-09): its own move. The glass top
+// glows red ring by ring, heat rises with 3200W, a pan comes down and the food
+// sizzles with steam, then the pan lifts and a shine sweeps the clean glass.
+// Tap the cooker at the end to switch it on and off.
+// ---------------------------------------------------------------------------
+
+/** concentric red coil rings, used for the glowing cooking zone */
+function coilTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grd.addColorStop(0, "rgba(255,60,20,0.95)");
+  grd.addColorStop(0.75, "rgba(230,30,10,0.85)");
+  grd.addColorStop(0.92, "rgba(180,20,10,0.35)");
+  grd.addColorStop(1, "rgba(120,10,5,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = "rgba(255,170,90,0.55)";
+  for (let r = 14; r < 118; r += 11) {
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(128, 128, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+const SHINE_FRAG = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform float uX;
+  uniform float uI;
+  varying vec2 vUv;
+  void main() {
+    vec4 c = texture2D(uMap, vUv);
+    if (c.a < 0.5) discard;
+    float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+    float d = vUv.x + vUv.y * 0.55 - uX;
+    float band = exp(-d * d * 260.0) + 0.35 * exp(-(d + 0.06) * (d + 0.06) * 900.0);
+    float a = band * uI * (1.0 - smoothstep(0.25, 0.6, lum)) * 0.6;
+    gl_FragColor = vec4(vec3(1.0) * a, a);
+  }
+`;
+
+export function createCookerScene(o: { canvas: HTMLCanvasElement; container: HTMLElement; accent: string; onReady(): void }): ScrollHandle {
+  const b = base(o.canvas, o.container, o.accent);
+  const { scene, camera, renderer } = b;
+
+  // the cooker: owner's cut-out photo, tilted to face the camera that looks down like the photo
+  const W = 3.4;
+  const H = W * (491 / 803);
+  const TH = MathUtils.degToRad(40);
+  const tex = new TextureLoader().load("/product/cooker/cut-700.webp", () => requestAnimationFrame(() => o.onReady()));
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const cook = new Group();
+  cook.rotation.x = -TH;
+  cook.position.set(0, (H / 2) * Math.cos(TH), 0);
+  scene.add(cook);
+  const card = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+  cook.add(card);
+  const sh = new Mesh(new PlaneGeometry(W * 1.25, H * 0.9), new MeshBasicMaterial({ map: radialTexture("rgba(0,0,0,0.6)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2;
+  sh.position.set(0, 0.015, -0.2);
+  scene.add(sh);
+  /** card-local point from photo pixels (803 x 491) */
+  const px = (x: number, y: number, z = 0) => new Vector3((x / 803 - 0.5) * W, (0.5 - y / 491) * H, z);
+  const ZONE = px(328, 185);
+  const RX = (212 / 803) * W;
+  const RY = (140 / 491) * H;
+
+  // 1. the cooking zone glows, ring by ring from the middle
+  const coilMat = new MeshBasicMaterial({ map: coilTexture(), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+  const coil = new Mesh(new PlaneGeometry(RX * 1.86, RY * 1.86), coilMat);
+  coil.position.copy(ZONE).setZ(0.01);
+  cook.add(coil);
+  const halo = new Mesh(new PlaneGeometry(RX * 3.2, RY * 3.2), new MeshBasicMaterial({ map: radialTexture("rgba(255,70,30,0.55)", "rgba(255,40,10,0)"), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
+  halo.position.copy(ZONE).setZ(0.012);
+  cook.add(halo);
+  // the red display reads 3200
+  const disp = new Mesh(new PlaneGeometry((112 / 803) * W, (34 / 491) * H), new MeshBasicMaterial({ map: textTexture("3200", "#ff2a1a"), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  disp.position.copy(px(637, 186, 0.012));
+  cook.add(disp);
+  const dispBack = new Mesh(new PlaneGeometry((108 / 803) * W, (32 / 491) * H), new MeshBasicMaterial({ color: 0x120404, transparent: true, opacity: 0, depthWrite: false }));
+  dispBack.position.copy(px(637, 186, 0.011));
+  cook.add(dispBack);
+
+  // 2. heat rises off the glass; 3200W floats up
+  const heat: ShaderMaterial[] = [];
+  for (let i = 0; i < 3; i++) {
+    const m = new ShaderMaterial({
+      vertexShader: HEAT_VERT,
+      fragmentShader: HEAT_FRAG,
+      uniforms: { uT: { value: 0 }, uI: { value: 0 }, uSeed: { value: i * 2.1 }, uColor: { value: new Color(0xff7a40) } },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      side: DoubleSide,
+    });
+    const g = new PlaneGeometry(RX * 1.7, 1.5, 12, 24);
+    g.translate(0, 0.75, 0);
+    const ribbon = new Mesh(g, m);
+    scene.add(ribbon);
+    ribbon.userData.k = i;
+    heat.push(m);
+  }
+  const ribbons = scene.children.filter((c) => c.userData.k !== undefined) as Mesh[];
+  const watt = new Mesh(new PlaneGeometry(1.7, 0.53), new MeshBasicMaterial({ map: textTexture("3200W", "#ff5a2a"), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  scene.add(watt);
+
+  // 3. a pan comes down onto the glass, food sizzles, steam rises
+  const pan = new Group();
+  const panR = RX * 0.86;
+  const steel = new MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.35, metalness: 0.7 });
+  const inside = new MeshStandardMaterial({ color: 0x151516, roughness: 0.6, metalness: 0.4 });
+  const wall = new Mesh(new CylinderGeometry(panR, panR * 0.9, 0.22, 64, 1, true), steel);
+  wall.position.y = 0.11;
+  const floor = new Mesh(new CircleGeometry(panR * 0.9, 64), inside);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.02;
+  const lip = new Mesh(new TorusGeometry(panR, 0.022, 10, 64), new MeshStandardMaterial({ color: 0x6b6b70, roughness: 0.25, metalness: 0.9 }));
+  lip.rotation.x = Math.PI / 2;
+  lip.position.y = 0.22;
+  const handle = new Mesh(new BoxGeometry(0.85, 0.06, 0.1), new MeshStandardMaterial({ color: 0x111111, roughness: 0.5 }));
+  handle.position.set(-panR - 0.42, 0.2, 0);
+  handle.rotation.z = -0.12;
+  const wallIn = new Mesh(new CylinderGeometry(panR * 0.98, panR * 0.88, 0.21, 64, 1, true), inside);
+  (wallIn.material as MeshStandardMaterial).side = DoubleSide;
+  wallIn.position.y = 0.11;
+  pan.add(wall, wallIn, floor, lip, handle);
+  pan.visible = false;
+  scene.add(pan);
+  const FOOD = 26;
+  const foodCols = [0xe5482f, 0x4caf50, 0xf2c037, 0xff8a3d, 0x8bc34a];
+  const food = new InstancedMesh(new BoxGeometry(0.09, 0.07, 0.09), new MeshStandardMaterial({ roughness: 0.55 }), FOOD);
+  const fseed = Array.from({ length: FOOD }, (_, i) => {
+    const a = Math.random() * TAU;
+    const r = Math.sqrt(Math.random()) * panR * 0.75;
+    food.setColorAt(i, new Color(foodCols[i % foodCols.length]));
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r, ph: Math.random() * TAU, sp: MathUtils.randFloat(5, 9), ry: Math.random() * TAU };
+  });
+  pan.add(food);
+  const steamTex = radialTexture("rgba(255,255,255,0.5)", "rgba(255,255,255,0)");
+  const steam = Array.from({ length: 10 }, (_, i) => {
+    const m = new Mesh(new PlaneGeometry(0.6, 0.6), new MeshBasicMaterial({ map: steamTex, transparent: true, opacity: 0, depthWrite: false }));
+    m.userData = { x: MathUtils.randFloatSpread(panR), z: MathUtils.randFloatSpread(panR * 0.8), off: i / 10 };
+    scene.add(m);
+    return m;
+  });
+
+  // 4. a shine sweeps the clean glass
+  const shineMat = new ShaderMaterial({
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: SHINE_FRAG,
+    uniforms: { uMap: { value: tex }, uX: { value: -1 }, uI: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const shine = new Mesh(new PlaneGeometry(W, H), shineMat);
+  shine.position.z = 0.014;
+  cook.add(shine);
+
+  // tap the cooker at the end to switch it off / on
+  let on = 1;
+  let onT = 1;
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  let down: { x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    down = { x: e.clientX, y: e.clientY };
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+    down = null;
+    if (p < 0.84) return;
+    const r = o.canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (ray.intersectObject(card)[0]) onT = onT ? 0 : 1;
+  };
+  o.container.addEventListener("pointerdown", onDown);
+  o.container.addEventListener("pointerup", onUp);
+
+  let target = 0;
+  let p = 0;
+  const tmp = new Object3D();
+  const zoneW = new Vector3();
+  const normal = new Vector3();
+  b.setTick((dt, t) => {
+    p += (target - p) * Math.min(1, dt * 6);
+    if (p < 0.8) onT = 1;
+    on += (onT - on) * Math.min(1, dt * 5);
+    cook.updateMatrixWorld();
+    zoneW.copy(ZONE).applyMatrix4(cook.matrixWorld);
+    normal.set(0, Math.sin(TH), Math.cos(TH));
+
+    // 1. glow: grows out from the middle, pulses gently
+    const glow = ease(span(p, 0.03, 0.26)) * on;
+    coilMat.opacity = glow * (0.85 + Math.sin(t * 3) * 0.08);
+    coil.scale.setScalar(0.25 + 0.75 * ease(span(p, 0.03, 0.22)));
+    (halo.material as MeshBasicMaterial).opacity = glow * 0.9;
+    const dOn = ease(span(p, 0.05, 0.12)) * on;
+    (disp.material as MeshBasicMaterial).opacity = dOn;
+    (dispBack.material as MeshBasicMaterial).opacity = dOn;
+
+    // 2. heat + 3200W
+    const hot = ease(span(p, 0.28, 0.4)) * (1 - 0.6 * ease(span(p, 0.55, 0.65))) * on;
+    heat.forEach((m) => {
+      m.uniforms.uT.value = t;
+      m.uniforms.uI.value = hot * 1.4;
+    });
+    ribbons.forEach((r, i) => {
+      r.position.set(zoneW.x + (i - 1) * 0.12, zoneW.y + 0.02, zoneW.z + (i - 1) * 0.15);
+      r.quaternion.copy(camera.quaternion);
+    });
+    const wm = watt.material as MeshBasicMaterial;
+    wm.opacity = ease(span(p, 0.3, 0.38)) * (1 - ease(span(p, 0.52, 0.58)));
+    watt.position.set(zoneW.x + 0.2, zoneW.y + 1.55 + wm.opacity * 0.15, zoneW.z);
+    watt.quaternion.copy(camera.quaternion);
+
+    // 3. the pan: down, sizzle, up
+    const down1 = ease(span(p, 0.56, 0.66));
+    const up1 = ease(span(p, 0.82, 0.9));
+    const panIn = down1 * (1 - up1);
+    pan.visible = panIn > 0.001;
+    pan.position.copy(zoneW).addScaledVector(normal, 0.02);
+    pan.position.y += (1 - down1) * 1.8 + up1 * 1.8;
+    pan.position.x += (1 - panIn) * 0.6;
+    pan.rotation.set(0, 0, (1 - panIn) * 0.25);
+    pan.scale.setScalar(Math.min(1, panIn * 3));
+    const sizzle = ease(span(p, 0.64, 0.7)) * (1 - up1);
+    fseed.forEach((f, i) => {
+      const hop = Math.max(0, Math.sin(t * f.sp + f.ph)) * 0.12 * sizzle;
+      tmp.position.set(f.x, 0.06 + hop, f.z);
+      tmp.rotation.set(hop * 8, f.ry + t * sizzle, 0);
+      tmp.scale.setScalar(1);
+      tmp.updateMatrix();
+      food.setMatrixAt(i, tmp.matrix);
+    });
+    food.instanceMatrix.needsUpdate = true;
+    steam.forEach((m) => {
+      const k = (m.userData.off + t * 0.4) % 1;
+      m.position.set(pan.position.x + m.userData.x + Math.sin(t + m.userData.off * 7) * 0.08, pan.position.y + 0.2 + k * 1.6, pan.position.z + m.userData.z);
+      m.scale.setScalar(0.6 + k * 1.4);
+      m.quaternion.copy(camera.quaternion);
+      (m.material as MeshBasicMaterial).opacity = sizzle * Math.sin(k * Math.PI) * 0.7;
+    });
+
+    // 4. shine sweep across the clean glass (repeats while you stay)
+    const clean = ease(span(p, 0.88, 0.96));
+    shineMat.uniforms.uI.value = clean;
+    shineMat.uniforms.uX.value = -0.4 + ((t * 0.45) % 1) * 2.2;
+
+    const tall = o.container.clientHeight > o.container.clientWidth * 1.2;
+    const dist = b.distanceFor(W * 0.56, 1.45) * (tall ? 1.05 : 1);
+    camera.position.set(Math.sin(t * 0.25) * 0.25, 0.75 + Math.sin(TH) * dist, Math.cos(TH) * dist);
+    camera.lookAt(0, tall ? 0.95 : 0.75, 0);
+  });
+
+  return {
+    setProgress(v) {
+      target = clamp01(v);
+    },
     dispose() {
       o.container.removeEventListener("pointerdown", onDown);
       o.container.removeEventListener("pointerup", onUp);

@@ -9,10 +9,11 @@ const CUTS: Record<string, { src: string; srcHi: string; aspect: number }> = {
   black: { src: "/product/cut-black-700.webp", srcHi: "/product/cut-black.webp", aspect: 776 / 1400 },
   beige: { src: "/product/cut-beige-700.webp", srcHi: "/product/cut-beige.webp", aspect: 809 / 1400 },
 };
-// single units (owner's photos, background removed): the vacuum cleaner, the air fryer and the slow juicer
+// single units (owner's photos, background removed): the vacuum cleaner, the air fryer, the slow juicer and the electric cooker
 const SINGLES = {
   vacuum: { key: "red", src: "/product/vacuum/cut-700.webp", srcHi: "/product/vacuum/cut-1400.webp", aspect: 322 / 1273, w: 177, h: 700 },
   fryer: { key: "steel", src: "/product/fryer/cut-700.webp", srcHi: "/product/fryer/cut-1400.webp", aspect: 599 / 660, w: 599, h: 660 },
+  cooker: { key: "black", src: "/product/cooker/cut-700.webp", srcHi: "/product/cooker/cut-1400.webp", aspect: 803 / 491, w: 803, h: 491 },
   juicer: { key: "silver", src: "/product/juicer/cut-700.webp", srcHi: "/product/juicer/cut-1400.webp", aspect: 334 / 656, w: 334, h: 656 },
 };
 
@@ -32,7 +33,7 @@ function webglAvailable() {
  * WebGL, and is what reduced-motion users keep). When the browser can, the
  * real-time 3D turntable loads on top of it.
  */
-export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" | "juicer" }) {
+export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" }) {
   const one = kind === "salad" ? null : SINGLES[kind];
   const vac = !!one;
   const wrap = useRef<HTMLDivElement>(null);

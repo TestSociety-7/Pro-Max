@@ -4359,3 +4359,17 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .hh-many:not(.is-live) .hh-word:not(:first-child) { visibility: hidden; }
 .hh-dots { display: flex; gap: 6px; justify-content: center; margin: 4px 0 6px; animation: hh-fade 0.8s var(--ease) both; animation-delay: 0.5s; }
 .hh-dots > i { width: calc(7px + var(--w, 0) * 16px); height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--accent) calc(var(--w, 0) * 100%), color-mix(in srgb, var(--hh-ink, #fff) 35%, transparent)); }
+
+/* feature line icons instead of emojis (person 2026-12-09) */
+.rack-icon { color: color-mix(in srgb, var(--accent) 75%, #fff); }
+.rack-icon svg { display: block; width: 22px; height: 22px; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
+
+/* ---- electric cooker page (person 2026-12-09) ---- */
+.ss-cooker { height: 300svh; }
+.ss-cooker .ss-pick { bottom: auto; top: max(128px, calc(env(safe-area-inset-top) + 116px)); }
+.stage-cooker .stage-poster img { height: auto; width: min(78%, 520px); }
+.hh-bg-cooker { background: radial-gradient(70% 50% at 50% 58%, #4a1410, #1a0806 62%, #0b0908); }
+.hh-prod-cooker > img { width: min(84%, 500px); height: auto; }
+/* the price line in the home chip stays on one line on small phones */
+.hh-chip-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .hh-chip-text small { font-size: 0.7rem; } .hh-order { padding-inline: 18px; } }

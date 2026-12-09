@@ -509,12 +509,12 @@ export const BUILTIN_VACUUM: CustomProduct = {
   intro: "قوة شفط عالية 2500 واط، تشغيل بزر واحد، وتتحوّل لمكنسة يدوية للكنب والزوايا.",
   featuresTitle: "المميزات:",
   features: [
-    "⚡ قوة 2500 واط وشفط عالي",
-    "🔘 تشغيل بزر واحد",
-    "🫙 خزان غبار شفاف سهل التفريغ",
-    "🛋️ تتحوّل لمكنسة يدوية للكنب والسيارة",
-    "🧹 فرشاة أرضيات + فرشاة للكنب + رأس للزوايا",
-    "🧲 حامل للحائط لتعليقها بسهولة",
+    "قوة 2500 واط وشفط عالي",
+    "تشغيل بزر واحد",
+    "خزان غبار شفاف سهل التفريغ",
+    "تتحوّل لمكنسة يدوية للكنب والسيارة",
+    "فرشاة أرضيات + فرشاة للكنب + رأس للزوايا",
+    "حامل للحائط لتعليقها بسهولة",
   ],
   images: [vimg("studio", 1122, 1402), vimg("poster", 1122, 1402), vimg("carpet", 1122, 1402), vimg("handheld", 1122, 1402), vimg("home", 1122, 1402), vimg("crevice", 1122, 1402)],
 };
@@ -535,12 +535,12 @@ export const BUILTIN_FRYER: CustomProduct = {
   badge: "",
   availability: "in_stock",
   maxPerOrder: 3,
-  intro: "استمتعوا بأكل زاكي وخفيف 🍟 بشاشة لمس سهلة الاستخدام و18 برنامج لتحضير أكلاتكم المفضلة بكل سهولة.",
+  intro: "استمتعوا بأكل زاكي وخفيف، بشاشة لمس سهلة الاستخدام و18 برنامج لتحضير أكلاتكم المفضلة بكل سهولة.",
   featuresTitle: "المميزات:",
   features: [
-    "👆 شاشة لمس سهلة الاستخدام",
-    "🍽️ 18 برنامج لتحضير أكلاتكم المفضلة",
-    "🥗 وصفات متنوعة بطريقة صحية",
+    "شاشة لمس سهلة الاستخدام",
+    "18 برنامج لتحضير أكلاتكم المفضلة",
+    "وصفات متنوعة بطريقة صحية",
     "⏱️ طبخ أسرع وأسهل كل يوم",
   ],
   images: [fimg("kitchen"), fimg("basket"), fimg("shrimp"), fimg("serve")],
@@ -565,12 +565,34 @@ export const BUILTIN_JUICER: CustomProduct = {
   intro: "حضّروا عصيركم بالبيت بكل سهولة واستمتعوا بطعم الفواكه الطبيعي! مناسبة لعصر البرتقال والليمون والرمان.",
   featuresTitle: "المميزات:",
   features: [
-    "🍊 عصير فواكه طازج بالبيت بكل سهولة",
-    "🍋 مناسبة لعصر البرتقال والليمون والرمان",
-    "😋 طعم الفواكه الطبيعي",
+    "عصير فواكه طازج بالبيت بكل سهولة",
+    "مناسبة لعصر البرتقال والليمون والرمان",
+    "طعم الفواكه الطبيعي",
     "⏱️ عصير طازج ولذيذ بأي وقت",
   ],
   images: [jimg("pour"), jimg("tropical"), jimg("press"), jimg("kitchen"), jimg("carrot"), jimg("beet")],
+};
+
+/**
+ * The single-burner electric cooker (person 2026-12-09): built in like the juicer, the person's
+ * own text and 4 features. 190 ₪ including delivery. Name shown without the ⚡ (person: no emojis).
+ */
+export const COOKER_ID = "cooker";
+const cimg = (n: string): ProductImage => ({ full: `/product/cooker/${n}-1122.webp`, thumb: `/product/cooker/${n}-720.webp`, w: 941, h: 1672 });
+export const BUILTIN_COOKER: CustomProduct = {
+  id: COOKER_ID,
+  enabled: true,
+  name: "غاز كهربائي رأس واحد",
+  whatsappTitle: "غاز كهربائي رأس واحد",
+  price: 190,
+  includesDelivery: true,
+  badge: "",
+  availability: "in_stock",
+  maxPerOrder: 3,
+  intro: "حل عملي وسهل للبيت أو المكتب! بشغّل على الكهرباء وبساعدك تحضّر أكلك بكل سهولة.",
+  featuresTitle: "المميزات:",
+  features: ["قوة 3200 واط", "سطح زجاج حراري", "لون أسود أنيق وسهل التنظيف", "خفيف وسهل الاستخدام"],
+  images: [cimg("glow"), cimg("wok"), cimg("pan"), cimg("pot"), cimg("hot"), cimg("box")],
 };
 
 /** Built-in products shown with their cut-out photo (no background) on cards, cart and orders. */
@@ -578,6 +600,7 @@ export const CUT_PHOTOS: Record<string, string> = {
   [VACUUM_ID]: "/product/vacuum/cut-700.webp",
   [FRYER_ID]: "/product/fryer/cut-700.webp",
   [JUICER_ID]: "/product/juicer/cut-700.webp",
+  [COOKER_ID]: "/product/cooker/cut-700.webp",
 };
 
 /** The stored list, with the built-in vacuum, air fryer and slow juicer first when the admin has not saved them yet. */
@@ -592,7 +615,8 @@ export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
   const vac = pull(BUILTIN_VACUUM);
   const fry = pull(BUILTIN_FRYER);
   const juice = pull(BUILTIN_JUICER);
-  return [vac, fry, juice, ...list];
+  const cooker = pull(BUILTIN_COOKER);
+  return [vac, fry, juice, cooker, ...list];
 }
 
 export function customOrderable(p: CustomProduct, s: StoreSettings): boolean {

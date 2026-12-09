@@ -225,7 +225,7 @@ export function SaladCut({ accent, color }: { accent: string; color: string }) {
               <span className="ss-pick-dot" aria-hidden /> قرص {names[picked]}
             </>
           ) : (
-            "المس أي قرص 👆"
+            "المس أي قرص"
           )}
         </p>
         <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
@@ -300,7 +300,7 @@ export function VacuumClean({ accent }: { accent: string }) {
           ]}
         />
         <div className={`ss-heads${tryOn && live ? " is-on" : ""}`} role="group" aria-label="جرّب الرؤوس على المكنسة">
-          <span className="ss-heads-hint">جرّب الرؤوس 👇</span>
+          <span className="ss-heads-hint">جرّب الرؤوس</span>
           <div className="ss-heads-row">
             {heads.map((n, i) => (
               <button
@@ -377,7 +377,7 @@ export function FryerCook({ accent }: { accent: string }) {
             { at: 0.82, go: 1, text: "18 برنامج" },
           ]}
         />
-        <p className={`ss-pick${p >= 0.88 && live ? " is-on" : ""}`}>المس أي برنامج 👆</p>
+        <p className={`ss-pick${p >= 0.88 && live ? " is-on" : ""}`}>المس أي برنامج</p>
         <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
       </div>
     </section>
@@ -446,7 +446,7 @@ export function JuicerPress({ accent }: { accent: string }) {
           ]}
         />
         <div className={`ss-heads ss-fruits${tryOn && live ? " is-on" : ""}`} role="group" aria-label="اختر الفاكهة">
-          <span className="ss-heads-hint">اختر الفاكهة 👇</span>
+          <span className="ss-heads-hint">اختر الفاكهة</span>
           <div className="ss-heads-row">
             {fruits.map((n, i) => (
               <button key={n} type="button" className={`ss-head${fruit === i ? " is-on" : ""}`} aria-pressed={fruit === i} tabIndex={tryOn ? 0 : -1} onClick={() => handle.current?.pick(i)}>
@@ -455,6 +455,68 @@ export function JuicerPress({ accent }: { accent: string }) {
             ))}
           </div>
         </div>
+        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
+      </div>
+    </section>
+  );
+}
+
+/** The electric cooker: the glass glows red, heat rises with 3200W, a pan sizzles, then a shine on the clean glass. */
+export function CookerHeat({ accent }: { accent: string }) {
+  const ok = useCan3D();
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<ScrollHandle | null>(null);
+  const [live, setLive] = useState(false);
+  const [p, setP] = useState(0);
+
+  useEffect(() => {
+    if (!ok || !stage.current || !canvas.current) return;
+    let gone = false;
+    const el = stage.current;
+    const cv = canvas.current;
+    import("./scroll3d")
+      .then(({ createCookerScene }) => createCookerScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
+      .then((h) => {
+        if (gone) h.dispose();
+        else handle.current = h;
+      })
+      .catch((e) => console.warn("3D cooker scene unavailable", e));
+    return () => {
+      gone = true;
+      handle.current?.dispose();
+      handle.current = null;
+    };
+  }, [ok, accent]);
+
+  useScrollProgress(
+    section,
+    (v) => {
+      handle.current?.setProgress(v);
+      setP(Math.round(v * 50) / 50);
+    },
+    ok,
+  );
+
+  if (!ok) return null;
+  return (
+    <section ref={section} className="ss ss-cooker" aria-label="شاهد الغاز الكهربائي">
+      <div className="ss-sticky">
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${p >= 0.84 ? " is-tap" : ""}`}>
+          <canvas ref={canvas} aria-hidden="true" />
+        </div>
+        <Steps
+          p={p}
+          section={section}
+          steps={[
+            { at: 0, go: 0.2, text: "زجاج حراري" },
+            { at: 0.28, go: 0.42, text: "قوة 3200 واط" },
+            { at: 0.56, go: 0.74, text: "اطبخ بسهولة" },
+            { at: 0.86, go: 1, text: "سهل التنظيف" },
+          ]}
+        />
+        <p className={`ss-pick${p >= 0.9 && live ? " is-on" : ""}`}>المس الغاز للتشغيل والإطفاء</p>
         <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
       </div>
     </section>
