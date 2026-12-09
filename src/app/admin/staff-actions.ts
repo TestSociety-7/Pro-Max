@@ -352,7 +352,10 @@ function readAccount(fd: FormData, allowed: Role[], isNew: boolean) {
   else if (username === MAIN_USERNAME) errors.username = "هذا الاسم محجوز للحساب الرئيسي.";
   if ((isNew || password) && (password.length < 8 || password.length > 200)) errors.password = "8 أحرف على الأقل.";
   if (!isRole(role) || !allowed.includes(role)) errors.role = "اختر دوراً مسموحاً.";
-  return { errors, name, username, password, role: role as Role, perms: role === "employee" ? perms : [] };
+  // the new-account form is only name, password, role: a new employee starts with «عرض الطلبات»
+  // (the switch that used to be on by default); the developer changes the rest on the account card
+  const empPerms = isNew && perms.length === 0 ? ["orders.view" as const] : perms;
+  return { errors, name, username, password, role: role as Role, perms: role === "employee" ? empPerms : [] };
 }
 
 /** Who may manage accounts: the developer only (the person, 2026-12-09). */

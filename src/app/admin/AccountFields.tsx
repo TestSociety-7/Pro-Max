@@ -44,7 +44,7 @@ export function AccountFields({
           </select>
         </Field>
       </div>
-      {role === "employee" && (
+      {initial && role === "employee" && (
         <fieldset className="perm-grid">
           <legend>صلاحيات الموظف</legend>
           {EMPLOYEE_PERMS.map((p) => (
@@ -56,7 +56,7 @@ export function AccountFields({
           ))}
         </fieldset>
       )}
-      {role === "driver" && companies.length > 0 && (
+      {initial && role === "driver" && companies.length > 0 && (
         <Field name="parentId" htmlId={`${idPrefix}parentId`} label="شركة التوصيل">
           <select {...id("parentId")} defaultValue={String(initial?.parentId ?? 0)}>
             <option value="0">يعمل مباشرة مع المتجر</option>
@@ -68,10 +68,10 @@ export function AccountFields({
           </select>
         </Field>
       )}
-      {role === "driver" && <p className="a-hint">السائق يرى فقط الطلبات المُسندة إليه، ولا يصل لأي إدارة.</p>}
-      {role === "supplier" && <p className="a-hint">المورّد يرى الطلبات المؤكدة للتجهيز والمخزون فقط، ويحدّث «قيد التجهيز» و«جاهز للاستلام».</p>}
-      {role === "delivery" && <p className="a-hint">شركة التوصيل ترى طلباتها فقط، وتنشئ سائقيها وتوزّع الطلبات عليهم وترى تحصيلهم اليومي.</p>}
-      {role === "owner" && <p className="a-hint">المالك يدير كل شيء ما عدا الحذف النهائي للطلبات.</p>}
+      {initial && role === "driver" && <p className="a-hint">السائق يرى فقط الطلبات المُسندة إليه، ولا يصل لأي إدارة.</p>}
+      {initial && role === "supplier" && <p className="a-hint">المورّد يرى الطلبات المؤكدة للتجهيز والمخزون فقط، ويحدّث «قيد التجهيز» و«جاهز للاستلام».</p>}
+      {initial && role === "delivery" && <p className="a-hint">شركة التوصيل ترى طلباتها فقط، وتوزّع الطلبات على سائقيها وترى تحصيلهم اليومي.</p>}
+      {initial && role === "owner" && <p className="a-hint">المالك يدير كل شيء ما عدا الحذف النهائي للطلبات.</p>}
       {initial && (
         <label className="switch" style={{ marginTop: 8 }}>
           <input type="checkbox" name="active" defaultChecked={initial.active} />
