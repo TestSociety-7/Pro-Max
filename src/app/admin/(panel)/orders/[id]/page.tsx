@@ -5,7 +5,7 @@ import { getCustomProducts, getOrder, getProduct, getRack, getSettings } from "@
 import { cartTotals } from "@/lib/cart";
 import { ensureShortLink, listStaff, listOrderEvents } from "@/lib/ops";
 import { DELIVERY_ZONES, ORDER_STATUSES, STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney, orderWhatsappText, toCents, zoneFee } from "@/lib/content";
-import { ROLE_SHORT, isRole, ordersVisibleSince } from "@/lib/roles";
+import { ROLE_SHORT, isRole, ordersVisibleSince, seesSales } from "@/lib/roles";
 import { CopyOrder } from "../../../CopyOrder";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "../../../AdminForm";
@@ -204,7 +204,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dt>الدفع</dt>
             <dd>
               نقداً عند الاستلام
-              {o.status === "delivered" ? " · تم التحصيل" : ""}
+              {o.status === "delivered" && seesSales(me.role) ? " · تم التحصيل" : ""}
             </dd>
             <dt>المخزن</dt>
             <dd>{o.readyAt ? `جاهز للاستلام · ${fmtDate(o.readyAt)}` : o.status === "confirmed" || o.status === "preparing" ? "قيد التجهيز" : "—"}</dd>
@@ -241,7 +241,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             )}
           </dl>
           <div className="total-line">
-            <span>المبلغ المطلوب تحصيله</span>
+            <span>{seesSales(me.role) ? "المبلغ المطلوب تحصيله" : "الإجمالي"}</span>
             <strong>{m(o.totalCents)}</strong>
           </div>
         </section>

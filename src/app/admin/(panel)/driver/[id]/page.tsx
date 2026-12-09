@@ -101,7 +101,7 @@ export default async function DriverOrder({ params }: { params: Promise<{ id: st
             <dd>نقداً عند الاستلام</dd>
           </dl>
           <div className="total-line">
-            <span>المبلغ المطلوب تحصيله</span>
+            <span>الإجمالي</span>
             <strong>{formatMoney(o.totalCents, o.currency)}</strong>
           </div>
         </section>

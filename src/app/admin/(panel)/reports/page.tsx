@@ -207,6 +207,7 @@ export default async function ReportsPage() {
           )}
         </section>
 
+        {sales && (
         <section className="card">
           <h2>تحصيل السائقين</h2>
           {cashDrivers.length === 0 ? (
@@ -230,6 +231,7 @@ export default async function ReportsPage() {
             </dl>
           )}
         </section>
+        )}
 
         <section className="card">
           <h2>السائقون</h2>

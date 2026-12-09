@@ -112,7 +112,7 @@ export default async function DeliveryCompanyPage() {
                 {o.address} · {o.quantity} × {o.productName}
               </p>
               <p className="a-hint">
-                {fmtDate(o.createdAt)} · للتحصيل {formatMoney(o.totalCents, o.currency)} ·{" "}
+                {fmtDate(o.createdAt)} · {sales ? "للتحصيل" : "الإجمالي"} {formatMoney(o.totalCents, o.currency)} ·{" "}
                 {o.readyAt ? "جاهز في المخزن ✓" : "قيد التجهيز في المخزن"}
                 {o.driverId ? ` · ${o.driverAcceptedAt ? "قَبِل" : "بانتظار قبول"} ${name.get(o.driverId) ?? ""}` : ""}
               </p>
