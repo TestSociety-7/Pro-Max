@@ -6,7 +6,8 @@
 // 3. a plain photo shows at once, then turns into the 3D stage
 // 4. the header stays pinned while the product grows and turns
 // 5. the background colour follows the product (black / beige / orange)
-// 6. small effects: dust into the vacuum, drops off the rack, salad slices
+// 6. small effects: dust into the vacuum, drops off the rack, salad slices,
+//    the air fryer's window glows while golden fries hop out of it with a wisp of steam (2026-12-09)
 
 import { useEffect, useRef, useState } from "react";
 import type { CatalogItem } from "./catalog";
@@ -19,6 +20,7 @@ type Beat = { key: string; word: string; ink: [number, number, number] };
 
 const BEATS: Beat[] = [
   { key: "vacuum", word: "بيت أنظف.", ink: [255, 255, 255] },
+  { key: "fryer", word: "أكل أخف.", ink: [255, 255, 255] },
   { key: "rack", word: "غسيل أسرع.", ink: [26, 18, 12] },
   { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
 ];
@@ -110,6 +112,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
     p = target();
 
     const bits: Bit[] = [];
+    const fryGlow = { on: false, x: 0, y: 0, w: 0, a: 0 };
     let last = performance.now();
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -124,6 +127,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
       const ink = [0, 0, 0];
       let inkSum = 0;
       const pr = pin.getBoundingClientRect();
+      fryGlow.on = false;
       beats.forEach((b, i) => {
         const d = f - i;
         const ad = Math.abs(d);
@@ -194,6 +198,20 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             // drops leave the rack and fade away (dry)
             bits.push({ x: ox + r.width * (0.15 + Math.random() * 0.7), y: oy + r.height * (0.15 + Math.random() * 0.35), vx: (Math.random() - 0.5) * 8, vy: -18 - Math.random() * 22, life: 0, max: 1.8 + Math.random(), r: 2 + Math.random() * 2.5, kind: 1, rot: 0, vr: 0 });
           }
+          if (b.key === "fryer") {
+            // the window (lower left of the photo) glows like it is cooking
+            Object.assign(fryGlow, { on: true, x: ox + r.width * 0.33, y: oy + r.height * 0.72, w: r.width * 0.3, a: vis * (0.55 + Math.sin(time * 4) * 0.15) });
+            if (Math.random() < rate * 9) {
+              // a golden fry hops out of the top
+              const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+              const sp = 150 + Math.random() * 130;
+              bits.push({ x: ox + r.width * (0.3 + Math.random() * 0.4), y: oy + r.height * 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 1.5, r: 4 + Math.random() * 3, kind: 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8 });
+            }
+            if (Math.random() < rate * 7) {
+              // steam rising off the top
+              bits.push({ x: ox + r.width * (0.25 + Math.random() * 0.5), y: oy + r.height * 0.08, vx: (Math.random() - 0.5) * 10, vy: -26 - Math.random() * 18, life: 0, max: 2.2, r: 10 + Math.random() * 10, kind: 7, rot: 0, vr: 0 });
+            }
+          }
           if (b.key === "salad" && Math.random() < rate * 14) {
             const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
             const sp = 120 + Math.random() * 160;
@@ -210,6 +228,16 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
 
       if (ctx) {
         ctx.clearRect(0, 0, W, H);
+        if (fryGlow.on) {
+          const g = ctx.createRadialGradient(fryGlow.x, fryGlow.y, 0, fryGlow.x, fryGlow.y, fryGlow.w);
+          g.addColorStop(0, `rgba(255, 150, 60, ${0.55 * fryGlow.a})`);
+          g.addColorStop(1, "rgba(255, 90, 20, 0)");
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = g;
+          ctx.fillRect(fryGlow.x - fryGlow.w, fryGlow.y - fryGlow.w, fryGlow.w * 2, fryGlow.w * 2);
+          ctx.restore();
+        }
         for (let k = bits.length - 1; k >= 0; k--) {
           const t = bits[k];
           t.life += dt;
@@ -229,7 +257,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             t.vx *= 0.96;
             t.vy *= 0.96;
             if (dist < 8) t.life = t.max;
-          } else if (t.kind === 1) {
+          } else if (t.kind === 1 || t.kind === 7) {
             t.vy -= 6 * dt;
           } else {
             t.vy += 420 * dt;
@@ -253,6 +281,24 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             ctx.moveTo(0, -s * 1.6);
             ctx.quadraticCurveTo(s, 0, 0, s);
             ctx.quadraticCurveTo(-s, 0, 0, -s * 1.6);
+            ctx.fill();
+          } else if (t.kind === 6) {
+            // a golden fry
+            ctx.globalAlpha = 1 - smooth(0.6, 1, lf);
+            ctx.rotate(t.rot);
+            ctx.fillStyle = "#e9a23b";
+            ctx.fillRect(-t.r * 0.35, -t.r * 2, t.r * 0.7, t.r * 4);
+            ctx.fillStyle = "#ffd27a";
+            ctx.fillRect(-t.r * 0.35, -t.r * 2, t.r * 0.28, t.r * 4);
+          } else if (t.kind === 7) {
+            // a soft wisp of steam
+            const s = t.r * (1 + lf * 1.5);
+            const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s);
+            g.addColorStop(0, `rgba(255, 245, 235, ${0.22 * Math.sin(lf * Math.PI)})`);
+            g.addColorStop(1, "rgba(255, 245, 235, 0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, 0, s, 0, Math.PI * 2);
             ctx.fill();
           } else {
             const [c1, c2] = SLICE[t.kind - 2];
@@ -359,6 +405,8 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                     ))}
                     <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                   </>
+                ) : b.key === "fryer" ? (
+                  <img src="/product/fryer/cut-700.webp" alt="" width={599} height={660} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : (
                   <>
                   {PARTS.map((pt) => (

@@ -1128,3 +1128,289 @@ export function createVacuumScene(o: {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// The air fryer (person 2026-12-09): its own move. The touch screen lights up,
+// the basket slides out, fries drop in, it slides back and hot air swirls round
+// while the window glows, then the basket comes out golden and steaming and the
+// 18 programs circle the fryer (tap one).
+// ---------------------------------------------------------------------------
+
+/** One icon per program for the ring (the person's text: 18 programs). */
+const FRY_ICONS = ["🍟", "🍗", "🥩", "🐟", "🍤", "🥦", "🧁", "🍕", "🥔", "🌽", "🍖", "🥓", "🍞", "🍪", "🥐", "🍳", "🌭", "🍠"];
+
+function tileTexture(icon: string, accent: string) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  g.beginPath();
+  g.roundRect(6, 6, 116, 116, 26);
+  g.fillStyle = "rgba(18,15,13,0.92)";
+  g.fill();
+  g.lineWidth = 5;
+  g.strokeStyle = accent;
+  g.stroke();
+  g.font = "64px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(icon, 64, 70);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+export function createFryerScene(o: { canvas: HTMLCanvasElement; container: HTMLElement; accent: string; onReady(): void }): ScrollHandle {
+  const b = base(o.canvas, o.container, o.accent);
+  const { scene, camera, renderer } = b;
+
+  // the fryer: the owner's cut-out photo, with its drawer cut out as its own piece
+  const H = 2.4;
+  const ASPECT = 599 / 660;
+  const W = H * ASPECT;
+  const tex = new TextureLoader().load("/product/fryer/cut-700.webp", () => requestAnimationFrame(() => o.onReady()));
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const fryer = new Group();
+  scene.add(fryer);
+  const card = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+  card.position.y = H / 2;
+  fryer.add(card);
+  const sh = new Mesh(new PlaneGeometry(W * 1.5, 0.7), new MeshBasicMaterial({ map: radialTexture("rgba(0,0,0,0.65)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2;
+  sh.position.y = 0.02;
+  fryer.add(sh);
+  /** a point on the photo: u from the left, v from the bottom */
+  const at = (u: number, v: number, z = 0) => new Vector3(-W / 2 + u * W, v * H, z);
+
+  // drawer: same photo, only the part from the seam down
+  const DU = 480 / 599;
+  const DV = 1 - 375 / 660;
+  const dW = W * DU;
+  const dH = H * DV;
+  const dGeo = new PlaneGeometry(dW, dH);
+  const uv = dGeo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * DU, uv.getY(i) * DV);
+  const dCenter = at(DU / 2, DV / 2);
+  // the dark opening left behind (glows warm while it cooks)
+  const hole = new Mesh(new PlaneGeometry(dW * 0.94, dH * 0.9), new MeshBasicMaterial({ map: radialTexture("#3a1c0a", "#070605"), toneMapped: false }));
+  hole.position.copy(dCenter).setZ(0.004);
+  hole.visible = false;
+  fryer.add(hole);
+  const drawer = new Group();
+  fryer.add(drawer);
+  const face = new Mesh(dGeo, new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+  face.position.z = 0.012;
+  drawer.add(face);
+  // warm glow in the window
+  const glowMat = new MeshBasicMaterial({ map: radialTexture("rgba(255,150,50,1)", "rgba(255,90,20,0)"), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+  const glow = new Mesh(new PlaneGeometry(W * 0.62, H * 0.34), glowMat);
+  glow.position.set(-W / 2 + (195 / 599) * W - dCenter.x, H * (1 - 475 / 660) - dCenter.y, 0.02);
+  drawer.add(glow);
+
+  // the basket behind the drawer front, open at the top
+  const BD = 1.05;
+  const bW = dW * 0.86;
+  const bH = dH * 0.9;
+  const dark = new MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.55, metalness: 0.25 });
+  const inner = new MeshStandardMaterial({ color: 0x2b2b2e, roughness: 0.8, metalness: 0.1 });
+  const basket = new Group();
+  const floor = new Mesh(new BoxGeometry(bW, 0.03, BD), inner);
+  floor.position.y = -bH / 2;
+  const wl = new Mesh(new BoxGeometry(0.035, bH, BD), dark);
+  wl.position.x = -bW / 2;
+  const wr = wl.clone();
+  wr.position.x = bW / 2;
+  const wb = new Mesh(new BoxGeometry(bW, bH, 0.035), dark);
+  wb.position.z = -BD / 2;
+  const rim = new Mesh(new BoxGeometry(bW + 0.05, 0.04, 0.05), new MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.4 }));
+  rim.position.set(0, bH / 2, -BD / 2);
+  basket.add(floor, wl, wr, wb, rim);
+  // its rim sits just above the drawer front, so the food inside shows
+  basket.position.set(0, dH / 2 + 0.03 - bH / 2, -BD / 2);
+  drawer.add(basket);
+  drawer.position.copy(dCenter);
+
+  // fries: fall into the basket, then turn golden
+  const N = 22;
+  const raw = new Color(0xf3dfa0);
+  const gold = new Color(0xd98a2b);
+  const fryMat = new MeshStandardMaterial({ color: raw.clone(), roughness: 0.6, emissive: 0x6a2a00, emissiveIntensity: 0 });
+  const fries = new InstancedMesh(new BoxGeometry(0.06, 0.06, 0.4), fryMat, N);
+  const fs = Array.from({ length: N }, (_, i) => ({
+    x: MathUtils.randFloatSpread(bW * 0.72),
+    z: MathUtils.randFloat(-BD * 0.4, BD * 0.4),
+    y: bH / 2 - 0.16 + (i % 4) * 0.06,
+    ry: MathUtils.randFloatSpread(1.4),
+    rz: MathUtils.randFloatSpread(0.3),
+    d: (i / N) * 0.55,
+  }));
+  basket.add(fries);
+
+  // steam over the cooked fries
+  const steamTex = radialTexture("rgba(255,255,255,0.55)", "rgba(255,255,255,0)");
+  const steam = Array.from({ length: 9 }, (_, i) => {
+    const m = new Mesh(new PlaneGeometry(0.45, 0.45), new MeshBasicMaterial({ map: steamTex, transparent: true, opacity: 0, depthWrite: false }));
+    m.userData = { x: MathUtils.randFloatSpread(bW * 0.6), z: MathUtils.randFloatSpread(BD * 0.5), off: i / 9 };
+    basket.add(m);
+    return m;
+  });
+
+  // hot air: sparks circle the fryer and rise, then fall back down the front
+  const AIR = 90;
+  const airMat = new MeshBasicMaterial({ color: new Color(0xff9a3c), toneMapped: false, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false });
+  const air = new InstancedMesh(sparkGeometry(), airMat, AIR);
+  const airSeeds = Array.from({ length: AIR }, (_, i) => ({ ph: (i / AIR) * TAU, off: Math.random(), sp: MathUtils.randFloat(0.25, 0.4), s: MathUtils.randFloat(0.6, 1.3) }));
+  scene.add(air);
+
+  // touch screen: rings ripple out from a finger tap on the display, then 200°C floats up
+  const tapMat = new MeshBasicMaterial({ color: b.accent, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+  const taps = [0, 1, 2].map(() => {
+    const m = new Mesh(new TorusGeometry(0.12, 0.012, 8, 48), tapMat);
+    m.position.copy(at(0.33, 0.6, 0.03));
+    fryer.add(m);
+    return m;
+  });
+  const temp = new Mesh(new PlaneGeometry(1.3, 0.4), new MeshBasicMaterial({ map: textTexture("200°C", "#ff7a2a"), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  scene.add(temp);
+  const big = new Mesh(new PlaneGeometry(1.4, 0.44), new MeshBasicMaterial({ map: textTexture("18", "#ff7a2a"), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  scene.add(big);
+
+  // the 18 programs circle the fryer at the end; tap one to bring it forward
+  const accentCss = `#${b.accent.getHexString()}`;
+  const tiles = FRY_ICONS.map((ic, i) => {
+    const m = new Mesh(new PlaneGeometry(0.42, 0.42), new MeshBasicMaterial({ map: tileTexture(ic, accentCss), transparent: true, depthWrite: false, toneMapped: false }));
+    m.userData.i = i;
+    m.renderOrder = 2;
+    scene.add(m);
+    return m;
+  });
+  let chosen = -1;
+  let chosenAt = 0;
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  let down: { x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    down = { x: e.clientX, y: e.clientY };
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+    down = null;
+    if (p < 0.82) return;
+    const r = o.canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(tiles)[0];
+    if (hit) {
+      chosen = hit.object.userData.i as number;
+      chosenAt = clock;
+    }
+  };
+  o.container.addEventListener("pointerdown", onDown);
+  o.container.addEventListener("pointerup", onUp);
+
+  let target = 0;
+  let p = 0;
+  let clock = 0;
+  const tmp = new Object3D();
+  const dir = new Vector3(-0.42, -0.16, 1).normalize();
+  const front = new Vector3();
+  b.setTick((dt, t) => {
+    clock = t;
+    p += (target - p) * Math.min(1, dt * 6);
+
+    // 1. touch screen
+    const touch = 1 - span(p, 0.16, 0.24);
+    taps.forEach((m, i) => {
+      const k = (t * 0.7 + i / 3) % 1;
+      m.scale.setScalar(0.4 + k * 2.2);
+      m.visible = touch > 0.01;
+    });
+    tapMat.opacity = 0.7 * touch * (0.6 + 0.4 * Math.sin(t * 3));
+    const tempOn = ease(span(p, 0.02, 0.12)) * (1 - span(p, 0.2, 0.26)) + ease(span(p, 0.6, 0.66)) * (1 - span(p, 0.78, 0.82));
+    (temp.material as MeshBasicMaterial).opacity = tempOn;
+    temp.position.copy(at(0.33, 1.02 + 0.1 * tempOn, 0.1));
+
+    // 2. basket out, fries in, basket back; 4. out again, golden
+    const out1 = ease(span(p, 0.18, 0.3)) * (1 - ease(span(p, 0.5, 0.6)));
+    const out2 = ease(span(p, 0.8, 0.9));
+    const slide = Math.max(out1, out2) * 0.95;
+    drawer.position.copy(dCenter).addScaledVector(dir, slide);
+    hole.visible = slide > 0.01;
+    const drop = span(p, 0.28, 0.5);
+    const cook = ease(span(p, 0.6, 0.8));
+    fryMat.color.copy(raw).lerp(gold, cook);
+    fryMat.emissiveIntensity = cook * 0.35;
+    fs.forEach((f, i) => {
+      const k = ease(clamp01((drop - f.d) / 0.35));
+      tmp.position.set(f.x, f.y + (1 - k) * 1.6, f.z);
+      tmp.rotation.set(0.05 + (1 - k) * 2, f.ry + (1 - k) * 3, f.rz);
+      tmp.scale.setScalar(k > 0 ? 1 : 0);
+      tmp.updateMatrix();
+      fries.setMatrixAt(i, tmp.matrix);
+    });
+    fries.instanceMatrix.needsUpdate = true;
+    steam.forEach((m) => {
+      const k = (m.userData.off + t * 0.35) % 1;
+      m.position.set(m.userData.x + Math.sin(t + m.userData.off * 9) * 0.05, bH / 2 + k * 1.2, m.userData.z);
+      m.scale.setScalar(0.6 + k * 1.2);
+      m.quaternion.copy(camera.quaternion);
+      (m.material as MeshBasicMaterial).opacity = out2 * Math.sin(k * Math.PI) * 0.75;
+    });
+
+    // 3. hot air swirls around while the window glows
+    const hot = ease(span(p, 0.58, 0.66)) * (1 - ease(span(p, 0.8, 0.88)));
+    airMat.opacity = hot * 0.9;
+    airSeeds.forEach((q, i) => {
+      const k = (q.off + t * q.sp) % 1;
+      const a = q.ph + t * 2.4 + k * 2;
+      const r = 1.3 + Math.sin(k * TAU + i) * 0.12;
+      // a loop: up the back, over the top, down the front
+      const y = 0.25 + (Math.sin(a * 0.5 + k * TAU) * 0.5 + 0.5) * (H + 0.3);
+      tmp.position.set(Math.sin(a) * r, y, Math.cos(a) * r * 0.55);
+      tmp.scale.setScalar(q.s * hot);
+      tmp.updateMatrix();
+      air.setMatrixAt(i, tmp.matrix);
+    });
+    air.instanceMatrix.needsUpdate = true;
+    glowMat.opacity = Math.max(hot, out2 * 0.4) * (0.75 + Math.sin(t * 5) * 0.15);
+
+    // 5. the 18 programs
+    const ringOn = ease(span(p, 0.84, 0.96));
+    const bm = big.material as MeshBasicMaterial;
+    // on tall phone screens the «المس أي برنامج» hint sits there instead
+    bm.opacity = o.container.clientHeight > o.container.clientWidth * 1.2 ? 0 : ringOn;
+    big.position.set(0, H + 0.35 + (1 - ringOn) * 0.3, 0.2);
+    if (chosen >= 0 && t - chosenAt > 2.2) chosen = -1;
+    tiles.forEach((m, i) => {
+      const a = (i / tiles.length) * TAU + t * 0.25;
+      const pick = chosen === i ? ease(Math.min(1, (t - chosenAt) / 0.4)) * (1 - ease(clamp01((t - chosenAt - 1.6) / 0.6))) : 0;
+      front.set(Math.sin(a) * 1.95, 1.3 + Math.sin(a * 2 + t) * 0.14, Math.cos(a) * 1.2);
+      m.position.copy(front);
+      m.position.lerp(at(0.4, 0.62, 1.6), pick);
+      m.quaternion.copy(camera.quaternion);
+      m.scale.setScalar(ringOn * (0.9 + 0.2 * (Math.cos(a) * 0.5 + 0.5)) * (1 + pick * 1.6));
+      m.visible = ringOn > 0.01;
+    });
+
+    // looks down a little more while the basket is out, to see the food in it
+    const dist = b.distanceFor(2.2, 1.7);
+    camera.position.set(Math.sin(t * 0.25) * 0.2, 1.3 + dist * (0.26 + slide * 0.22), dist);
+    camera.lookAt(0, 1.15 - slide * 0.15, 0);
+  });
+
+  return {
+    setProgress(v) {
+      target = clamp01(v);
+    },
+    dispose() {
+      o.container.removeEventListener("pointerdown", onDown);
+      o.container.removeEventListener("pointerup", onUp);
+      b.dispose();
+    },
+  };
+}
+
+/** small low-poly sphere for the hot-air sparks */
+function sparkGeometry() {
+  return new CircleGeometry(0.03, 10);
+}

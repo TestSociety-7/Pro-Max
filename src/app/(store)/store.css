@@ -4332,3 +4332,10 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) { .hh-word > span, .hh-word::after, .hh-sub, .hh-chip-text { animation: none; } .hh-enter .hh-prod { transition: none; } }
 .hh-part { position: absolute !important; inset: auto !important; left: 50% !important; top: 50% !important; margin: 0 !important; width: min(17vw, 84px) !important; height: auto !important; max-height: none !important; filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.5)) !important; opacity: 0; transition: opacity 0.6s; }
 .hh:not(.is-live) .hh-part { opacity: 0 !important; }
+
+/* ---- air fryer page (person 2026-12-09) ---- */
+.ss-fryer { height: 300svh; }
+.ss-fryer .ss-pick { bottom: auto; top: max(128px, calc(env(safe-area-inset-top) + 116px)); }
+.stage-fryer .stage-poster img { height: min(50%, 380px); }
+.hh-bg-fryer { background: radial-gradient(70% 50% at 50% 58%, #5a3418, #1c0f07 62%, #0b0908); }
+.hh-prod-fryer > img { width: min(70%, 400px); height: auto; }

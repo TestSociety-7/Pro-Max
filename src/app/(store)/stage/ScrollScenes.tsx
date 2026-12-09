@@ -305,3 +305,64 @@ export function VacuumClean({ accent }: { accent: string }) {
     </section>
   );
 }
+
+/** The air fryer: touch screen, basket out and fries in, hot air, golden fries, then its 18 programs. */
+export function FryerCook({ accent }: { accent: string }) {
+  const ok = useCan3D();
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<ScrollHandle | null>(null);
+  const [live, setLive] = useState(false);
+  const [p, setP] = useState(0);
+
+  useEffect(() => {
+    if (!ok || !stage.current || !canvas.current) return;
+    let gone = false;
+    const el = stage.current;
+    const cv = canvas.current;
+    import("./scroll3d")
+      .then(({ createFryerScene }) => createFryerScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
+      .then((h) => {
+        if (gone) h.dispose();
+        else handle.current = h;
+      })
+      .catch((e) => console.warn("3D fryer scene unavailable", e));
+    return () => {
+      gone = true;
+      handle.current?.dispose();
+      handle.current = null;
+    };
+  }, [ok, accent]);
+
+  useScrollProgress(
+    section,
+    (v) => {
+      handle.current?.setProgress(v);
+      setP(Math.round(v * 50) / 50);
+    },
+    ok,
+  );
+
+  if (!ok) return null;
+  return (
+    <section ref={section} className="ss ss-fryer" aria-label="شاهد المقلى يطبخ">
+      <div className="ss-sticky">
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${p >= 0.84 ? " is-tap" : ""}`}>
+          <canvas ref={canvas} aria-hidden="true" />
+        </div>
+        <Steps
+          p={p}
+          steps={[
+            { at: 0, text: "شاشة لمس" },
+            { at: 0.18, text: "حضّر أكلتك" },
+            { at: 0.56, text: "طبخ صحي" },
+            { at: 0.82, text: "18 برنامج" },
+          ]}
+        />
+        <p className={`ss-pick${p >= 0.88 && live ? " is-on" : ""}`}>المس أي برنامج 👆</p>
+        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
+      </div>
+    </section>
+  );
+}

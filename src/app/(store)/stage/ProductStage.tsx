@@ -9,8 +9,11 @@ const CUTS: Record<string, { src: string; srcHi: string; aspect: number }> = {
   black: { src: "/product/cut-black-700.webp", srcHi: "/product/cut-black.webp", aspect: 776 / 1400 },
   beige: { src: "/product/cut-beige-700.webp", srcHi: "/product/cut-beige.webp", aspect: 809 / 1400 },
 };
-// the vacuum cleaner (owner's photo, background removed)
-const VACUUM = { key: "red", src: "/product/vacuum/cut-700.webp", srcHi: "/product/vacuum/cut-1400.webp", aspect: 322 / 1273 };
+// single units (owner's photos, background removed): the vacuum cleaner and the air fryer
+const SINGLES = {
+  vacuum: { key: "red", src: "/product/vacuum/cut-700.webp", srcHi: "/product/vacuum/cut-1400.webp", aspect: 322 / 1273, w: 177, h: 700 },
+  fryer: { key: "steel", src: "/product/fryer/cut-700.webp", srcHi: "/product/fryer/cut-1400.webp", aspect: 599 / 660, w: 599, h: 660 },
+};
 
 type Swatch = { key: string; label: string; available: boolean };
 
@@ -28,8 +31,9 @@ function webglAvailable() {
  * WebGL, and is what reduced-motion users keep). When the browser can, the
  * real-time 3D turntable loads on top of it.
  */
-export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" }) {
-  const vac = kind === "vacuum";
+export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" }) {
+  const one = kind === "salad" ? null : SINGLES[kind];
+  const vac = !!one;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<StageHandle | null>(null);
@@ -47,8 +51,8 @@ export function ProductStage({ colors, accent, name, kind = "salad" }: { colors:
 
     let disposed = false;
     const hi = window.devicePixelRatio * el.clientHeight > 1100;
-    const stageColors = vac
-      ? [{ key: VACUUM.key, src: hi ? VACUUM.srcHi : VACUUM.src, aspect: VACUUM.aspect }]
+    const stageColors = one
+      ? [{ key: one.key, src: hi ? one.srcHi : one.src, aspect: one.aspect }]
       : colors
           .filter((c) => CUTS[c.key])
           .map((c) => ({ key: c.key, src: hi ? CUTS[c.key].srcHi : CUTS[c.key].src, aspect: CUTS[c.key].aspect }));
@@ -89,11 +93,11 @@ export function ProductStage({ colors, accent, name, kind = "salad" }: { colors:
   }, []);
 
   return (
-    <div className={`stage${live ? " is-live" : ""}${vac ? " stage-vacuum" : ""}`} ref={wrap}>
-      {vac ? (
+    <div className={`stage${live ? " is-live" : ""}${vac ? ` stage-vacuum stage-${kind}` : ""}`} ref={wrap}>
+      {one ? (
         <div className="stage-poster" aria-hidden={live}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="poster-front" src={VACUUM.src} alt={name} width={177} height={700} fetchPriority="high" />
+          <img className="poster-front" src={one.src} alt={name} width={one.w} height={one.h} fetchPriority="high" />
         </div>
       ) : (
       <div className="stage-poster" aria-hidden={live}>

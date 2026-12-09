@@ -519,12 +519,51 @@ export const BUILTIN_VACUUM: CustomProduct = {
   images: [vimg("studio", 1122, 1402), vimg("poster", 1122, 1402), vimg("carpet", 1122, 1402), vimg("handheld", 1122, 1402), vimg("home", 1122, 1402), vimg("crevice", 1122, 1402)],
 };
 
-/** The stored list, with the built-in vacuum first when the admin has not saved it yet. */
+/**
+ * The ProMax air fryer (person 2026-12-09): built in like the vacuum, the person's own
+ * text (touch screen, 18 programs, healthy cooking). 420 ₪ including delivery (person chose).
+ */
+export const FRYER_ID = "fryer";
+const fimg = (n: string): ProductImage => ({ full: `/product/fryer/${n}-1122.webp`, thumb: `/product/fryer/${n}-720.webp`, w: 1122, h: 1402 });
+export const BUILTIN_FRYER: CustomProduct = {
+  id: FRYER_ID,
+  enabled: true,
+  name: "مقلى صحي ProMax",
+  whatsappTitle: "مقلى صحي ProMax",
+  price: 420,
+  includesDelivery: true,
+  badge: "",
+  availability: "in_stock",
+  maxPerOrder: 3,
+  intro: "استمتعوا بأكل زاكي وخفيف 🍟 بشاشة لمس سهلة الاستخدام و18 برنامج لتحضير أكلاتكم المفضلة بكل سهولة.",
+  featuresTitle: "المميزات:",
+  features: [
+    "👆 شاشة لمس سهلة الاستخدام",
+    "🍽️ 18 برنامج لتحضير أكلاتكم المفضلة",
+    "🥗 وصفات متنوعة بطريقة صحية",
+    "⏱️ طبخ أسرع وأسهل كل يوم",
+  ],
+  images: [fimg("kitchen"), fimg("basket"), fimg("shrimp"), fimg("serve")],
+};
+
+/** Built-in products shown with their cut-out photo (no background) on cards, cart and orders. */
+export const CUT_PHOTOS: Record<string, string> = {
+  [VACUUM_ID]: "/product/vacuum/cut-700.webp",
+  [FRYER_ID]: "/product/fryer/cut-700.webp",
+};
+
+/** The stored list, with the built-in vacuum first and the air fryer second when the admin has not saved them yet. */
 export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
-  const i = list.findIndex((p) => p.id === VACUUM_ID);
-  if (i < 0) return [BUILTIN_VACUUM, ...list];
-  const v = list[i].images.length ? list[i] : { ...list[i], images: BUILTIN_VACUUM.images };
-  return [v, ...list.filter((_, k) => k !== i)];
+  const pull = (b: CustomProduct): CustomProduct => {
+    const i = list.findIndex((p) => p.id === b.id);
+    if (i < 0) return b;
+    const v = list[i];
+    list = list.filter((_, k) => k !== i);
+    return v.images.length ? v : { ...v, images: b.images };
+  };
+  const vac = pull(BUILTIN_VACUUM);
+  const fry = pull(BUILTIN_FRYER);
+  return [vac, fry, ...list];
 }
 
 export function customOrderable(p: CustomProduct, s: StoreSettings): boolean {

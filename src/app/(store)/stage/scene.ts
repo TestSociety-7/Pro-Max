@@ -59,8 +59,9 @@ type Opts = {
   container: HTMLElement;
   colors: StageColor[];
   accent: string;
-  /** salad maker (default) or the vacuum: one tall unit with a swirl of light instead of discs */
-  kind?: "salad" | "vacuum";
+  /** salad maker (default), the vacuum (one tall unit, a swirl of light pulled down instead of discs)
+   *  or the air fryer (hot air spiralling up out of it, crispy fries floating around) */
+  kind?: "salad" | "vacuum" | "fryer";
   onReady(): void;
 };
 
@@ -235,8 +236,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   const shadowTex = radialTexture("rgba(0,0,0,0.75)", "rgba(0,0,0,0)");
   const products: { key: string; holder: Object3D; card: Mesh; mat: ShaderMaterial; shadow: Mesh; show: number; from: number; pour: number }[] = [];
   const VAC = o.kind === "vacuum";
-  const R = VAC ? 0 : 1.18;
-  const H = VAC ? 4.3 : 3.05;
+  const FRY = o.kind === "fryer";
+  const R = VAC || FRY ? 0 : 1.18;
+  const H = VAC ? 4.3 : FRY ? 3.1 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -358,6 +360,27 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
     scene.add(swirl!);
+  }
+
+  // ---- air fryer: warm air rises out of it in a widening spiral, crispy fries drift around
+  const heat = FRY
+    ? new InstancedMesh(new SphereGeometry(0.032, 8, 6), new MeshBasicMaterial({ color: new Color(0xffa046), toneMapped: false, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false }), 80)
+    : null;
+  const heatSeeds = Array.from({ length: 80 }, (_, i) => ({ ph: (i / 80) * TAU * 3, off: Math.random(), sp: MathUtils.randFloat(0.1, 0.17), s: MathUtils.randFloat(0.5, 1.3) }));
+  if (FRY) {
+    orbitGroup.visible = false;
+    for (const v of veg) v.mesh.visible = false;
+    scene.add(heat!);
+    // golden fries instead of salad slices
+    const fryMesh = new InstancedMesh(new BoxGeometry(0.075, 0.075, 0.5), new MeshStandardMaterial({ color: 0xf0b24a, roughness: 0.55, metalness: 0, emissive: 0x5a2a00, emissiveIntensity: 0.25 }), 14);
+    const seeds = Array.from({ length: 14 }, () => ({
+      p: new Vector3(MathUtils.randFloatSpread(11), MathUtils.randFloat(0.2, 6), MathUtils.randFloat(-7, -2.2)),
+      r: new Vector3(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU),
+      s: MathUtils.randFloat(0.7, 1.25),
+      v: MathUtils.randFloat(0.08, 0.2),
+    }));
+    scene.add(fryMesh);
+    veg.push({ mesh: fryMesh, seeds });
   }
 
   // ---- interaction state ---------------------------------------------
@@ -515,13 +538,13 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2.5);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2.5);
     const aspect = camera.aspect;
-    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : 1);
+    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : 1);
     camPos.set(
       Math.sin(t * 0.12) * 0.5 + pointer.x * 0.7,
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, (VAC ? 2.25 : 1.75) + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -582,6 +605,21 @@ export async function createStage(o: Opts): Promise<StageHandle> {
         swirl.setMatrixAt(i, tmp.matrix);
       });
       swirl.instanceMatrix.needsUpdate = true;
+    }
+
+    // air fryer: sparks leave the top and climb a widening spiral, like hot air
+    if (heat) {
+      heatSeeds.forEach((q, i) => {
+        const k = (q.off + t * q.sp) % 1; // 0 = top of the fryer, 1 = high above
+        const r = 0.35 + k * 1.6;
+        const a = q.ph + k * 7 - t * 0.7;
+        tmp.position.set(Math.sin(a) * r, 0.42 + H * 0.95 + k * 3.2, Math.cos(a) * r * 0.8);
+        tmp.rotation.set(0, 0, 0);
+        tmp.scale.setScalar(q.s * Math.sin(k * Math.PI) * 1.2);
+        tmp.updateMatrix();
+        heat.setMatrixAt(i, tmp.matrix);
+      });
+      heat.instanceMatrix.needsUpdate = true;
     }
 
     // drifting slices

@@ -14,6 +14,9 @@ import { cartTotals } from "@/lib/cart";
 import { useCartLines, type CartInfo } from "./cartui";
 import { cartEntries, clearCart, openCart } from "./cart";
 
+/** Built-in products listed before the rack and the salad maker in the picker. */
+const FIRST = ["vacuum", "fryer"];
+
 const NO_CART: CartInfo = { products: {}, currency: "ILS", insideCents: 0, zoneFeeCents: 0, freeFromCents: 0 };
 
 type Props = {
@@ -506,8 +509,8 @@ export function OrderForm(p: Props) {
         <fieldset className="field">
           <legend>اختر المنتج</legend>
           <div className={`item-options${p.bundle ? " n3" : ""}`}>
-            {/* the vacuum cleaner comes first (person 2026-12-07), the other added products last */}
-            {extras.filter((x) => x.id === "vacuum").map((x) => pickExtra(x, false))}
+            {/* the vacuum cleaner comes first (person 2026-12-07), then the air fryer, the other added products last */}
+            {FIRST.flatMap((id) => extras.filter((x) => x.id === id)).map((x) => pickExtra(x, false))}
             {p.rack && (
             <label className="item-option">
               <input type="radio" name="item_pick" value="rack" checked={isRack} disabled={!p.rack.orderable} onChange={() => pickItem("rack")} />
@@ -524,7 +527,7 @@ export function OrderForm(p: Props) {
               <span>قطاعة السلطات Pro Max</span>
               <small className="item-price">{p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}</small>
             </label>
-            {extras.filter((x) => x.id !== "vacuum").map((x, i, list) => pickExtra(x, i === list.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 === 1))}
+            {extras.filter((x) => !FIRST.includes(x.id)).map((x, i, list) => pickExtra(x, i === list.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 === 1))}
             {p.bundle && (
               <label className="item-option item-bundle">
                 <input type="radio" name="item_pick" value="bundle" checked={isBundle} onChange={() => pickItem("bundle")} />
