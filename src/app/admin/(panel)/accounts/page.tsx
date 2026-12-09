@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { can, getMainRole, requireStaff } from "@/lib/auth";
+import { getMainRole, requireStaff } from "@/lib/auth";
 import { driverStats, listStaff } from "@/lib/ops";
 import { EMPLOYEE_PERMS, ROLE_LABEL, ROLE_SHORT, manageableRoles } from "@/lib/roles";
 import { AdminForm, Field } from "../../AdminForm";
@@ -10,12 +10,12 @@ import { fmtDate } from "../../fmt";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
   const me = await requireStaff();
-  // owner / developer: the team; a delivery company: its own drivers
-  if (!can(me, "staff.manage") && !can(me, "delivery.manage")) redirect("/admin");
+  // only the developer creates and controls accounts (person 2026-12-09)
+  if (me.role !== "developer") redirect("/admin");
   const roles = manageableRoles(me.role);
   const [all, dstats, mainRole] = await Promise.all([listStaff(), driverStats().catch(() => []), getMainRole()]);
-  const list = all.filter((u) => roles.includes(u.role) && (me.role !== "delivery" || u.parentId === me.id));
-  const companies = me.role === "delivery" ? [] : all.filter((u) => u.role === "delivery").map((u) => ({ id: u.id, name: u.name }));
+  const list = all.filter((u) => roles.includes(u.role));
+  const companies = all.filter((u) => u.role === "delivery").map((u) => ({ id: u.id, name: u.name }));
   const companyName = new Map(all.map((u) => [u.id, u.name]));
   const created = Number((await searchParams).created) || 0;
   const order = ["developer", "owner", "employee", "supplier", "delivery", "driver"];
@@ -26,14 +26,10 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       <div className="page-head">
         <div>
           <p className="eyebrow">الفريق</p>
-          <h1>{me.role === "delivery" ? "سائقو الشركة" : "الحسابات"}</h1>
+          <h1>الحسابات</h1>
         </div>
       </div>
-      <p className="lead">
-        {me.role === "developer"
-          ? "أنشئ حساباً بالاسم واسم المستخدم وكلمة المرور والدور. الدخول بكلمة المرور فقط، لذلك لكل حساب كلمة مرور مختلفة. اسم المستخدم يظهر داخل اللوحة."
-          : "إنشاء الحسابات من المطوّر فقط. يمكنك هنا تعديل الحسابات أو إيقافها."}
-      </p>
+      <p className="lead">أنشئ حساباً بالاسم وكلمة المرور والدور. الدخول بكلمة المرور فقط، لذلك لكل حساب كلمة مرور مختلفة.</p>
 
       {created > 0 && (
         <p className="a-msg a-msg-ok" role="status" style={{ marginBottom: 14 }}>
@@ -41,14 +37,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
         </p>
       )}
 
-      {me.role === "developer" && (
-        <section className="card">
-          <h2>حساب جديد</h2>
-          <AdminForm action={createAccount} submitLabel="إنشاء الحساب">
-            <AccountFields roles={roles} idPrefix="new-" companies={companies} />
-          </AdminForm>
-        </section>
-      )}
+      <section className="card">
+        <h2>حساب جديد</h2>
+        <AdminForm action={createAccount} submitLabel="إنشاء الحساب">
+          <AccountFields roles={roles} idPrefix="new-" />
+        </AdminForm>
+      </section>
 
       <ul className="account-list">
         {me.role === "developer" && (
@@ -92,7 +86,6 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                   </span>
                   <span>
                     <strong dir="auto">{u.name}</strong>
-                    <small dir="ltr">{u.username}</small>
                   </span>
                   <span className={`role-chip role-${u.role}`}>
                     {ROLE_SHORT[u.role]}
@@ -102,12 +95,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 <p className="a-hint">
                   أُنشئ {fmtDate(u.createdAt)}
                   {u.role === "employee" && ` · الصلاحيات: ${u.perms.map((p) => EMPLOYEE_PERMS.find((x) => x.key === p)?.label).filter(Boolean).join("، ") || "لا شيء"}`}
-                  {u.role === "driver" && u.parentId > 0 && me.role !== "delivery" && ` · ${companyName.get(u.parentId) ?? ""}`}
+                  {u.role === "driver" && u.parentId > 0 && ` · ${companyName.get(u.parentId) ?? ""}`}
                   {u.role === "driver" && ds && ` · مفتوحة ${ds.open} · تم توصيلها ${ds.delivered} · فشلت ${ds.failed}`}
                 </p>
                 <AdminForm action={updateAccount} submitLabel="حفظ التغييرات">
                   <input type="hidden" name="id" value={u.id} />
-                  <AccountFields roles={roles} idPrefix={`u${u.id}-`} companies={companies} initial={{ name: u.name, username: u.username, role: u.role, perms: u.perms, active: u.active, parentId: u.parentId }} />
+                  <AccountFields roles={roles} idPrefix={`u${u.id}-`} companies={companies} initial={{ name: u.name, role: u.role, perms: u.perms, active: u.active, parentId: u.parentId }} />
                 </AdminForm>
                 {u.id !== me.id && (
                   <form action={removeAccount} className="dev-delete">

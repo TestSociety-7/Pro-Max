@@ -340,10 +340,16 @@ export async function logContact(orderId: number, how: "call" | "whatsapp"): Pro
 
 /* ------------------------------ accounts ------------------------------- */
 
-function readAccount(fd: FormData, allowed: Role[], isNew: boolean) {
+/** The form only asks for name, password and role (person 2026-12-09). The login is password-only,
+ *  so the username is made here (kept as-is when an account is edited). */
+function newUsername(): string {
+  return `u${Date.now().toString(36)}${randomBytes(3).toString("hex")}`.slice(0, 32);
+}
+
+function readAccount(fd: FormData, allowed: Role[], isNew: boolean, keepUsername = "") {
   const errors: Record<string, string> = {};
   const name = s(fd, "name", 60);
-  const username = s(fd, "username", 40).toLowerCase();
+  const username = isNew ? newUsername() : keepUsername;
   const password = typeof fd.get("password") === "string" ? String(fd.get("password")) : "";
   const role = s(fd, "role", 20);
   const perms = fd.getAll("perms").filter(isEmployeePerm);
@@ -352,13 +358,15 @@ function readAccount(fd: FormData, allowed: Role[], isNew: boolean) {
   else if (username === MAIN_USERNAME) errors.username = "هذا الاسم محجوز للحساب الرئيسي.";
   if ((isNew || password) && (password.length < 8 || password.length > 200)) errors.password = "8 أحرف على الأقل.";
   if (!isRole(role) || !allowed.includes(role)) errors.role = "اختر دوراً مسموحاً.";
-  return { errors, name, username, password, role: role as Role, perms: role === "employee" ? perms : [] };
+  // a new employee starts with «عرض الطلبات» (the switch that used to be on by default); the developer edits the rest later
+  const empPerms = isNew && perms.length === 0 ? ["orders.view" as const] : perms;
+  return { errors, name, username, password, role: role as Role, perms: role === "employee" ? empPerms : [] };
 }
 
-/** Who may manage accounts: owner/developer (staff.manage) or a delivery company (its own drivers). */
+/** Only the developer creates and controls accounts (person 2026-12-09). */
 async function accountManager(): Promise<Staff> {
   const me = await requireStaff();
-  if (!can(me, "staff.manage") && !can(me, "delivery.manage")) redirect("/admin");
+  if (me.role !== "developer") redirect("/admin");
   return me;
 }
 
@@ -412,9 +420,9 @@ async function checkPasswordFree(me: Staff, password: string, exceptId = -1): Pr
 
 export async function createAccount(_prev: FormState, fd: FormData): Promise<FormState> {
   // only the developer creates accounts (the person, 2026-12-06)
-  const me = await requirePerm("accounts.all");
+  const me = await accountManager();
   const a = readAccount(fd, manageableRoles(me.role), true);
-  if (!a.errors.username && (await findStaffForLogin(a.username))) a.errors.username = "اسم المستخدم مستخدم من قبل.";
+  if (await findStaffForLogin(a.username)) return { message: "حدث خطأ بسيط، اضغط إنشاء الحساب مرة أخرى." };
   if (!a.errors.password) {
     const taken = await checkPasswordFree(me, a.password);
     if (taken) a.errors.password = taken;
@@ -433,10 +441,8 @@ export async function updateAccount(_prev: FormState, fd: FormData): Promise<For
   const me = await accountManager();
   const target = await getStaff(idOf(fd));
   const allowed = manageableRoles(me.role);
-  // the owner manages everyone but the developer; a delivery company only its own drivers
   if (!target || !mayManage(me, target)) return { message: "لا تملك صلاحية تعديل هذا الحساب." };
-  const a = readAccount(fd, allowed, false);
-  if (!a.errors.username && a.username !== target.username && (await findStaffForLogin(a.username))) a.errors.username = "اسم المستخدم مستخدم من قبل.";
+  const a = readAccount(fd, allowed, false, target.username);
   if (a.password && !a.errors.password) {
     const taken = await checkPasswordFree(me, a.password, target.id);
     if (taken) a.errors.password = taken;

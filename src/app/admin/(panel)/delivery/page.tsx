@@ -35,9 +35,11 @@ export default async function DeliveryCompanyPage() {
           <p className="eyebrow">مرحباً {me.name}</p>
           <h1>{all ? "التوصيل · كل الشركات" : "شركة التوصيل"}</h1>
         </div>
-        <Link href="/admin/accounts" className="a-btn">
-          <IcKey /> سائقو الشركة ({drivers.length})
-        </Link>
+        {me.role === "developer" && (
+          <Link href="/admin/accounts" className="a-btn">
+            <IcKey /> سائقو الشركة ({drivers.length})
+          </Link>
+        )}
       </div>
 
       <section className="stats" aria-label="ملخص">
@@ -62,7 +64,7 @@ export default async function DeliveryCompanyPage() {
         <h2>تحصيل السائقين اليوم</h2>
         {drivers.length === 0 ? (
           <p className="muted">
-            لا يوجد سائقون بعد. <Link href="/admin/accounts">أضف سائقاً</Link>.
+            لا يوجد سائقون بعد.{me.role === "developer" && <> <Link href="/admin/accounts">أضف سائقاً</Link>.</>}
           </p>
         ) : (
           <dl className="dl">

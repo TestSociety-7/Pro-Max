@@ -5,7 +5,7 @@ import type { NavKey } from "./NavLinks";
 export function navFor(s: Staff): { side: NavKey[]; tabs: NavKey[] } {
   if (s.role === "driver") return { side: ["driver"], tabs: ["driver"] };
   if (s.role === "supplier") return { side: ["warehouse"], tabs: ["warehouse"] };
-  if (s.role === "delivery") return { side: ["delivery", "accounts"], tabs: ["delivery", "accounts"] };
+  if (s.role === "delivery") return { side: ["delivery"], tabs: ["delivery"] };
   const has = (p: Parameters<typeof s.perms.includes>[0]) => s.perms.includes(p);
   if (s.role === "employee") {
     const k: NavKey[] = has("orders.view") ? ["orders"] : [];
@@ -14,7 +14,7 @@ export function navFor(s: Staff): { side: NavKey[]; tabs: NavKey[] } {
   const side: NavKey[] =
     s.role === "developer"
       ? ["orders", "customers", "product", "offers", "accounts", "reports", "settings"]
-      : ["orders", "customers", "product", "offers", "accounts", "reports", "settings"];
+      : ["orders", "customers", "product", "offers", "reports", "settings"];
   // person 2026-12-07: «المخزن» and «التوصيل» are not in the main panel's menu (the supplier and
   // delivery-company accounts still open their own pages)
   if (s.role === "developer" || s.role === "owner") return { side, tabs: ["orders", "product", "offers", "reports", "more"] };

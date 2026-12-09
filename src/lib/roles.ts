@@ -96,10 +96,8 @@ export function homeFor(role: Role): string {
   return "/admin";
 }
 
-/** Which roles an account may create or change. */
+/** Which roles an account may create or change. Only the developer manages accounts (person 2026-12-09). */
 export function manageableRoles(role: Role): Role[] {
   if (role === "developer") return ["developer", "owner", "employee", "supplier", "delivery", "driver"];
-  if (role === "owner") return ["employee", "supplier", "delivery", "driver"];
-  if (role === "delivery") return ["driver"]; // its own drivers only
   return [];
 }

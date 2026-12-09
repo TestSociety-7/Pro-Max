@@ -10,7 +10,7 @@ export default async function MorePage() {
     can(me, "products.manage") && { href: "/admin/products", label: "المنتجات", Icon: IcBox },
     can(me, "products.manage") && { href: "/admin/offers", label: "العروض", Icon: IcGift },
     can(me, "customers.manage") && { href: "/admin/customers", label: "الزبائن", Icon: IcUsers },
-    can(me, "staff.manage") && { href: "/admin/accounts", label: "الحسابات", Icon: IcKey },
+    me.role === "developer" && { href: "/admin/accounts", label: "الحسابات", Icon: IcKey },
     can(me, "reports.view") && { href: "/admin/reports", label: "التقارير", Icon: IcChart },
     can(me, "audit.view") && { href: "/admin/audit", label: "سجل التدقيق", Icon: IcShield },
     can(me, "settings.manage") && { href: "/admin/settings", label: "الإعدادات", Icon: IcGear },
