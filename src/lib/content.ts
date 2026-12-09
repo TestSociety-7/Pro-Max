@@ -546,13 +546,41 @@ export const BUILTIN_FRYER: CustomProduct = {
   images: [fimg("kitchen"), fimg("basket"), fimg("shrimp"), fimg("serve")],
 };
 
+/**
+ * The Pro Max slow juicer (person 2026-12-09): built in like the air fryer, the person's
+ * own text (oranges, lemons, pomegranates). 370 ₪ including delivery to all areas.
+ */
+export const JUICER_ID = "juicer";
+const jimg = (n: string): ProductImage => ({ full: `/product/juicer/${n}-1122.webp`, thumb: `/product/juicer/${n}-720.webp`, w: 1122, h: 1402 });
+export const BUILTIN_JUICER: CustomProduct = {
+  id: JUICER_ID,
+  enabled: true,
+  name: "عصارة بطيئة Pro Max",
+  whatsappTitle: "عصارة بطيئة Pro Max",
+  price: 370,
+  includesDelivery: true,
+  badge: "",
+  availability: "in_stock",
+  maxPerOrder: 3,
+  intro: "حضّروا عصيركم بالبيت بكل سهولة واستمتعوا بطعم الفواكه الطبيعي! مناسبة لعصر البرتقال والليمون والرمان.",
+  featuresTitle: "المميزات:",
+  features: [
+    "🍊 عصير فواكه طازج بالبيت بكل سهولة",
+    "🍋 مناسبة لعصر البرتقال والليمون والرمان",
+    "😋 طعم الفواكه الطبيعي",
+    "⏱️ عصير طازج ولذيذ بأي وقت",
+  ],
+  images: [jimg("pour"), jimg("tropical"), jimg("press"), jimg("kitchen"), jimg("carrot"), jimg("beet")],
+};
+
 /** Built-in products shown with their cut-out photo (no background) on cards, cart and orders. */
 export const CUT_PHOTOS: Record<string, string> = {
   [VACUUM_ID]: "/product/vacuum/cut-700.webp",
   [FRYER_ID]: "/product/fryer/cut-700.webp",
+  [JUICER_ID]: "/product/juicer/cut-700.webp",
 };
 
-/** The stored list, with the built-in vacuum first and the air fryer second when the admin has not saved them yet. */
+/** The stored list, with the built-in vacuum, air fryer and slow juicer first when the admin has not saved them yet. */
 export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
   const pull = (b: CustomProduct): CustomProduct => {
     const i = list.findIndex((p) => p.id === b.id);
@@ -563,7 +591,8 @@ export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
   };
   const vac = pull(BUILTIN_VACUUM);
   const fry = pull(BUILTIN_FRYER);
-  return [vac, fry, ...list];
+  const juice = pull(BUILTIN_JUICER);
+  return [vac, fry, juice, ...list];
 }
 
 export function customOrderable(p: CustomProduct, s: StoreSettings): boolean {

@@ -383,3 +383,80 @@ export function FryerCook({ accent }: { accent: string }) {
     </section>
   );
 }
+
+/** The slow juicer: fruit drops in, the screw turns slowly, juice pours into a glass, then pick a fruit. */
+export function JuicerPress({ accent }: { accent: string }) {
+  const ok = useCan3D();
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<(ScrollHandle & { pick(i: number): void }) | null>(null);
+  const [live, setLive] = useState(false);
+  const [p, setP] = useState(0);
+  const [fruit, setFruit] = useState(0);
+  const [fruits, setFruits] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!ok || !stage.current || !canvas.current) return;
+    let gone = false;
+    const el = stage.current;
+    const cv = canvas.current;
+    import("./scroll3d")
+      .then(({ createJuicerScene, JUICE_FRUITS }) => {
+        setFruits(JUICE_FRUITS);
+        return createJuicerScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true), onPick: (i) => !gone && setFruit(i) });
+      })
+      .then((h) => {
+        if (gone) h.dispose();
+        else handle.current = h;
+      })
+      .catch((e) => console.warn("3D juicer scene unavailable", e));
+    return () => {
+      gone = true;
+      handle.current?.dispose();
+      handle.current = null;
+    };
+  }, [ok, accent]);
+
+  useScrollProgress(
+    section,
+    (v) => {
+      handle.current?.setProgress(v);
+      setP(Math.round(v * 50) / 50);
+    },
+    ok,
+  );
+
+  if (!ok) return null;
+  const tryOn = p >= 0.84;
+  return (
+    <section ref={section} className="ss ss-juicer" aria-label="شاهد العصارة تعصر">
+      <div className="ss-sticky">
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${tryOn ? " is-tap" : ""}`}>
+          <canvas ref={canvas} aria-hidden="true" />
+        </div>
+        <Steps
+          p={p}
+          section={section}
+          steps={[
+            { at: 0, go: 0.22, text: "حط الفواكه" },
+            { at: 0.3, go: 0.46, text: "عصر بطيء" },
+            { at: 0.56, go: 0.76, text: "عصير طازج" },
+            { at: 0.82, go: 1, text: "اختر الفاكهة" },
+          ]}
+        />
+        <div className={`ss-heads ss-fruits${tryOn && live ? " is-on" : ""}`} role="group" aria-label="اختر الفاكهة">
+          <span className="ss-heads-hint">اختر الفاكهة 👇</span>
+          <div className="ss-heads-row">
+            {fruits.map((n, i) => (
+              <button key={n} type="button" className={`ss-head${fruit === i ? " is-on" : ""}`} aria-pressed={fruit === i} tabIndex={tryOn ? 0 : -1} onClick={() => handle.current?.pick(i)}>
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
+      </div>
+    </section>
+  );
+}

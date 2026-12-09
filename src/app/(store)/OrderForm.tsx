@@ -15,7 +15,7 @@ import { useCartLines, type CartInfo } from "./cartui";
 import { cartEntries, clearCart, openCart } from "./cart";
 
 /** Built-in products listed before the rack and the salad maker in the picker. */
-const FIRST = ["vacuum", "fryer"];
+const FIRST = ["vacuum", "fryer", "juicer"];
 
 const NO_CART: CartInfo = { products: {}, currency: "ILS", insideCents: 0, zoneFeeCents: 0, freeFromCents: 0 };
 
@@ -509,7 +509,7 @@ export function OrderForm(p: Props) {
         <fieldset className="field">
           <legend>اختر المنتج</legend>
           <div className={`item-options${p.bundle ? " n3" : ""}`}>
-            {/* the vacuum cleaner comes first (person 2026-12-07), then the air fryer, the other added products last */}
+            {/* the vacuum cleaner comes first (person 2026-12-07), then the air fryer and the slow juicer, the other added products last */}
             {FIRST.flatMap((id) => extras.filter((x) => x.id === id)).map((x) => pickExtra(x, false))}
             {p.rack && (
             <label className="item-option">

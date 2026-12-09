@@ -61,7 +61,7 @@ type Opts = {
   accent: string;
   /** salad maker (default), the vacuum (one tall unit, a swirl of light pulled down instead of discs)
    *  or the air fryer (hot air spiralling up out of it, crispy fries floating around) */
-  kind?: "salad" | "vacuum" | "fryer";
+  kind?: "salad" | "vacuum" | "fryer" | "juicer";
   onReady(): void;
 };
 
@@ -237,8 +237,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   const products: { key: string; holder: Object3D; card: Mesh; mat: ShaderMaterial; shadow: Mesh; show: number; from: number; pour: number }[] = [];
   const VAC = o.kind === "vacuum";
   const FRY = o.kind === "fryer";
-  const R = VAC || FRY ? 0 : 1.18;
-  const H = VAC ? 4.3 : FRY ? 3.1 : 3.05;
+  const JUICE = o.kind === "juicer";
+  const R = VAC || FRY || JUICE ? 0 : 1.18;
+  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -371,7 +372,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
     scene.add(heat!);
-    // golden fries instead of salad slices
+    // golden fries instead of salad slices (FRY only)
     const fryMesh = new InstancedMesh(new BoxGeometry(0.075, 0.075, 0.5), new MeshStandardMaterial({ color: 0xf0b24a, roughness: 0.55, metalness: 0, emissive: 0x5a2a00, emissiveIntensity: 0.25 }), 14);
     const seeds = Array.from({ length: 14 }, () => ({
       p: new Vector3(MathUtils.randFloatSpread(11), MathUtils.randFloat(0.2, 6), MathUtils.randFloat(-7, -2.2)),
@@ -381,6 +382,42 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     }));
     scene.add(fryMesh);
     veg.push({ mesh: fryMesh, seeds });
+  }
+
+  // ---- slow juicer: drops of juice circle it and fall back like a fountain, citrus slices drift around
+  const drops = JUICE
+    ? new InstancedMesh(new SphereGeometry(0.045, 10, 8), new MeshStandardMaterial({ color: 0xff9a1f, roughness: 0.15, metalness: 0, emissive: 0x7a3300, emissiveIntensity: 0.35, transparent: true, opacity: 0.92 }), 60)
+    : null;
+  const dropSeeds = Array.from({ length: 60 }, (_, i) => ({ ph: (i / 60) * TAU, off: Math.random(), sp: MathUtils.randFloat(0.18, 0.3), s: MathUtils.randFloat(0.5, 1.2), r: MathUtils.randFloat(1.1, 1.6) }));
+  if (JUICE) {
+    orbitGroup.visible = false;
+    for (const v of veg) v.mesh.visible = false;
+    scene.add(drops!);
+    const citrus: [number, number, number][] = [
+      [0xff8a1a, 0.15, 7], // orange slices
+      [0xf2d33a, 0.12, 6], // lemon slices
+    ];
+    for (const [color, r, count] of citrus) {
+      const mesh = new InstancedMesh(new CylinderGeometry(r, r, 0.035, 28), new MeshStandardMaterial({ color, roughness: 0.4, metalness: 0, emissive: color, emissiveIntensity: 0.12 }), count);
+      const seeds = Array.from({ length: count }, () => ({
+        p: new Vector3(MathUtils.randFloatSpread(11), MathUtils.randFloat(0.2, 6), MathUtils.randFloat(-7, -2.2)),
+        r: new Vector3(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU),
+        s: MathUtils.randFloat(0.8, 1.3),
+        v: MathUtils.randFloat(0.08, 0.2),
+      }));
+      scene.add(mesh);
+      veg.push({ mesh, seeds });
+    }
+    // pomegranate seeds
+    const seedMesh = new InstancedMesh(new SphereGeometry(0.05, 10, 8), new MeshStandardMaterial({ color: 0xb3122a, roughness: 0.2, emissive: 0x4a0010, emissiveIntensity: 0.3 }), 12);
+    const ps = Array.from({ length: 12 }, () => ({
+      p: new Vector3(MathUtils.randFloatSpread(10), MathUtils.randFloat(0.2, 6), MathUtils.randFloat(-6, -2)),
+      r: new Vector3(0, 0, 0),
+      s: MathUtils.randFloat(0.8, 1.4),
+      v: MathUtils.randFloat(0.1, 0.22),
+    }));
+    scene.add(seedMesh);
+    veg.push({ mesh: seedMesh, seeds: ps });
   }
 
   // ---- interaction state ---------------------------------------------
@@ -538,13 +575,13 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2.5);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2.5);
     const aspect = camera.aspect;
-    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : 1);
+    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : JUICE ? 0.88 : 1);
     camPos.set(
       Math.sin(t * 0.12) * 0.5 + pointer.x * 0.7,
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : 1.75) + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -620,6 +657,22 @@ export async function createStage(o: Opts): Promise<StageHandle> {
         heat.setMatrixAt(i, tmp.matrix);
       });
       heat.instanceMatrix.needsUpdate = true;
+    }
+
+    // juicer: drops rise around it and fall back in an arc
+    if (drops) {
+      dropSeeds.forEach((q, i) => {
+        const k = (q.off + t * q.sp) % 1;
+        const a = q.ph + t * 0.5;
+        const r = q.r * (0.6 + k * 0.5);
+        const y = 0.6 + Math.sin(k * Math.PI) * 4.2;
+        tmp.position.set(Math.sin(a) * r, y, Math.cos(a) * r * 0.75);
+        tmp.rotation.set(0, 0, 0);
+        tmp.scale.setScalar(q.s * Math.min(1, Math.sin(k * Math.PI) * 3));
+        tmp.updateMatrix();
+        drops.setMatrixAt(i, tmp.matrix);
+      });
+      drops.instanceMatrix.needsUpdate = true;
     }
 
     // drifting slices

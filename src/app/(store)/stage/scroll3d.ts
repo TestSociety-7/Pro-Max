@@ -15,6 +15,7 @@ import {
   AmbientLight,
   BoxGeometry,
   BufferGeometry,
+  CatmullRomCurve3,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -41,11 +42,13 @@ import {
   Raycaster,
   Scene,
   ShaderMaterial,
+  SphereGeometry,
   Shape,
   SRGBColorSpace,
   Texture,
   TextureLoader,
   TorusGeometry,
+  TubeGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -1413,4 +1416,237 @@ export function createFryerScene(o: { canvas: HTMLCanvasElement; container: HTML
 /** small low-poly sphere for the hot-air sparks */
 function sparkGeometry() {
   return new CircleGeometry(0.03, 10);
+}
+
+// ---------------------------------------------------------------------------
+// The slow juicer (person 2026-12-09): its own move. An orange, a lemon and a
+// pomegranate drop into the top, the screw turns slowly and the chamber fills,
+// juice pours from the spout into a glass, then pick a fruit to change the juice.
+// ---------------------------------------------------------------------------
+
+/** The fruits the person's text names, in the order of the try buttons. */
+export const JUICE_FRUITS = ["برتقال", "ليمون", "رمان"];
+const JUICE_COLORS = [0xff961c, 0xf2d43c, 0xb0142c];
+
+export function createJuicerScene(o: {
+  canvas: HTMLCanvasElement;
+  container: HTMLElement;
+  accent: string;
+  onReady(): void;
+  onPick(i: number): void;
+}): ScrollHandle & { pick(i: number): void } {
+  const b = base(o.canvas, o.container, o.accent);
+  const { scene, camera, renderer } = b;
+
+  // the juicer: the owner's cut-out photo
+  const H = 3.0;
+  const W = H * (334 / 656);
+  const tex = new TextureLoader().load("/product/juicer/cut-700.webp", () => requestAnimationFrame(() => o.onReady()));
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const card = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+  card.position.y = H / 2;
+  scene.add(card);
+  const sh = new Mesh(new PlaneGeometry(W * 1.7, 0.6), new MeshBasicMaterial({ map: radialTexture("rgba(0,0,0,0.65)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2;
+  sh.position.y = 0.02;
+  scene.add(sh);
+  /** a point on the photo: u from the left, v from the bottom */
+  const at = (u: number, v: number, z = 0) => new Vector3(-W / 2 + u * W, v * H, z);
+  const mouth = at(0.47, 0.99, 0.05);
+  const spout = at(0.06, 0.465, 0.06);
+
+  const juice = new Color(JUICE_COLORS[0]);
+  const juiceWant = new Color(JUICE_COLORS[0]);
+
+  // the fruits: orange, lemon (a little long) and pomegranate (with its crown)
+  const fruit = (i: number) => {
+    const g = new Group();
+    const body = new Mesh(new SphereGeometry(i === 1 ? 0.15 : 0.18, 28, 20), new MeshStandardMaterial({ color: [0xff8a1a, 0xf2d33a, 0xa8122a][i], roughness: i === 2 ? 0.35 : 0.6, metalness: 0 }));
+    if (i === 1) body.scale.set(1, 1, 1.35);
+    g.add(body);
+    if (i === 2) {
+      const crown = new Mesh(new CylinderGeometry(0.035, 0.05, 0.07, 6), new MeshStandardMaterial({ color: 0x7a0c1c, roughness: 0.5 }));
+      crown.position.y = 0.19;
+      g.add(crown);
+    } else {
+      const leaf = new Mesh(new SphereGeometry(0.05, 10, 6), new MeshStandardMaterial({ color: 0x3f8f3a, roughness: 0.6 }));
+      leaf.scale.set(1.6, 0.35, 0.8);
+      leaf.position.set(0.04, i === 1 ? 0.15 : 0.18, 0);
+      g.add(leaf);
+    }
+    g.scale.setScalar(0);
+    scene.add(g);
+    return g;
+  };
+  const fruits = [0, 1, 2].map(fruit);
+  // big invisible targets so a finger can pick a fruit in the last part
+  const hitMat = new MeshBasicMaterial({ visible: false });
+  fruits.forEach((f, i) => {
+    const h = new Mesh(new SphereGeometry(0.38, 8, 6), hitMat);
+    h.userData.i = i;
+    f.add(h);
+  });
+
+  // the slow screw inside the clear chamber: a glowing helix turning slowly
+  const pts: Vector3[] = [];
+  for (let i = 0; i <= 80; i++) {
+    const k = i / 80;
+    pts.push(new Vector3(Math.sin(k * TAU * 3) * 0.22, k * 0.5, Math.cos(k * TAU * 3) * 0.22));
+  }
+  const screwMat = new MeshBasicMaterial({ color: b.accent, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+  const screw = new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 160, 0.018, 8, false), screwMat);
+  screw.position.copy(at(0.46, 0.51, 0.12));
+  scene.add(screw);
+  // juice level in the chamber
+  const levelMat = new MeshBasicMaterial({ color: juice, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+  const level = new Mesh(new PlaneGeometry(W * 0.44, 1), levelMat);
+  scene.add(level);
+
+  // the glass under the spout
+  const gx = spout.x - 0.12;
+  const gz = 0.45;
+  const GR = 0.21;
+  const GH = 0.72;
+  const glassMat = new MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.22, clearcoat: 1, side: DoubleSide, depthWrite: false });
+  const glass = new Mesh(new CylinderGeometry(GR, GR * 0.88, GH, 40, 1, true), glassMat);
+  glass.position.set(gx, GH / 2 + 0.01, gz);
+  scene.add(glass);
+  const glassRim = new Mesh(new TorusGeometry(GR, 0.008, 8, 48), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+  glassRim.rotation.x = Math.PI / 2;
+  glassRim.position.set(gx, GH + 0.01, gz);
+  scene.add(glassRim);
+  const glassBase = new Mesh(new CylinderGeometry(GR * 0.88, GR * 0.88, 0.04, 40), glassMat);
+  glassBase.position.set(gx, 0.03, gz);
+  scene.add(glassBase);
+  const fillMat = new MeshStandardMaterial({ color: juice, roughness: 0.2, metalness: 0, emissive: juice, emissiveIntensity: 0.25, transparent: true, opacity: 0.92 });
+  const fill = new Mesh(new CylinderGeometry(GR * 0.94, GR * 0.84, 1, 40), fillMat);
+  scene.add(fill);
+  // the stream from the spout
+  const streamMat = new MeshStandardMaterial({ color: juice, roughness: 0.15, emissive: juice, emissiveIntensity: 0.3, transparent: true, opacity: 0.95 });
+  const stream = new Mesh(new CylinderGeometry(0.022, 0.03, 1, 12), streamMat);
+  scene.add(stream);
+  // a few drops splash off the stream
+  const DROPS = 18;
+  const dropMesh = new InstancedMesh(new SphereGeometry(0.022, 8, 6), streamMat, DROPS);
+  scene.add(dropMesh);
+
+  let picked = 0;
+  const pick = (i: number) => {
+    if (i === picked || i < 0 || i >= JUICE_FRUITS.length) return;
+    picked = i;
+    juiceWant.setHex(JUICE_COLORS[i]);
+    pop = 0;
+    o.onPick(i);
+  };
+  let pop = 1;
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  let down: { x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    down = { x: e.clientX, y: e.clientY };
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+    down = null;
+    if (p < 0.8) return;
+    const r = o.canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(fruits, true).find((h) => h.object.userData.i !== undefined);
+    if (hit) pick(hit.object.userData.i as number);
+  };
+  o.container.addEventListener("pointerdown", onDown);
+  o.container.addEventListener("pointerup", onUp);
+
+  let target = 0;
+  let p = 0;
+  const tmp = new Object3D();
+  const sky = new Vector3();
+  const orbit = new Vector3();
+  b.setTick((dt, t) => {
+    p += (target - p) * Math.min(1, dt * 6);
+    juice.lerp(juiceWant, Math.min(1, dt * 4));
+    levelMat.color.copy(juice);
+    fillMat.color.copy(juice);
+    fillMat.emissive.copy(juice);
+    streamMat.color.copy(juice);
+    streamMat.emissive.copy(juice);
+    pop = Math.min(1, pop + dt / 0.6);
+
+    // 1. the fruits drop into the top one by one; 4. they circle the juicer to be picked
+    const ring = ease(span(p, 0.8, 0.92));
+    fruits.forEach((f, i) => {
+      const k = span(p, 0.05 + i * 0.08, 0.17 + i * 0.08);
+      sky.set(mouth.x + (i - 1) * 0.25, mouth.y + 0.6, 0.3);
+      const a = (i / 3) * TAU + t * 0.45;
+      orbit.set(Math.sin(a) * 1.3, 2.0 + Math.sin(t * 1.2 + i) * 0.1, Math.cos(a) * 0.75 + 0.2);
+      if (ring > 0) {
+        f.position.copy(orbit);
+        const bump = picked === i ? 1 + 0.35 * Math.sin(pop * Math.PI) + 0.15 : 1;
+        f.scale.setScalar(ring * 1.1 * bump);
+        f.rotation.set(0.3, t * 0.8 + i, 0);
+      } else if (k <= 0 || k >= 1) {
+        f.scale.setScalar(0);
+      } else {
+        const e = k * k;
+        f.position.lerpVectors(sky, mouth, e);
+        f.rotation.set(k * 4, k * 6, 0);
+        // shrinks as it goes into the chute
+        f.scale.setScalar(Math.min(1, k * 6) * (1 - span(k, 0.85, 1)) * 1.4);
+      }
+    });
+
+    // 2. the screw turns slowly, the chamber fills
+    const squeeze = ease(span(p, 0.3, 0.4)) * (1 - ease(span(p, 0.86, 0.95)) * 0.6);
+    screwMat.opacity = squeeze * 0.85;
+    screw.rotation.y = t * 0.9;
+    const lv = ease(span(p, 0.32, 0.58)) * 0.75;
+    levelMat.opacity = lv > 0.01 ? 0.45 : 0;
+    level.scale.y = Math.max(0.001, lv * 0.38);
+    level.position.copy(at(0.46, 0.505, 0.1)).setY(0.505 * H + (lv * 0.38) / 2);
+
+    // 3. juice pours from the spout into the glass
+    const pour = span(p, 0.56, 0.84);
+    const flowing = pour > 0 && p < 0.97 ? Math.min(1, pour * 8) : 0;
+    const filled = ease(pour) * 0.85 + (p >= 0.84 ? 0.85 - ease(pour) * 0.85 : 0);
+    const fh = Math.max(0.001, GH * filled);
+    fill.visible = filled > 0.01;
+    fill.scale.y = fh;
+    fill.position.set(gx, 0.05 + fh / 2, gz);
+    const top = 0.05 + fh;
+    const from = new Vector3(spout.x - 0.03, spout.y - 0.04, gz * 0.35);
+    const to = new Vector3(gx, top, gz);
+    const len = from.distanceTo(to);
+    stream.visible = flowing > 0.02;
+    stream.scale.set(flowing, len, flowing);
+    stream.position.lerpVectors(from, to, 0.5);
+    stream.quaternion.setFromUnitVectors(UP, new Vector3().subVectors(from, to).normalize());
+    for (let i = 0; i < DROPS; i++) {
+      const k = (i / DROPS + t * 1.4) % 1;
+      const a = i * 2.39;
+      tmp.position.set(gx + Math.cos(a) * k * 0.25, top + Math.sin(k * Math.PI) * 0.18, gz + Math.sin(a) * k * 0.2);
+      tmp.scale.setScalar(flowing * (1 - k) * (flowing > 0.02 ? 1 : 0));
+      tmp.updateMatrix();
+      dropMesh.setMatrixAt(i, tmp.matrix);
+    }
+    dropMesh.instanceMatrix.needsUpdate = true;
+
+    const tall = o.container.clientHeight > o.container.clientWidth * 1.2;
+    const dist = b.distanceFor(1.6, 2.15) * (tall ? 1.1 : 1);
+    camera.position.set(Math.sin(t * 0.25) * 0.2, 1.45 + dist * 0.18, dist);
+    camera.lookAt(0, tall ? 1.7 : 1.55, 0);
+  });
+
+  return {
+    setProgress(v) {
+      target = clamp01(v);
+    },
+    pick,
+    dispose() {
+      o.container.removeEventListener("pointerdown", onDown);
+      o.container.removeEventListener("pointerup", onUp);
+      b.dispose();
+    },
+  };
 }

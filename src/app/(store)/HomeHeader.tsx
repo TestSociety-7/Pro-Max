@@ -7,7 +7,8 @@
 // 4. the header stays pinned while the product grows and turns
 // 5. the background colour follows the product (black / beige / orange)
 // 6. small effects: dust into the vacuum, drops off the rack, salad slices,
-//    the air fryer's window glows while golden fries hop out of it with a wisp of steam (2026-12-09)
+//    the air fryer's window glows while golden fries hop out of it with a wisp of steam,
+//    the juicer drips juice from its spout while citrus slices hop out of the top (2026-12-09)
 
 import { useEffect, useRef, useState } from "react";
 import type { CatalogItem } from "./catalog";
@@ -21,6 +22,7 @@ type Beat = { key: string; word: string; ink: [number, number, number] };
 const BEATS: Beat[] = [
   { key: "vacuum", word: "بيت أنظف.", ink: [255, 255, 255] },
   { key: "fryer", word: "أكل أخف.", ink: [255, 255, 255] },
+  { key: "juicer", word: "عصير أطزج.", ink: [255, 255, 255] },
   { key: "rack", word: "غسيل أسرع.", ink: [26, 18, 12] },
   { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
 ];
@@ -67,6 +69,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
     const prods = [...sec.querySelectorAll<HTMLElement>(".hh-prod")];
     const bgs = [...sec.querySelectorAll<HTMLElement>(".hh-bg > i")];
     const words = [...sec.querySelectorAll<HTMLElement>(".hh-word")];
+    const dots = [...sec.querySelectorAll<HTMLElement>(".hh-dots > i")];
     const chip = sec.querySelector<HTMLElement>(".hh-chip");
     const cv = sec.querySelector<HTMLCanvasElement>(".hh-fx")!;
     const ctx = cv.getContext("2d");
@@ -174,6 +177,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
         if (bgs[i]) bgs[i].style.opacity = String(vis);
         if (words[i]) {
           words[i].style.setProperty("--w", String(vis));
+          dots[i]?.style.setProperty("--w", String(vis));
         }
         ink[0] += b.ink[0] * vis;
         ink[1] += b.ink[1] * vis;
@@ -210,6 +214,15 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             if (Math.random() < rate * 7) {
               // steam rising off the top
               bits.push({ x: ox + r.width * (0.25 + Math.random() * 0.5), y: oy + r.height * 0.08, vx: (Math.random() - 0.5) * 10, vy: -26 - Math.random() * 18, life: 0, max: 2.2, r: 10 + Math.random() * 10, kind: 7, rot: 0, vr: 0 });
+            }
+          }
+          if (b.key === "juicer") {
+            // juice drips from the spout (left side of the photo), orange and lemon slices hop out of the top
+            if (Math.random() < rate * 16) bits.push({ x: ox + r.width * 0.07, y: oy + r.height * 0.55, vx: -6 + Math.random() * 4, vy: 10, life: 0, max: 1.2, r: 2.2 + Math.random() * 1.6, kind: 8, rot: 0, vr: 0 });
+            if (Math.random() < rate * 6) {
+              const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.8;
+              const sp = 140 + Math.random() * 120;
+              bits.push({ x: ox + r.width * 0.47, y: oy + r.height * 0.03, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 1.6, r: 6 + Math.random() * 4, kind: Math.random() < 0.5 ? 3 : 9, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 6 });
             }
           }
           if (b.key === "salad" && Math.random() < rate * 14) {
@@ -282,6 +295,28 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             ctx.quadraticCurveTo(s, 0, 0, s);
             ctx.quadraticCurveTo(-s, 0, 0, -s * 1.6);
             ctx.fill();
+          } else if (t.kind === 8) {
+            // a drop of juice
+            ctx.globalAlpha = 1 - smooth(0.7, 1, lf);
+            ctx.fillStyle = "#ff9a1f";
+            ctx.beginPath();
+            ctx.moveTo(0, -t.r * 1.8);
+            ctx.quadraticCurveTo(t.r, 0, 0, t.r);
+            ctx.quadraticCurveTo(-t.r, 0, 0, -t.r * 1.8);
+            ctx.fill();
+          } else if (t.kind === 9) {
+            // a lemon slice
+            ctx.globalAlpha = 1 - smooth(0.6, 1, lf);
+            ctx.rotate(t.rot);
+            ctx.scale(1, Math.abs(Math.cos(t.rot * 1.3)) * 0.85 + 0.15);
+            ctx.fillStyle = "#f2d33a";
+            ctx.beginPath();
+            ctx.arc(0, 0, t.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#fff3a8";
+            ctx.beginPath();
+            ctx.arc(0, 0, t.r * 0.68, 0, Math.PI * 2);
+            ctx.fill();
           } else if (t.kind === 6) {
             // a golden fry
             ctx.globalAlpha = 1 - smooth(0.6, 1, lf);
@@ -348,7 +383,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
   const canBuy = cur.open && !cur.soldOut;
 
   return (
-    <section ref={root} className={`hh${live ? " is-live" : ""}`} style={{ "--n": n } as React.CSSProperties} aria-labelledby="hh-title">
+    <section ref={root} className={`hh${live ? " is-live" : ""}${n >= 4 ? " hh-many" : ""}`} style={{ "--n": n } as React.CSSProperties} aria-labelledby="hh-title">
       <div className="hh-pin">
         <div className="hh-bg" aria-hidden>
           {beats.map((b, i) => (
@@ -365,7 +400,15 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
               </span>
             ))}
           </h1>
-          <p className="hh-sub" style={{ "--i": n } as React.CSSProperties}>
+          {/* many products (person 2026-12-09): one phrase at a time, rolling with the scroll, and a dot per product */}
+          {n >= 4 && (
+            <span className="hh-dots" aria-hidden>
+              {beats.map((b, i) => (
+                <i key={b.key} style={i === 0 ? ({ "--w": 1 } as React.CSSProperties) : undefined} />
+              ))}
+            </span>
+          )}
+          <p className="hh-sub" style={{ "--i": n >= 4 ? 1 : n } as React.CSSProperties}>
             كل بيتك أسهل مع <span dir="ltr">Pro Max</span>
           </p>
         </div>
@@ -405,6 +448,8 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                     ))}
                     <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                   </>
+                ) : b.key === "juicer" ? (
+                  <img src="/product/juicer/cut-700.webp" alt="" width={334} height={656} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "fryer" ? (
                   <img src="/product/fryer/cut-700.webp" alt="" width={599} height={660} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : (

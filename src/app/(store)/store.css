@@ -4345,3 +4345,17 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .ss-steps.is-nav li > button { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 44px; padding: 6px 7px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ss-steps.is-nav .ss-num { width: 18px; height: 18px; font-size: .68rem; }
 @media (max-width: 420px) { .ss-steps.is-nav li { font-size: .72rem; } }
+
+/* ---- slow juicer page (person 2026-12-09) ---- */
+.ss-juicer { height: 300svh; }
+.hh-bg-juicer { background: radial-gradient(70% 50% at 50% 58%, #2f7d74, #12352f 58%, #070b0a); }
+.hh-prod-juicer > img { height: 88%; width: auto; }
+/* 4+ products (person 2026-12-09): one phrase at a time in one line, rolling with the scroll, plus a dot per product */
+.hh-many .hh-title { display: grid; font-size: clamp(1.9rem, 9vw, 3.6rem); }
+.hh-many .hh-word { grid-area: 1 / 1; justify-self: center; }
+.hh-many .hh-word > span { animation-delay: 0.35s; }
+.hh-many .hh-word::after { animation-delay: 0.15s; }
+.hh-many.is-live .hh-word > span { color: var(--accent); opacity: var(--w, 0); transform: translateY(calc((1 - var(--w, 0)) * 40%)); }
+.hh-many:not(.is-live) .hh-word:not(:first-child) { visibility: hidden; }
+.hh-dots { display: flex; gap: 6px; justify-content: center; margin: 4px 0 6px; animation: hh-fade 0.8s var(--ease) both; animation-delay: 0.5s; }
+.hh-dots > i { width: calc(7px + var(--w, 0) * 16px); height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--accent) calc(var(--w, 0) * 100%), color-mix(in srgb, var(--hh-ink, #fff) 35%, transparent)); }
