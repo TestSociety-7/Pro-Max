@@ -30,7 +30,7 @@ export default async function DriverHome() {
     waStatus: "unknown",
   });
   const open = mine.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
-  // finished orders older than 24 hours leave the driver's list (person 2026-12-09); open ones stay until delivered
+  // finished orders from before today (00:00 Israel time) leave the driver's list (person 2026-12-09); open ones stay until delivered
   const visibleSince = ordersVisibleSince(me.role);
   const done = mine.filter((o) => (o.status === "delivered" || o.status === "cancelled") && (!visibleSince || o.createdAt >= visibleSince));
   const toCollect = open.reduce((n, o) => n + o.totalCents, 0);

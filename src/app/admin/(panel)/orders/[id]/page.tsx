@@ -23,7 +23,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!Number.isInteger(n) || n < 1) notFound();
   const o = await getOrder(n);
   if (!o) notFound();
-  // non-developer accounts only see orders from the last 24 hours (person 2026-12-09)
+  // non-developer accounts only see today's orders, reset 00:00 Israel time (person 2026-12-09)
   const visibleSince = ordersVisibleSince(me.role);
   if (visibleSince && o.createdAt < visibleSince) redirect("/admin");
   const [rack, extras, events, staff, salad, settings] = await Promise.all([

@@ -30,7 +30,7 @@ export default async function OrdersPage({
   }>;
 }) {
   const me = await requirePerm("orders.view");
-  const visibleSince = ordersVisibleSince(me.role); // non-developer: last 24 hours only
+  const visibleSince = ordersVisibleSince(me.role); // non-developer: only today's orders (resets 00:00 Israel time)
   const manager = can(me, "reports.view");
   const sp = await searchParams;
   const status = isStatus(sp.status) ? sp.status : "all";
