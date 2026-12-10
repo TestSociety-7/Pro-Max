@@ -849,7 +849,10 @@ export async function listPushSubs(): Promise<{ endpoint: string; data: string; 
 
 // ---- live visitors -------------------------------------------------------
 
-export const PRESENCE_WINDOW_MS = 60_000;
+// "On the site now" = had the site open in the last 5 minutes (same idea as Vercel's "Online").
+export const PRESENCE_WINDOW_MS = 5 * 60_000;
+// "On the checkout" is stricter: the checkout was open at the last heartbeat (beats every 25s).
+export const CHECKOUT_WINDOW_MS = 90_000;
 
 /** A store visitor's heartbeat. Old rows are swept now and then so the table stays tiny. */
 export async function touchPresence(id: string, path: string) {
@@ -868,16 +871,13 @@ export async function leavePresence(id: string) {
 }
 
 export async function countLiveVisitors(): Promise<{ total: number; ordering: number }> {
+  const now = Date.now();
   const rows = await (await db()).query(
-    "SELECT path, COUNT(*) AS n FROM presence WHERE last_seen >= ? GROUP BY path",
-    [Date.now() - PRESENCE_WINDOW_MS],
+    `SELECT COUNT(*) AS total,
+            SUM(CASE WHEN path = 'order' AND last_seen >= ? THEN 1 ELSE 0 END) AS ordering
+       FROM presence WHERE last_seen >= ?`,
+    [now - CHECKOUT_WINDOW_MS, now - PRESENCE_WINDOW_MS],
   );
-  let total = 0;
-  let ordering = 0;
-  for (const r of rows) {
-    const n = Number(r.n) || 0;
-    total += n;
-    if (r.path === "order") ordering += n;
-  }
-  return { total, ordering };
+  const r = rows[0] ?? {};
+  return { total: Number(r.total) || 0, ordering: Number(r.ordering) || 0 };
 }

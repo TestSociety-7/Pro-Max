@@ -26,8 +26,9 @@ export async function POST(req: Request) {
   try {
     if (body.bye === true) await leavePresence(id);
     else await touchPresence(id, path);
-  } catch {
-    /* presence is best-effort */
+  } catch (err) {
+    // best-effort, but leave a trace in the logs so a broken counter can be spotted
+    console.error("presence failed", String((err as Error)?.message ?? err).slice(0, 200));
   }
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }

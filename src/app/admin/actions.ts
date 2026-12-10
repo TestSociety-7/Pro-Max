@@ -343,7 +343,8 @@ export async function liveVisitors(): Promise<{ total: number; ordering: number 
   await requirePerm("reports.view");
   try {
     return await countLiveVisitors();
-  } catch {
+  } catch (err) {
+    console.error("liveVisitors failed", String((err as Error)?.message ?? err).slice(0, 200));
     return { total: 0, ordering: 0 };
   }
 }

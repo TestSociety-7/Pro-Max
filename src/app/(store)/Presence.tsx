@@ -59,16 +59,21 @@ export function Presence() {
     const io = order ? new IntersectionObserver(check, { threshold: [0, 0.2, 0.5] }) : null;
     if (order) io?.observe(order);
     const t = setInterval(() => document.visibilityState === "visible" && send(), BEAT_MS);
-    const onVis = () => (document.visibilityState === "visible" ? send() : send(true));
+    // Switching apps or locking the phone only pauses the beats (the visitor drops off the
+    // count after a few minutes); "bye" is sent only when the page is really left.
+    const onVis = () => document.visibilityState === "visible" && send();
     const onHide = () => send(true);
+    const onShow = (e: PageTransitionEvent) => e.persisted && send();
     document.addEventListener("visibilitychange", onVis);
     addEventListener("pagehide", onHide);
+    addEventListener("pageshow", onShow);
     return () => {
       clearInterval(t);
       io?.disconnect();
       mo.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       removeEventListener("pagehide", onHide);
+      removeEventListener("pageshow", onShow);
     };
   }, []);
   return null;
