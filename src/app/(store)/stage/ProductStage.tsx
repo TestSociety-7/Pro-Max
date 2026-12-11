@@ -12,8 +12,9 @@ const CUTS: Record<string, { src: string; srcHi: string; aspect: number }> = {
 // single units (owner's photos, background removed): the vacuum cleaner, the air fryer, the slow juicer and the electric cooker
 const SINGLES = {
   vacuum: { key: "red", src: "/product/vacuum/cut-700.webp", srcHi: "/product/vacuum/cut-1400.webp", aspect: 322 / 1273, w: 177, h: 700 },
-  fryer: { key: "steel", src: "/product/fryer/cut-700.webp", srcHi: "/product/fryer/cut-1400.webp", aspect: 599 / 660, w: 599, h: 660 },
-  cooker: { key: "black", src: "/product/cooker/cut-700.webp", srcHi: "/product/cooker/cut-1400.webp", aspect: 803 / 491, w: 803, h: 491 },
+  fryer: { key: "steel", src: "/product/fryer/turn/700/t00.webp", srcHi: "/product/fryer/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
+  // first picture of its 360° turn rendered in Blender (the live stage swaps the pictures as it turns)
+  cooker: { key: "black", src: "/product/cooker/turn/700/t00.webp", srcHi: "/product/cooker/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
   juicer: { key: "silver", src: "/product/juicer/cut-700.webp", srcHi: "/product/juicer/cut-1400.webp", aspect: 334 / 656, w: 334, h: 656 },
   mincer: { key: "steel", src: "/product/mincer/cut-700.webp", srcHi: "/product/mincer/cut-1400.webp", aspect: 630 / 402, w: 630, h: 402 },
   // the gas hob: first picture of its 360° turn rendered in Blender (the live stage swaps the pictures as it turns)

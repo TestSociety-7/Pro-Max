@@ -323,64 +323,20 @@ export function VacuumClean({ accent }: { accent: string }) {
 }
 
 /** The air fryer: touch screen, basket out and fries in, hot air, golden fries, then its 18 programs. */
-export function FryerCook({ accent }: { accent: string }) {
-  const ok = useCan3D();
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<ScrollHandle | null>(null);
-  const [live, setLive] = useState(false);
-  const [p, setP] = useState(0);
-
-  useEffect(() => {
-    if (!ok || !stage.current || !canvas.current) return;
-    let gone = false;
-    const el = stage.current;
-    const cv = canvas.current;
-    import("./scroll3d")
-      .then(({ createFryerScene }) => createFryerScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
-      .then((h) => {
-        if (gone) h.dispose();
-        else handle.current = h;
-      })
-      .catch((e) => console.warn("3D fryer scene unavailable", e));
-    return () => {
-      gone = true;
-      handle.current?.dispose();
-      handle.current = null;
-    };
-  }, [ok, accent]);
-
-  useScrollProgress(
-    section,
-    (v) => {
-      handle.current?.setProgress(v);
-      setP(Math.round(v * 50) / 50);
-    },
-    ok,
-  );
-
-  if (!ok) return null;
+export function FryerCook(_: { accent: string }) {
   return (
-    <section ref={section} className="ss ss-fryer" aria-label="شاهد المقلى يطبخ">
-      <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${p >= 0.84 ? " is-tap" : ""}`}>
-          <canvas ref={canvas} aria-hidden="true" />
-        </div>
-        <Steps
-          p={p}
-          section={section}
-          steps={[
-            { at: 0, go: 0.1, text: "شاشة لمس" },
-            { at: 0.18, go: 0.45, text: "حضّر أكلتك" },
-            { at: 0.56, go: 0.72, text: "طبخ صحي" },
-            { at: 0.82, go: 1, text: "18 برنامج" },
-          ]}
-        />
-        <p className={`ss-pick${p >= 0.88 && live ? " is-on" : ""}`}>المس أي برنامج</p>
-        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
-      </div>
-    </section>
+    <FrameStory
+      dir="fryer"
+      count={60}
+      label="شاهد المقلى يطبخ"
+      className="ss-fryer"
+      steps={[
+        { at: 0, go: 0.1, text: "شاشة لمس" },
+        { at: 0.18, go: 0.45, text: "حضّر أكلتك" },
+        { at: 0.56, go: 0.72, text: "طبخ صحي" },
+        { at: 0.82, go: 1, text: "18 برنامج" },
+      ]}
+    />
   );
 }
 
@@ -461,65 +417,22 @@ export function JuicerPress({ accent }: { accent: string }) {
   );
 }
 
-/** The electric cooker: the glass glows red, heat rises with 3200W, a pan sizzles, then a shine on the clean glass. */
-export function CookerHeat({ accent }: { accent: string }) {
-  const ok = useCan3D();
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<ScrollHandle | null>(null);
-  const [live, setLive] = useState(false);
-  const [p, setP] = useState(0);
-
-  useEffect(() => {
-    if (!ok || !stage.current || !canvas.current) return;
-    let gone = false;
-    const el = stage.current;
-    const cv = canvas.current;
-    import("./scroll3d")
-      .then(({ createCookerScene }) => createCookerScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
-      .then((h) => {
-        if (gone) h.dispose();
-        else handle.current = h;
-      })
-      .catch((e) => console.warn("3D cooker scene unavailable", e));
-    return () => {
-      gone = true;
-      handle.current?.dispose();
-      handle.current = null;
-    };
-  }, [ok, accent]);
-
-  useScrollProgress(
-    section,
-    (v) => {
-      handle.current?.setProgress(v);
-      setP(Math.round(v * 50) / 50);
-    },
-    ok,
-  );
-
-  if (!ok) return null;
+/** The electric cooker (Blender frames, person 2026-12-11): a low cinematic pass over the glass, it rises
+ *  while the zone glows red and 3200 lights, a steel pot comes down, then the controls and the knob. */
+export function CookerHeat(_: { accent: string }) {
   return (
-    <section ref={section} className="ss ss-cooker" aria-label="شاهد الغاز الكهربائي">
-      <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${p >= 0.84 ? " is-tap" : ""}`}>
-          <canvas ref={canvas} aria-hidden="true" />
-        </div>
-        <Steps
-          p={p}
-          section={section}
-          steps={[
-            { at: 0, go: 0.2, text: "زجاج حراري" },
-            { at: 0.28, go: 0.42, text: "قوة 3200 واط" },
-            { at: 0.56, go: 0.74, text: "اطبخ بسهولة" },
-            { at: 0.86, go: 1, text: "سهل التنظيف" },
-          ]}
-        />
-        <p className={`ss-pick${p >= 0.9 && live ? " is-on" : ""}`}>المس الغاز للتشغيل والإطفاء</p>
-        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
-      </div>
-    </section>
+    <FrameStory
+      dir="cooker"
+      count={60}
+      label="شاهد الغاز الكهربائي"
+      className="ss-cooker"
+      steps={[
+        { at: 0, go: 0.2, text: "زجاج حراري" },
+        { at: 0.28, go: 0.42, text: "قوة 3200 واط" },
+        { at: 0.56, go: 0.74, text: "اطبخ بسهولة" },
+        { at: 0.86, go: 1, text: "سهل التنظيف" },
+      ]}
+    />
   );
 }
 
@@ -622,8 +535,10 @@ export function MincerGrind({ accent }: { accent: string }) {
 /** The gas hob (person 2026-12-11): photo-real frames rendered in Blender, scrubbed by scroll:
  *  the knobs turn and the burners light one by one, close-up of a brass burner, the cast-iron
  *  supports, then the flames go out. */
-export const HOB_STORY_FRAMES = 51;
-export function HobFlame({ accent: _accent }: { accent: string }) {
+type Step = { at: number; text: string; go?: number };
+/** A cinematic scroll story made of frames rendered in Blender (public/product/<dir>/story/<size>/sNN.webp). */
+function FrameStory({ dir, count, label, className, steps }: { dir: string; count: number; label: string; className: string; steps: Step[] }) {
+  const HOB_STORY_FRAMES = count;
   const ok = useCan3D();
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -683,7 +598,7 @@ export function HobFlame({ accent: _accent }: { accent: string }) {
         }
         draw();
       };
-      img.src = `/product/hob/story/${big}/s${String(n).padStart(2, "0")}.webp`;
+      img.src = `/product/${dir}/story/${big}/s${String(n).padStart(2, "0")}.webp`;
       return img;
     });
     };
@@ -717,7 +632,7 @@ export function HobFlame({ accent: _accent }: { accent: string }) {
 
   if (!ok) return null;
   return (
-    <section ref={section} className="ss ss-hob" aria-label="شاهد الغاز">
+    <section ref={section} className={`ss ${className}`} aria-label={label}>
       <div className="ss-sticky">
         <div ref={stage} className={`ss-stage${live ? " is-live" : ""}`}>
           <canvas ref={canvas} aria-hidden="true" />
@@ -725,15 +640,27 @@ export function HobFlame({ accent: _accent }: { accent: string }) {
         <Steps
           p={p}
           section={section}
-          steps={[
-            { at: 0, go: 0.2, text: "4 عيون بلهبة زرقاء" },
-            { at: 0.26, go: 0.46, text: "رؤوس نحاسية" },
-            { at: 0.48, go: 0.66, text: "مقاعد حديد صب" },
-            { at: 0.84, go: 1, text: "4 حساسات أمان" },
-          ]}
+          steps={steps}
         />
         <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
       </div>
     </section>
+  );
+}
+
+export function HobFlame(_: { accent: string }) {
+  return (
+    <FrameStory
+      dir="hob"
+      count={51}
+      label="شاهد الغاز"
+      className="ss-hob"
+      steps={[
+        { at: 0, go: 0.2, text: "4 عيون بلهبة زرقاء" },
+        { at: 0.26, go: 0.46, text: "رؤوس نحاسية" },
+        { at: 0.48, go: 0.66, text: "مقاعد حديد صب" },
+        { at: 0.84, go: 1, text: "4 حساسات أمان" },
+      ]}
+    />
   );
 }

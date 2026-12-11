@@ -67,6 +67,13 @@ type Opts = {
 
 const TAU = Math.PI * 2;
 
+/** Products shown as a 360° turn rendered in Blender (36 pictures per size), with a soft floor glow. */
+const TURNS: Partial<Record<NonNullable<Opts["kind"]>, { dir: string; glow: string }>> = {
+  hob: { dir: "hob", glow: "rgba(60,120,255,0.22)" },
+  cooker: { dir: "cooker", glow: "rgba(255,60,30,0.22)" },
+  fryer: { dir: "fryer", glow: "rgba(255,150,60,0.2)" },
+};
+
 // Colour pour: the new colour runs down over the product from the top, with a
 // wavy, dripping edge and a bright wet line, instead of an instant swap.
 const POUR_VERT = /* glsl */ `
@@ -151,7 +158,8 @@ function bladeShape(kind: number): Shape {
 export async function createStage(o: Opts): Promise<StageHandle> {
   const { canvas, container } = o;
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // phones: a lighter pixel ratio keeps the page smooth (person 2026-12-11: no lag)
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 600 ? 1.5 : 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -242,7 +250,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   const MINCE = o.kind === "mincer";
   const HOB = o.kind === "hob";
   const R = VAC || FRY || JUICE || COOK || MINCE || HOB ? 0 : 1.18;
-  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : COOK ? 2.35 : MINCE ? 2.55 : HOB ? 3.3 : 3.05;
+  const H = VAC ? 4.3 : FRY ? 3.9 : JUICE ? 3.9 : COOK ? 3.8 : MINCE ? 2.55 : HOB ? 3.3 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -367,11 +375,11 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   }
 
   // ---- air fryer: warm air rises out of it in a widening spiral, crispy fries drift around
-  const heat = FRY
+  const heat = FRY && !TURNS.fryer
     ? new InstancedMesh(new SphereGeometry(0.032, 8, 6), new MeshBasicMaterial({ color: new Color(0xffa046), toneMapped: false, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false }), 80)
     : null;
   const heatSeeds = Array.from({ length: 80 }, (_, i) => ({ ph: (i / 80) * TAU * 3, off: Math.random(), sp: MathUtils.randFloat(0.1, 0.17), s: MathUtils.randFloat(0.5, 1.3) }));
-  if (FRY) {
+  if (FRY && !TURNS.fryer) {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
     scene.add(heat!);
@@ -424,11 +432,11 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   }
 
   // ---- electric cooker: red embers float up off the glass, a hot red halo glows under it
-  const embers = COOK
+  const embers = COOK && !TURNS.cooker
     ? new InstancedMesh(new SphereGeometry(0.03, 8, 6), new MeshBasicMaterial({ color: new Color(0xff4a1f), toneMapped: false, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }), 70)
     : null;
   const emberSeeds = Array.from({ length: 70 }, () => ({ x: MathUtils.randFloatSpread(2.6), z: MathUtils.randFloatSpread(1.4), off: Math.random(), sp: MathUtils.randFloat(0.12, 0.25), s: MathUtils.randFloat(0.5, 1.4), w: Math.random() * TAU }));
-  if (COOK) {
+  if (COOK && !TURNS.cooker) {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
     scene.add(embers!);
@@ -440,13 +448,14 @@ export async function createStage(o: Opts): Promise<StageHandle> {
 
   // ---- gas hob (person 2026-12-11): a real-looking 360° turn rendered in Blender (36 pictures);
   //      the picture on the card follows the turntable, so dragging turns the hob
+  const TURN = o.kind ? TURNS[o.kind] : undefined;
   const hobFrames: Texture[] = [];
-  if (HOB) {
+  if (TURN) {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
     const size = Math.min(window.innerWidth, window.innerHeight) < 600 ? "700" : "1000";
     for (let i = 0; i < 36; i++) {
-      const tx = loader.load(`/product/hob/turn/${size}/t${String(i).padStart(2, "0")}.webp`, () => {
+      const tx = loader.load(`/product/${TURN.dir}/turn/${size}/t${String(i).padStart(2, "0")}.webp`, () => {
         tx.colorSpace = SRGBColorSpace;
         tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
         tx.userData.ok = true;
@@ -454,7 +463,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       tx.colorSpace = SRGBColorSpace;
       hobFrames.push(tx);
     }
-    const glow = new Mesh(new PlaneGeometry(5.5, 5.5), new MeshBasicMaterial({ map: radialTexture("rgba(60,120,255,0.22)", "rgba(40,90,255,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    const glow = new Mesh(new PlaneGeometry(5.5, 5.5), new MeshBasicMaterial({ map: radialTexture(TURN.glow, "rgba(0,0,0,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending }));
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = 0.44;
     scene.add(glow);
@@ -652,7 +661,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.55 : MINCE ? 1.6 : HOB ? 1.75 : 1.75) + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.75 : MINCE ? 1.6 : HOB ? 1.75 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -744,7 +753,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     }
 
     // gas hob: show the picture for the turntable's angle (the card itself always faces the camera)
-    if (HOB && products[0]) {
+    if (TURN && products[0]) {
       const n = hobFrames.length;
       let k = Math.round(((-tableAngle / TAU) % 1) * n);
       k = ((k % n) + n) % n;

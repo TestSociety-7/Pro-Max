@@ -623,6 +623,7 @@ export const BUILTIN_MINCER: CustomProduct = {
  * admin edits stay, and now gets its own 3D like the other built-ins. 1000 ₪ including delivery.
  */
 export const HOB_ID = "pc5fb56";
+const himg = (n: string, w: number): ProductImage => ({ full: `/product/hob/${n}-1122.webp`, thumb: `/product/hob/${n}-720.webp`, w, h: 1672 });
 export const BUILTIN_HOB: CustomProduct = {
   id: HOB_ID,
   enabled: true,
@@ -633,10 +634,20 @@ export const BUILTIN_HOB: CustomProduct = {
   badge: "",
   availability: "in_stock",
   maxPerOrder: 3,
-  intro: "غاز اربع عيون لهبه زرقاء\r\nمقاعد حديد صب\r\nرؤوس نحاسيه",
+  intro: "غاز 4 عيون بتصميم عصري يضيف لمسة فخامة لمطبخك، بجودة وأمان بأعلى المواصفات.",
   featuresTitle: "المميزات:",
-  features: ["مكفول لمده سنتين", "اربع حساسات أمان يكشف تسريب الغاز", "لوحه زجاجيه"],
-  images: [{ full: "/product/hob/photo-1122.webp", thumb: "/product/hob/photo-720.webp", w: 1122, h: 1995 }],
+  features: [
+    "سطح زجاج مط حراري عالي المقاومة للحرارة والكسر",
+    "أربعة رؤوس من النحاس الأصلي 100%",
+    "أربعة حساسات أمان، حساس مستقل لكل رأس يقطع الغاز عند انطفاء الشعلة",
+    "مساكب حديد ثقيلة ومتينة، وزن كل مسكب 1.5 كيلوغرام",
+    "شعلة قوية وتوزيع ممتاز للحرارة",
+    "إشعال ذاتي بواسطة البطارية",
+    "سهل التنظيف والاستخدام",
+    "مرفق معه كامل الملحقات: ساعة غاز، نربيج غاز، بطارية",
+    "كفالة لمدة 3 سنوات",
+  ],
+  images: [himg("pan", 941), himg("pots", 940), himg("cook", 941)],
 };
 
 /** Built-in products shown with their cut-out photo (no background) on cards, cart and orders. */
@@ -663,7 +674,10 @@ export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
   const juice = pull(BUILTIN_JUICER);
   const cooker = pull(BUILTIN_COOKER);
   const mincer = pull(BUILTIN_MINCER);
-  const hob = pull(BUILTIN_HOB);
+  // gas hob (person 2026-12-11): their full text and the 3 new photos replace the text and old photos
+  // saved from the admin form; name, price and the rest still come from the admin entry
+  const h = pull(BUILTIN_HOB);
+  const hob = { ...h, intro: BUILTIN_HOB.intro, featuresTitle: BUILTIN_HOB.featuresTitle, features: BUILTIN_HOB.features, images: BUILTIN_HOB.images };
   return [vac, fry, juice, cooker, mincer, hob, ...list];
 }
 
