@@ -618,3 +618,65 @@ export function MincerGrind({ accent }: { accent: string }) {
     </section>
   );
 }
+
+/** The gas hob (person 2026-12-11): burners light one by one, close-up of a brass burner, a pot and a pan cook, then light any burner with a tap. */
+export function HobFlame({ accent }: { accent: string }) {
+  const ok = useCan3D();
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<ScrollHandle | null>(null);
+  const [live, setLive] = useState(false);
+  const [p, setP] = useState(0);
+
+  useEffect(() => {
+    if (!ok || !stage.current || !canvas.current) return;
+    let gone = false;
+    const el = stage.current;
+    const cv = canvas.current;
+    import("./scroll3d")
+      .then(({ createHobScene }) => createHobScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
+      .then((h) => {
+        if (gone) h.dispose();
+        else handle.current = h;
+      })
+      .catch((e) => console.warn("3D gas hob scene unavailable", e));
+    return () => {
+      gone = true;
+      handle.current?.dispose();
+      handle.current = null;
+    };
+  }, [ok, accent]);
+
+  useScrollProgress(
+    section,
+    (v) => {
+      handle.current?.setProgress(v);
+      setP(Math.round(v * 50) / 50);
+    },
+    ok,
+  );
+
+  if (!ok) return null;
+  return (
+    <section ref={section} className="ss ss-hob" aria-label="شاهد الغاز">
+      <div className="ss-sticky">
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${p >= 0.9 ? " is-tap" : ""}`}>
+          <canvas ref={canvas} aria-hidden="true" />
+        </div>
+        <Steps
+          p={p}
+          section={section}
+          steps={[
+            { at: 0, go: 0.22, text: "4 عيون بلهبة زرقاء" },
+            { at: 0.27, go: 0.46, text: "رؤوس نحاسية" },
+            { at: 0.5, go: 0.76, text: "مقاعد حديد صب" },
+            { at: 0.84, go: 1, text: "4 حساسات أمان" },
+          ]}
+        />
+        <p className={`ss-pick${p >= 0.9 && live ? " is-on" : ""}`}>المس أي عين للتشغيل والإطفاء</p>
+        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
+      </div>
+    </section>
+  );
+}

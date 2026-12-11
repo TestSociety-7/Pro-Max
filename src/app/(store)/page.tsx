@@ -2,7 +2,7 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
-import { COOKER_ID, MINCER_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
+import { COOKER_ID, MINCER_ID, HOB_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogItem } from "./catalog";
@@ -11,7 +11,7 @@ import { OrderForm } from "./OrderForm";
 import { RevealController, StickyOrder } from "./client";
 import { ZoomStage } from "./ZoomStage";
 import { ProductStage } from "./stage/ProductStage";
-import { CookerHeat, MincerGrind, FryerCook, JuicerPress, RackUnfold, SaladCut, VacuumClean } from "./stage/ScrollScenes";
+import { CookerHeat, HobFlame, MincerGrind, FryerCook, JuicerPress, RackUnfold, SaladCut, VacuumClean } from "./stage/ScrollScenes";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
 import { ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
@@ -155,7 +155,8 @@ export default async function Home() {
   const isJuice = (id: string) => id === JUICER_ID;
   const isCook = (id: string) => id === COOKER_ID;
   const isMince = (id: string) => id === MINCER_ID;
-  const STAGE_KIND = { [VACUUM_ID]: "vacuum", [FRYER_ID]: "fryer", [JUICER_ID]: "juicer", [COOKER_ID]: "cooker", [MINCER_ID]: "mincer" } as const;
+  const isHob = (id: string) => id === HOB_ID;
+  const STAGE_KIND = { [VACUUM_ID]: "vacuum", [FRYER_ID]: "fryer", [JUICER_ID]: "juicer", [COOKER_ID]: "cooker", [MINCER_ID]: "mincer", [HOB_ID]: "hob" } as const;
   const TAB_LABEL: Record<string, string> = { [VACUUM_ID]: "المكنسة", [FRYER_ID]: "المقلى", [JUICER_ID]: "العصارة", [COOKER_ID]: "الغاز", [MINCER_ID]: "المفرمة" };
   // built-ins with a cut-out photo (vacuum, air fryer) come before the rack and the salad maker
   const isCut = (id: string) => !!CUT_PHOTOS[id];
@@ -241,7 +242,7 @@ export default async function Home() {
             extraViews.map((v) => [
               v.x.id,
               <>
-                <section className={isVac(v.x.id) ? "hero hero-vacuum" : isFry(v.x.id) ? "hero hero-vacuum hero-fryer" : isJuice(v.x.id) ? "hero hero-vacuum hero-juicer" : isCook(v.x.id) ? "hero hero-vacuum hero-cooker" : isMince(v.x.id) ? "hero hero-vacuum hero-mincer" : "hero hero-rack"} aria-labelledby={`x-hero-${v.x.id}`}>
+                <section className={isVac(v.x.id) ? "hero hero-vacuum" : isFry(v.x.id) ? "hero hero-vacuum hero-fryer" : isJuice(v.x.id) ? "hero hero-vacuum hero-juicer" : isCook(v.x.id) ? "hero hero-vacuum hero-cooker" : isMince(v.x.id) ? "hero hero-vacuum hero-mincer" : isHob(v.x.id) ? "hero hero-vacuum hero-hob" : "hero hero-rack"} aria-labelledby={`x-hero-${v.x.id}`}>
                   <div className="hero-stage">
                     {isCut(v.x.id) ? (
                       <ProductStage kind={STAGE_KIND[v.x.id as keyof typeof STAGE_KIND]} colors={[]} accent={accent} name={v.x.name} />
@@ -288,6 +289,7 @@ export default async function Home() {
                 {isJuice(v.x.id) && <JuicerPress accent={accent} />}
                 {isCook(v.x.id) && <CookerHeat accent={accent} />}
                 {isMince(v.x.id) && <MincerGrind accent={accent} />}
+                {isHob(v.x.id) && <HobFlame accent={accent} />}
                 <ExtraSection id={v.x.id} name={v.x.name} features={v.x.features} photos={v.photos} />
                 {isVac(v.x.id) && (
                   <section className="gallery salad-videos vac-video" aria-labelledby="vac-video-title">

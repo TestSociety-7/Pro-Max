@@ -25,9 +25,13 @@ const BEATS: Beat[] = [
   { key: "juicer", word: "عصير طازج.", ink: [255, 255, 255] },
   { key: "cooker", word: "طبخ أسهل.", ink: [255, 255, 255] },
   { key: "mincer", word: "كبة بالبيت.", ink: [255, 255, 255] },
+  { key: "pc5fb56", word: "لهبة زرقاء.", ink: [255, 255, 255] },
   { key: "rack", word: "غسيل أسرع.", ink: [26, 18, 12] },
   { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
 ];
+
+// the gas hob's four burners in its picture (fractions of width, height)
+const HOB_FIRES: [number, number][] = [[0.21, 0.36], [0.66, 0.17], [0.25, 0.62], [0.76, 0.33]];
 
 // the vacuum's own tools turn around it (person 2026-12-07); cut from the owner's studio photo
 const PARTS = [
@@ -234,6 +238,13 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             Object.assign(cookGlow, { on: true, x: ox + r.width * 0.41, y: oy + r.height * 0.38, w: r.width * 0.3, a: vis * (0.85 + Math.sin(time * 3) * 0.12) });
             if (Math.random() < rate * 18) bits.push({ x: ox + r.width * (0.2 + Math.random() * 0.42), y: oy + r.height * 0.36, vx: (Math.random() - 0.5) * 14, vy: -40 - Math.random() * 40, life: 0, max: 1.6, r: 1.5 + Math.random() * 2, kind: 10, rot: 0, vr: 0 });
           }
+          if (b.key === "pc5fb56") {
+            // the gas hob: little blue flames rise off its four burners
+            if (Math.random() < rate * 22) {
+              const [fx, fy] = HOB_FIRES[(Math.random() * 4) | 0];
+              bits.push({ x: ox + r.width * (fx + (Math.random() - 0.5) * 0.08), y: oy + r.height * fy, vx: (Math.random() - 0.5) * 12, vy: -45 - Math.random() * 40, life: 0, max: 1.3, r: 1.5 + Math.random() * 2, kind: 13, rot: 0, vr: 0 });
+            }
+          }
           if (b.key === "mincer") {
             // mince strands curl out of the plate (left of the photo) and fall; meat cubes hop into the top
             if (Math.random() < rate * 20) bits.push({ x: ox + r.width * 0.02, y: oy + r.height * (0.36 + Math.random() * 0.1), vx: -30 - Math.random() * 40, vy: 10, life: 0, max: 1.3, r: 3 + Math.random() * 2, kind: 11, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 5 });
@@ -303,7 +314,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             t.vx *= 0.96;
             t.vy *= 0.96;
             if (dist < 8) t.life = t.max;
-          } else if (t.kind === 1 || t.kind === 7 || t.kind === 10) {
+          } else if (t.kind === 1 || t.kind === 7 || t.kind === 10 || t.kind === 13) {
             t.vy -= 6 * dt;
           } else {
             t.vy += 420 * dt;
@@ -327,6 +338,15 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
             ctx.moveTo(0, -s * 1.6);
             ctx.quadraticCurveTo(s, 0, 0, s);
             ctx.quadraticCurveTo(-s, 0, 0, -s * 1.6);
+            ctx.fill();
+          } else if (t.kind === 13) {
+            // a blue flame spark off the gas hob
+            ctx.globalAlpha = Math.sin(lf * Math.PI) * 0.95;
+            ctx.fillStyle = "#5b9bff";
+            ctx.shadowColor = "#2a6bff";
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(0, 0, t.r, 0, Math.PI * 2);
             ctx.fill();
           } else if (t.kind === 10) {
             // an ember
@@ -509,6 +529,8 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                     ))}
                     <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                   </>
+                ) : b.key === "pc5fb56" ? (
+                  <img src="/product/hob/cut-700.webp" alt="" width={700} height={431} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "mincer" ? (
                   <img src="/product/mincer/cut-700.webp" alt="" width={630} height={402} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "cooker" ? (

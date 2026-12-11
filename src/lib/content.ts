@@ -617,6 +617,28 @@ export const BUILTIN_MINCER: CustomProduct = {
   images: [mimg("meat"), mimg("kibbeh"), mimg("kofta"), mimg("bulgur"), mimg("chicken")],
 };
 
+/**
+ * The 4-burner built-in gas hob (person 2026-12-11). The person first added it from the admin
+ * («إضافة منتج», id pc5fb56); it keeps that id so its stored name, price, text, photos and any
+ * admin edits stay, and now gets its own 3D like the other built-ins. 1000 ₪ including delivery.
+ */
+export const HOB_ID = "pc5fb56";
+export const BUILTIN_HOB: CustomProduct = {
+  id: HOB_ID,
+  enabled: true,
+  name: "غاز للمطبخ",
+  whatsappTitle: "",
+  price: 1000,
+  includesDelivery: true,
+  badge: "",
+  availability: "in_stock",
+  maxPerOrder: 3,
+  intro: "غاز اربع عيون لهبه زرقاء\r\nمقاعد حديد صب\r\nرؤوس نحاسيه",
+  featuresTitle: "المميزات:",
+  features: ["مكفول لمده سنتين", "اربع حساسات أمان يكشف تسريب الغاز", "لوحه زجاجيه"],
+  images: [{ full: "/product/hob/photo-1122.webp", thumb: "/product/hob/photo-720.webp", w: 1122, h: 1995 }],
+};
+
 /** Built-in products shown with their cut-out photo (no background) on cards, cart and orders. */
 export const CUT_PHOTOS: Record<string, string> = {
   [VACUUM_ID]: "/product/vacuum/cut-700.webp",
@@ -624,6 +646,7 @@ export const CUT_PHOTOS: Record<string, string> = {
   [JUICER_ID]: "/product/juicer/cut-700.webp",
   [COOKER_ID]: "/product/cooker/cut-700.webp",
   [MINCER_ID]: "/product/mincer/cut-700.webp",
+  [HOB_ID]: "/product/hob/cut-700.webp",
 };
 
 /** The stored list, with the built-in vacuum, air fryer and slow juicer first when the admin has not saved them yet. */
@@ -640,7 +663,8 @@ export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
   const juice = pull(BUILTIN_JUICER);
   const cooker = pull(BUILTIN_COOKER);
   const mincer = pull(BUILTIN_MINCER);
-  return [vac, fry, juice, cooker, mincer, ...list];
+  const hob = pull(BUILTIN_HOB);
+  return [vac, fry, juice, cooker, mincer, hob, ...list];
 }
 
 export function customOrderable(p: CustomProduct, s: StoreSettings): boolean {
