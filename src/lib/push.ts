@@ -1,7 +1,7 @@
 import "server-only";
 import * as webpush from "web-push";
 import { deletePushSub, getVapidKeys, listPushSubs } from "./db";
-import { listCustomerSubs, listStaff, removeCustomerSubByEndpoint } from "./ops";
+import { listAllCustomerSubs, listCustomerSubs, listStaff, removeCustomerSubByEndpoint } from "./ops";
 import { permsFor } from "./roles";
 import { SITE_URL } from "./site";
 
@@ -52,14 +52,28 @@ async function sendAll(subs: { endpoint: string; data: string }[], payload: Payl
  * New-order alerts: every device of an account that may see all orders
  * (the main login, owners, developers, employees allowed to view orders). Never throws.
  */
-export async function notifyAdmins(payload: Payload): Promise<PushResult> {
+export async function notifyAdmins(payload: Payload, skipCustomerDevices = false): Promise<PushResult> {
   try {
+    // a broadcast already reached phones that are also customer devices; don't alert them twice
+    const skip = skipCustomerDevices ? new Set((await listAllCustomerSubs()).map((s) => s.endpoint)) : null;
     const [subs, staff] = await Promise.all([listPushSubs(), listStaff().catch(() => [])]);
     const allowed = new Set(staff.filter((u) => u.active && permsFor(u.role, u.perms).includes("orders.view")).map((u) => String(u.id)));
-    return await sendAll(subs.filter((s) => s.userId === "" || allowed.has(s.userId)), payload, deletePushSub);
+    return await sendAll(subs.filter((s) => (s.userId === "" || allowed.has(s.userId)) && !skip?.has(s.endpoint)), payload, deletePushSub);
   } catch (err) {
     console.warn("notifyAdmins failed", err);
     return { devices: 0, sent: 0, removed: 0, failed: 0 };
+  }
+}
+
+/** How many admin-panel devices get new-order alerts (minus phones that are also customer devices). */
+export async function countAdminDevices(): Promise<number> {
+  try {
+    const [subs, staff, cust] = await Promise.all([listPushSubs(), listStaff().catch(() => []), listAllCustomerSubs()]);
+    const allowed = new Set(staff.filter((u) => u.active && permsFor(u.role, u.perms).includes("orders.view")).map((u) => String(u.id)));
+    const skip = new Set(cust.map((s) => s.endpoint));
+    return new Set(subs.filter((s) => (s.userId === "" || allowed.has(s.userId)) && !skip.has(s.endpoint)).map((s) => s.endpoint)).size;
+  } catch {
+    return 0;
   }
 }
 
@@ -80,6 +94,16 @@ export async function notifyCustomer(orderId: number, payload: Payload): Promise
     return await sendAll(await listCustomerSubs(orderId), payload, removeCustomerSubByEndpoint);
   } catch (err) {
     console.warn("notifyCustomer failed", err);
+    return { devices: 0, sent: 0, removed: 0, failed: 0 };
+  }
+}
+
+/** Developer broadcast: every customer device that allowed notifications. Never throws. */
+export async function notifyAllCustomers(payload: Payload): Promise<PushResult> {
+  try {
+    return await sendAll(await listAllCustomerSubs(), payload, removeCustomerSubByEndpoint);
+  } catch (err) {
+    console.warn("notifyAllCustomers failed", err);
     return { devices: 0, sent: 0, removed: 0, failed: 0 };
   }
 }

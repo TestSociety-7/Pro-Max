@@ -377,6 +377,17 @@ export async function listCustomerSubs(orderId: number): Promise<{ endpoint: str
   return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data) }));
 }
 
+/** Every customer device that allowed notifications (one row per device), for the developer's broadcast. */
+export async function listAllCustomerSubs(): Promise<{ endpoint: string; data: string }[]> {
+  const rows = await (await db()).query("SELECT endpoint, data FROM customer_push_subs");
+  return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data) }));
+}
+
+export async function countCustomerDevices(): Promise<number> {
+  const rows = await (await db()).query("SELECT COUNT(*) AS n FROM customer_push_subs");
+  return Number(rows[0]?.n ?? 0);
+}
+
 export async function removeCustomerSubByEndpoint(endpoint: string) {
   await (await db()).query("DELETE FROM customer_push_subs WHERE endpoint = ?", [endpoint]);
 }
