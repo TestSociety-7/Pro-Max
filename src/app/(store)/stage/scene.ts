@@ -72,6 +72,11 @@ const TURNS: Partial<Record<NonNullable<Opts["kind"]>, { dir: string; glow: stri
   hob: { dir: "hob", glow: "rgba(60,120,255,0.22)" },
   cooker: { dir: "cooker", glow: "rgba(255,60,30,0.22)" },
   fryer: { dir: "fryer", glow: "rgba(255,150,60,0.2)" },
+  juicer: { dir: "juicer", glow: "rgba(255,140,30,0.2)" },
+  mincer: { dir: "mincer", glow: "rgba(255,90,80,0.18)" },
+  vacuum: { dir: "vacuum", glow: "rgba(255,40,40,0.18)" },
+  // the salad maker has one set per colour: salad/black, salad/beige
+  salad: { dir: "salad", glow: "rgba(255,120,40,0.16)" },
 };
 
 // Colour pour: the new colour runs down over the product from the top, with a
@@ -249,8 +254,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   const COOK = o.kind === "cooker";
   const MINCE = o.kind === "mincer";
   const HOB = o.kind === "hob";
-  const R = VAC || FRY || JUICE || COOK || MINCE || HOB ? 0 : 1.18;
-  const H = VAC ? 4.3 : FRY ? 3.9 : JUICE ? 3.9 : COOK ? 3.8 : MINCE ? 2.55 : HOB ? 3.3 : 3.05;
+  const SALAD_TURN = (!o.kind || o.kind === "salad") && !!TURNS.salad;
+  const R = VAC || FRY || JUICE || COOK || MINCE || HOB || SALAD_TURN ? 0 : 1.18;
+  const H = VAC ? 4.3 : FRY ? 3.9 : JUICE ? 4.4 : COOK ? 3.8 : MINCE ? 3.6 : HOB ? 3.3 : SALAD_TURN ? 4 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -366,9 +372,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   }
 
   // ---- vacuum: no discs or slices; a cyclone of light spirals down into the nozzle
-  const swirl = VAC ? new InstancedMesh(new SphereGeometry(0.035, 8, 6), new MeshBasicMaterial({ color: accent, toneMapped: false, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }), 70) : null;
+  const swirl = VAC && !TURNS.vacuum ? new InstancedMesh(new SphereGeometry(0.035, 8, 6), new MeshBasicMaterial({ color: accent, toneMapped: false, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }), 70) : null;
   const swirlSeeds = Array.from({ length: 70 }, (_, i) => ({ ph: (i / 70) * TAU * 5, off: Math.random(), sp: MathUtils.randFloat(0.12, 0.2), s: MathUtils.randFloat(0.5, 1.3) }));
-  if (VAC) {
+  if (VAC && swirl) {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
     scene.add(swirl!);
@@ -396,11 +402,11 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   }
 
   // ---- slow juicer: drops of juice circle it and fall back like a fountain, citrus slices drift around
-  const drops = JUICE
+  const drops = JUICE && !TURNS.juicer
     ? new InstancedMesh(new SphereGeometry(0.045, 10, 8), new MeshStandardMaterial({ color: 0xff9a1f, roughness: 0.15, metalness: 0, emissive: 0x7a3300, emissiveIntensity: 0.35, transparent: true, opacity: 0.92 }), 60)
     : null;
   const dropSeeds = Array.from({ length: 60 }, (_, i) => ({ ph: (i / 60) * TAU, off: Math.random(), sp: MathUtils.randFloat(0.18, 0.3), s: MathUtils.randFloat(0.5, 1.2), r: MathUtils.randFloat(1.1, 1.6) }));
-  if (JUICE) {
+  if (JUICE && !TURNS.juicer) {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
     scene.add(drops!);
@@ -448,20 +454,29 @@ export async function createStage(o: Opts): Promise<StageHandle> {
 
   // ---- gas hob (person 2026-12-11): a real-looking 360° turn rendered in Blender (36 pictures);
   //      the picture on the card follows the turntable, so dragging turns the hob
-  const TURN = o.kind ? TURNS[o.kind] : undefined;
-  const hobFrames: Texture[] = [];
+  const TURN = TURNS[o.kind ?? "salad"];
+  // one set of 36 pictures, or one per colour for the salad maker (the colour buttons swap the set)
+  const turnSets: Texture[][] = [];
+  let turnSet = 0;
+  let turnPrev = 0;
   if (TURN) {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
+    if (SALAD_TURN) products.slice(1).forEach((p) => (p.holder.visible = false));
     const size = Math.min(window.innerWidth, window.innerHeight) < 600 ? "700" : "1000";
-    for (let i = 0; i < 36; i++) {
-      const tx = loader.load(`/product/${TURN.dir}/turn/${size}/t${String(i).padStart(2, "0")}.webp`, () => {
+    const dirs = SALAD_TURN ? o.colors.map((c) => `${TURN.dir}/${c.key}`) : [TURN.dir];
+    for (const dir of dirs) {
+      const set: Texture[] = [];
+      for (let i = 0; i < 36; i++) {
+        const tx = loader.load(`/product/${dir}/turn/${size}/t${String(i).padStart(2, "0")}.webp`, () => {
+          tx.colorSpace = SRGBColorSpace;
+          tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
+          tx.userData.ok = true;
+        });
         tx.colorSpace = SRGBColorSpace;
-        tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        tx.userData.ok = true;
-      });
-      tx.colorSpace = SRGBColorSpace;
-      hobFrames.push(tx);
+        set.push(tx);
+      }
+      turnSets.push(set);
     }
     const glow = new Mesh(new PlaneGeometry(5.5, 5.5), new MeshBasicMaterial({ map: radialTexture(TURN.glow, "rgba(0,0,0,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending }));
     glow.rotation.x = -Math.PI / 2;
@@ -471,11 +486,11 @@ export async function createStage(o: Opts): Promise<StageHandle> {
 
   // ---- meat mincer: mince strands spiral in towards it like they are pulled into the grinder,
   //      meat cubes and bulgur grains drift around (its own move)
-  const mince = MINCE
+  const mince = MINCE && !TURNS.mincer
     ? new InstancedMesh(new CylinderGeometry(0.03, 0.03, 0.16, 8), new MeshStandardMaterial({ color: 0xc8505a, roughness: 0.6, metalness: 0, emissive: 0x3a0a0e, emissiveIntensity: 0.25 }), 90)
     : null;
   const minceSeeds = Array.from({ length: 90 }, (_, i) => ({ ph: (i / 90) * TAU * 4, off: Math.random(), sp: MathUtils.randFloat(0.1, 0.18), s: MathUtils.randFloat(0.6, 1.3), y: MathUtils.randFloat(0.2, 1), w: Math.random() * TAU }));
-  if (MINCE) {
+  if (MINCE && !TURNS.mincer) {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
     scene.add(mince!);
@@ -661,7 +676,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.75 : MINCE ? 1.6 : HOB ? 1.75 : 1.75) + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.75 : MINCE ? 1.75 : HOB ? 1.75 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -754,14 +769,21 @@ export async function createStage(o: Opts): Promise<StageHandle> {
 
     // gas hob: show the picture for the turntable's angle (the card itself always faces the camera)
     if (TURN && products[0]) {
-      const n = hobFrames.length;
+      const p0 = products[0];
+      const set = turnSets[turnSet];
+      const n = set.length;
       let k = Math.round(((-tableAngle / TAU) % 1) * n);
       k = ((k % n) + n) % n;
       // keep the last loaded picture until the next one is in
-      const tx = hobFrames[k];
-      if (tx.userData.ok) {
-        products[0].mat.uniforms.uFrom.value = tx;
-        products[0].mat.uniforms.uTo.value = tx;
+      const tx = set[k];
+      const fx = turnSets[turnPrev][k];
+      if (p0.pour < 1 && fx.userData.ok && tx.userData.ok) {
+        // colour change: the new colour pours over the same angle
+        p0.mat.uniforms.uFrom.value = fx;
+        p0.mat.uniforms.uTo.value = tx;
+      } else if (tx.userData.ok) {
+        p0.mat.uniforms.uFrom.value = tx;
+        p0.mat.uniforms.uTo.value = tx;
       }
     }
 
@@ -840,6 +862,17 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     focus(key) {
       const want = o.colors.findIndex((c) => c.key === key);
       if (want < 0) return;
+      if (SALAD_TURN) {
+        const p0 = products[0];
+        if (want !== turnSet) {
+          turnPrev = turnSet;
+          turnSet = want;
+          p0.from = turnPrev;
+          p0.show = want;
+          p0.pour = 0;
+        }
+        return;
+      }
       // the unit nearest the front gets the chosen colour poured over it; the
       // other unit takes the other colour the same way (no turntable spin)
       let nearest = products[0];

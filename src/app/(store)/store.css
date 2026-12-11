@@ -4395,3 +4395,7 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
   .app-bar { background: rgba(16, 13, 11, 0.96); }
   .hh-chip, .ss-heads-row, .zoom-btn { background: rgba(12, 10, 9, 0.9); }
 }
+
+/* rack hero: 360° turn rendered in Blender (pictures swap as it turns, drag to turn) */
+.rt-product.rt-turn { touch-action: pan-y; cursor: grab; bottom: 10%; height: 84%; left: 0; right: 0; }
+.rt-product.rt-turn img { animation: none; transition: none; filter: none; user-select: none; -webkit-user-drag: none; }

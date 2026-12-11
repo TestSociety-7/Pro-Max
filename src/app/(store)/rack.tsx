@@ -260,22 +260,49 @@ export function MiniProduct({ item, name, price, note, img, open, photo = false 
   );
 }
 
+const RACK_FRAMES = 36;
+const rackFrame = (set: "open" | "covered", size: number, i: number) =>
+  `/product/rack/${set === "open" ? "turn" : "turn-covered"}/${size}/t${String(i).padStart(2, "0")}.webp`;
+
 /**
- * Hero turntable for the rack, in the same spirit as the salad maker's stage:
- * the cut-out rack stands on a glowing platform, turns gently, and its thermal
- * cover lifts off and drops back on — so the customer sees it open and covered.
+ * Hero turntable for the rack: a 360° turn rendered in Blender (36 pictures per state), on the
+ * glowing platform. It turns slowly by itself, drag to turn it, and the cover comes on and off.
  */
 export function RackTurntable({ name }: { name: string }) {
   const tilt = useTilt<HTMLDivElement>();
   const [covered, setCovered] = useState(false);
+  const [frame, setFrame] = useState(0);
   const paused = useRef(false);
+  const drag = useRef<{ x: number; f: number } | null>(null);
+  const [size, setSize] = useState(700);
+  // until the turn pictures are published, show the rack photos
+  const [broken, setBroken] = useState(false);
 
   useEffect(() => {
+    const big = Math.min(innerWidth, innerHeight) >= 600 || devicePixelRatio * innerWidth > 1100;
+    const sz = big ? 1000 : 700;
+    setSize(sz);
+    // warm the cache so turning never waits for a picture
+    const keep: HTMLImageElement[] = [];
+    for (const set of ["open", "covered"] as const)
+      for (let i = 0; i < RACK_FRAMES; i++) {
+        const im = new Image();
+        im.decoding = "async";
+        im.src = rackFrame(set, sz, i);
+        keep.push(im);
+      }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => {
+    const spin = setInterval(() => {
+      if (!drag.current) setFrame((f) => (f + 1) % RACK_FRAMES);
+    }, 110);
+    const flip = setInterval(() => {
       if (!paused.current) setCovered((c) => !c);
-    }, 3600);
-    return () => clearInterval(t);
+    }, 6000);
+    return () => {
+      clearInterval(spin);
+      clearInterval(flip);
+      keep.length = 0;
+    };
   }, []);
 
   const choose = (c: boolean) => {
@@ -291,25 +318,29 @@ export function RackTurntable({ name }: { name: string }) {
           <span className="rt-ring" />
           <span className="rt-ring r2" />
         </div>
-        <div className={`rt-product${covered ? " is-covered" : ""}`}>
+        <div
+          className="rt-product rt-turn"
+          onPointerDown={(e) => {
+            drag.current = { x: e.clientX, f: frame };
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (!drag.current) return;
+            const d = Math.round((e.clientX - drag.current.x) / 9);
+            setFrame((((drag.current.f - d) % RACK_FRAMES) + RACK_FRAMES) % RACK_FRAMES);
+          }}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            className="rt-open"
-            src="/product/rack/cut-open-700.webp"
-            srcSet="/product/rack/cut-open-700.webp 1x, /product/rack/cut-open-1400.webp 2x"
-            alt={`${name} مفتوح`}
-            width={700}
-            height={449}
+            src={broken ? `/product/rack/cut-${covered ? "covered" : "open"}-700.webp` : rackFrame(covered ? "covered" : "open", size, frame)}
+            onError={() => setBroken(true)}
+            alt={covered ? `${name} مع الغطاء الحراري` : `${name} مفتوح`}
+            width={1000}
+            height={720}
+            draggable={false}
             fetchPriority="high"
-          />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="rt-cover"
-            src="/product/rack/cut-covered-700.webp"
-            srcSet="/product/rack/cut-covered-700.webp 1x, /product/rack/cut-covered-1400.webp 2x"
-            alt={`${name} مع الغطاء الحراري`}
-            width={700}
-            height={475}
           />
         </div>
       </div>

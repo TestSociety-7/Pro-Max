@@ -6,17 +6,18 @@ import type { StageHandle } from "./scene";
 
 // Cut-out photos of the two units (owner's photos, background removed).
 const CUTS: Record<string, { src: string; srcHi: string; aspect: number }> = {
-  black: { src: "/product/cut-black-700.webp", srcHi: "/product/cut-black.webp", aspect: 776 / 1400 },
-  beige: { src: "/product/cut-beige-700.webp", srcHi: "/product/cut-beige.webp", aspect: 809 / 1400 },
+  // first picture of each colour's 360° turn rendered in Blender (the live stage swaps the pictures as it turns)
+  black: { src: "/product/salad/black/turn/700/t00.webp", srcHi: "/product/salad/black/turn/1000/t00.webp", aspect: 1000 / 720 },
+  beige: { src: "/product/salad/beige/turn/700/t00.webp", srcHi: "/product/salad/beige/turn/1000/t00.webp", aspect: 1000 / 720 },
 };
 // single units (owner's photos, background removed): the vacuum cleaner, the air fryer, the slow juicer and the electric cooker
 const SINGLES = {
-  vacuum: { key: "red", src: "/product/vacuum/cut-700.webp", srcHi: "/product/vacuum/cut-1400.webp", aspect: 322 / 1273, w: 177, h: 700 },
+  vacuum: { key: "red", src: "/product/vacuum/turn/700/t00.webp", srcHi: "/product/vacuum/turn/1000/t00.webp", aspect: 560 / 1000, w: 392, h: 700 },
   fryer: { key: "steel", src: "/product/fryer/turn/700/t00.webp", srcHi: "/product/fryer/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
   // first picture of its 360° turn rendered in Blender (the live stage swaps the pictures as it turns)
   cooker: { key: "black", src: "/product/cooker/turn/700/t00.webp", srcHi: "/product/cooker/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
-  juicer: { key: "silver", src: "/product/juicer/cut-700.webp", srcHi: "/product/juicer/cut-1400.webp", aspect: 334 / 656, w: 334, h: 656 },
-  mincer: { key: "steel", src: "/product/mincer/cut-700.webp", srcHi: "/product/mincer/cut-1400.webp", aspect: 630 / 402, w: 630, h: 402 },
+  juicer: { key: "silver", src: "/product/juicer/turn/700/t00.webp", srcHi: "/product/juicer/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
+  mincer: { key: "steel", src: "/product/mincer/turn/700/t00.webp", srcHi: "/product/mincer/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
   // the gas hob: first picture of its 360° turn rendered in Blender (the live stage swaps the pictures as it turns)
   hob: { key: "black", src: "/product/hob/turn/700/t00.webp", srcHi: "/product/hob/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
 };
@@ -103,16 +104,29 @@ export function ProductStage({ colors, accent, name, kind = "salad" }: { colors:
       {one ? (
         <div className="stage-poster" aria-hidden={live}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="poster-front" src={one.src} alt={name} width={one.w} height={one.h} fetchPriority="high" />
+          <img
+            className="poster-front"
+            src={one.src}
+            alt={name}
+            width={one.w}
+            height={one.h}
+            fetchPriority="high"
+            // until a product's turn pictures are published, its photo cut-out stands in
+            onError={(e) => {
+              const im = e.currentTarget;
+              const cut = `/product/${kind}/cut-700.webp`;
+              if (!im.src.endsWith(cut)) im.src = cut;
+            }}
+          />
         </div>
       ) : (
       <div className="stage-poster" aria-hidden={live}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="poster-back" src={CUTS.beige.src} alt="" width={404} height={700} fetchPriority="high" />
+        <img className="poster-back" src="/product/cut-beige-700.webp" alt="" width={404} height={700} fetchPriority="high" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="poster-front"
-          src={CUTS.black.src}
+          src="/product/cut-black-700.webp"
           alt={`${name} باللونين الأسود والبيج`}
           width={388}
           height={700}

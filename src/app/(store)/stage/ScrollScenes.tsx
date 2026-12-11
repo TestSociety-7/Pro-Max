@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ScrollHandle } from "./scroll3d";
 
 function webglAvailable() {
   try {
@@ -85,240 +84,54 @@ function Steps({ steps, p, section }: { steps: { at: number; text: string; go?: 
   );
 }
 
-/** 41. The rack opens its arms, the cover comes down, then soft heat rises. */
-export function RackUnfold({ accent }: { accent: string }) {
-  const ok = useCan3D();
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<ScrollHandle | null>(null);
-  const [live, setLive] = useState(false);
-  const [p, setP] = useState(0);
-
-  useEffect(() => {
-    if (!ok || !stage.current || !canvas.current) return;
-    let gone = false;
-    const el = stage.current;
-    const cv = canvas.current;
-    import("./scroll3d")
-      .then(({ createRackScene }) => createRackScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
-      .then((h) => {
-        if (gone) h.dispose();
-        else handle.current = h;
-      })
-      .catch((e) => console.warn("3D rack scene unavailable", e));
-    return () => {
-      gone = true;
-      handle.current?.dispose();
-      handle.current = null;
-    };
-  }, [ok, accent]);
-
-  useScrollProgress(
-    section,
-    (v) => {
-      handle.current?.setProgress(v);
-      setP(Math.round(v * 50) / 50);
-    },
-    ok,
-  );
-
-  if (!ok) return null;
+/** 41. The rack (Blender frames): its arms open, the cover comes down, then the bars glow warm. */
+export function RackUnfold(_: { accent: string }) {
   return (
-    <section ref={section} className="ss ss-rack" aria-label="شاهد المنشر يفتح">
-      <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}`}>
-          <canvas ref={canvas} aria-hidden="true" />
-        </div>
-        <Steps
-          p={p}
-          steps={[
-            { at: 0, text: "يفتح أذرعه" },
-            { at: 0.46, text: "ينزل الغطاء" },
-            { at: 0.76, text: "حرارة تجفّف" },
-          ]}
-        />
-        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
-      </div>
-    </section>
+    <FrameStory
+      dir="rack"
+      count={40}
+      label="شاهد المنشر"
+      className="ss-rack"
+      steps={[
+        { at: 0, go: 0.2, text: "يفتح أذرعه" },
+        { at: 0.46, go: 0.55, text: "ينزل الغطاء" },
+        { at: 0.76, go: 0.9, text: "حرارة تجفّف" },
+      ]}
+    />
   );
 }
 
-const PHOTOS: Record<string, { src: string; aspect: number }> = {
-  black: { src: "/product/cut-black-700.webp", aspect: 388 / 700 },
-  beige: { src: "/product/cut-beige-700.webp", aspect: 404 / 700 },
-};
-
-/** 42 + 43. Vegetables go into the machine and fill the bowl; then the 7 discs orbit it. */
-export function SaladCut({ accent, color }: { accent: string; color: string }) {
-  const ok = useCan3D();
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<(ScrollHandle & { setColor(k: string): void }) | null>(null);
-  const [live, setLive] = useState(false);
-  const [p, setP] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [names, setNames] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (!ok || !stage.current || !canvas.current) return;
-    let gone = false;
-    const el = stage.current;
-    const cv = canvas.current;
-    import("./scroll3d")
-      .then(({ createSaladScene, DISCS }) => {
-        setNames(DISCS.map((d) => d.name));
-        return createSaladScene({
-          canvas: cv,
-          container: el,
-          accent,
-          photos: PHOTOS,
-          color,
-          onReady: () => !gone && setLive(true),
-          onPick: (i) => !gone && setPicked(i),
-        });
-      })
-      .then((h) => {
-        if (gone) h.dispose();
-        else handle.current = h;
-      })
-      .catch((e) => console.warn("3D salad scene unavailable", e));
-    const onColor = (e: Event) => handle.current?.setColor(String((e as CustomEvent).detail));
-    addEventListener("promax:color", onColor);
-    return () => {
-      gone = true;
-      removeEventListener("promax:color", onColor);
-      handle.current?.dispose();
-      handle.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ok, accent]);
-
-  useScrollProgress(
-    section,
-    (v) => {
-      handle.current?.setProgress(v);
-      setP(Math.round(v * 50) / 50);
-    },
-    ok,
-  );
-
-  if (!ok) return null;
+/** 42 + 43. The salad maker (Blender frames): vegetables go into the machine and slices fill the bowl. */
+export function SaladCut(_: { accent: string; color: string }) {
   return (
-    <section ref={section} className="ss ss-salad" aria-label="شاهد الماكنة تقطّع">
-      <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${p >= 0.7 ? " is-tap" : ""}`}>
-          <canvas ref={canvas} aria-hidden="true" />
-        </div>
-        <Steps
-          p={p}
-          steps={[
-            { at: 0, text: "الخضار تدخل" },
-            { at: 0.3, text: "شرائح في الصحن" },
-            { at: 0.7, text: "7 أقراص" },
-          ]}
-        />
-        <p className={`ss-pick${p >= 0.72 ? " is-on" : ""}`} aria-live="polite">
-          {picked !== null && names[picked] ? (
-            <>
-              <span className="ss-pick-dot" aria-hidden /> قرص {names[picked]}
-            </>
-          ) : (
-            "المس أي قرص"
-          )}
-        </p>
-        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
-      </div>
-    </section>
+    <FrameStory
+      dir="salad"
+      count={40}
+      label="شاهد ماكينة السلطة"
+      className="ss-salad"
+      steps={[
+        { at: 0, go: 0.15, text: "الخضار تدخل" },
+        { at: 0.3, go: 0.5, text: "شرائح في الصحن" },
+        { at: 0.7, go: 0.95, text: "7 أقراص" },
+      ]}
+    />
   );
 }
 
-/** The vacuum glides over the rug, crumbs fly up into the clear tank, then 2500W and its heads to try on. */
-export function VacuumClean({ accent }: { accent: string }) {
-  const ok = useCan3D();
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<(ScrollHandle & { pick(i: number): void }) | null>(null);
-  const [live, setLive] = useState(false);
-  const [p, setP] = useState(0);
-  const [head, setHead] = useState(0);
-  const [heads, setHeads] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (!ok || !stage.current || !canvas.current) return;
-    let gone = false;
-    const el = stage.current;
-    const cv = canvas.current;
-    import("./scroll3d")
-      .then(({ createVacuumScene, VAC_HEADS }) => {
-        setHeads(VAC_HEADS);
-        return createVacuumScene({
-          canvas: cv,
-          container: el,
-          accent,
-          onReady: () => !gone && setLive(true),
-          onPick: (i) => !gone && setHead(i),
-        });
-      })
-      .then((h) => {
-        if (gone) h.dispose();
-        else handle.current = h;
-      })
-      .catch((e) => console.warn("3D vacuum scene unavailable", e));
-    return () => {
-      gone = true;
-      handle.current?.dispose();
-      handle.current = null;
-    };
-  }, [ok, accent]);
-
-  useScrollProgress(
-    section,
-    (v) => {
-      handle.current?.setProgress(v);
-      setP(Math.round(v * 50) / 50);
-    },
-    ok,
-  );
-
-  if (!ok) return null;
-  const tryOn = p >= 0.78;
+/** The vacuum (Blender frames): the floor head sweeps up crumbs, dust spins in the clear tank, then its tools. */
+export function VacuumClean(_: { accent: string }) {
   return (
-    <section ref={section} className="ss ss-vacuum" aria-label="شاهد المكنسة تنظّف">
-      <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${tryOn ? " is-tap" : ""}`}>
-          <canvas ref={canvas} aria-hidden="true" />
-        </div>
-        <Steps
-          p={p}
-          steps={[
-            { at: 0, text: "تشفط الأوساخ" },
-            { at: 0.58, text: "خزان شفاف" },
-            { at: 0.76, text: "2500 واط + ملحقات" },
-          ]}
-        />
-        <div className={`ss-heads${tryOn && live ? " is-on" : ""}`} role="group" aria-label="جرّب الرؤوس على المكنسة">
-          <span className="ss-heads-hint">جرّب الرؤوس</span>
-          <div className="ss-heads-row">
-            {heads.map((n, i) => (
-              <button
-                key={n}
-                type="button"
-                className={`ss-head${head === i ? " is-on" : ""}`}
-                aria-pressed={head === i}
-                tabIndex={tryOn ? 0 : -1}
-                onClick={() => handle.current?.pick(i)}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
-      </div>
-    </section>
+    <FrameStory
+      dir="vacuum"
+      count={40}
+      label="شاهد المكنسة تنظّف"
+      className="ss-vacuum"
+      steps={[
+        { at: 0, go: 0.25, text: "تشفط الأوساخ" },
+        { at: 0.58, go: 0.7, text: "خزان شفاف" },
+        { at: 0.8, go: 1, text: "2500 واط + ملحقات" },
+      ]}
+    />
   );
 }
 
@@ -340,80 +153,21 @@ export function FryerCook(_: { accent: string }) {
   );
 }
 
-/** The slow juicer: fruit drops in, the screw turns slowly, juice pours into a glass, then pick a fruit. */
-export function JuicerPress({ accent }: { accent: string }) {
-  const ok = useCan3D();
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<(ScrollHandle & { pick(i: number): void }) | null>(null);
-  const [live, setLive] = useState(false);
-  const [p, setP] = useState(0);
-  const [fruit, setFruit] = useState(0);
-  const [fruits, setFruits] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (!ok || !stage.current || !canvas.current) return;
-    let gone = false;
-    const el = stage.current;
-    const cv = canvas.current;
-    import("./scroll3d")
-      .then(({ createJuicerScene, JUICE_FRUITS }) => {
-        setFruits(JUICE_FRUITS);
-        return createJuicerScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true), onPick: (i) => !gone && setFruit(i) });
-      })
-      .then((h) => {
-        if (gone) h.dispose();
-        else handle.current = h;
-      })
-      .catch((e) => console.warn("3D juicer scene unavailable", e));
-    return () => {
-      gone = true;
-      handle.current?.dispose();
-      handle.current = null;
-    };
-  }, [ok, accent]);
-
-  useScrollProgress(
-    section,
-    (v) => {
-      handle.current?.setProgress(v);
-      setP(Math.round(v * 50) / 50);
-    },
-    ok,
-  );
-
-  if (!ok) return null;
-  const tryOn = p >= 0.84;
+/** The slow juicer (Blender frames): switch on, fruit drops in, the screw turns, juice pours into a glass. */
+export function JuicerPress(_: { accent: string }) {
   return (
-    <section ref={section} className="ss ss-juicer" aria-label="شاهد العصارة تعصر">
-      <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${tryOn ? " is-tap" : ""}`}>
-          <canvas ref={canvas} aria-hidden="true" />
-        </div>
-        <Steps
-          p={p}
-          section={section}
-          steps={[
-            { at: 0, go: 0.22, text: "حط الفواكه" },
-            { at: 0.3, go: 0.46, text: "عصر بطيء" },
-            { at: 0.56, go: 0.76, text: "عصير طازج" },
-            { at: 0.82, go: 1, text: "اختر الفاكهة" },
-          ]}
-        />
-        <div className={`ss-heads ss-fruits${tryOn && live ? " is-on" : ""}`} role="group" aria-label="اختر الفاكهة">
-          <span className="ss-heads-hint">اختر الفاكهة</span>
-          <div className="ss-heads-row">
-            {fruits.map((n, i) => (
-              <button key={n} type="button" className={`ss-head${fruit === i ? " is-on" : ""}`} aria-pressed={fruit === i} tabIndex={tryOn ? 0 : -1} onClick={() => handle.current?.pick(i)}>
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
-      </div>
-    </section>
+    <FrameStory
+      dir="juicer"
+      count={60}
+      label="شاهد العصارة"
+      className="ss-juicer"
+      steps={[
+        { at: 0, go: 0.22, text: "حط الفواكه" },
+        { at: 0.3, go: 0.46, text: "عصر بطيء" },
+        { at: 0.56, go: 0.76, text: "عصير طازج" },
+        { at: 0.82, go: 1, text: "برتقال، ليمون، رمان" },
+      ]}
+    />
   );
 }
 
@@ -436,99 +190,21 @@ export function CookerHeat(_: { accent: string }) {
   );
 }
 
-/** The meat mincer: the motor starts (2000W), meat drops in and is pressed down, mince pours into a bowl, then pick the food and the plate. */
-export function MincerGrind({ accent }: { accent: string }) {
-  const ok = useCan3D();
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<(ScrollHandle & { pickFood(i: number): void; pickPlate(i: number): void }) | null>(null);
-  const [live, setLive] = useState(false);
-  const [p, setP] = useState(0);
-  const [food, setFood] = useState(0);
-  const [plate, setPlate] = useState(0);
-  const [names, setNames] = useState<{ foods: string[]; plates: string[] }>({ foods: [], plates: [] });
-
-  useEffect(() => {
-    if (!ok || !stage.current || !canvas.current) return;
-    let gone = false;
-    const el = stage.current;
-    const cv = canvas.current;
-    import("./scroll3d")
-      .then(({ createMincerScene, MINCE_FOODS, MINCE_PLATES }) => {
-        setNames({ foods: MINCE_FOODS, plates: MINCE_PLATES });
-        return createMincerScene({
-          canvas: cv,
-          container: el,
-          accent,
-          onReady: () => !gone && setLive(true),
-          onPick: (f, pl) => {
-            if (gone) return;
-            setFood(f);
-            setPlate(pl);
-          },
-        });
-      })
-      .then((h) => {
-        if (gone) h.dispose();
-        else handle.current = h;
-      })
-      .catch((e) => console.warn("3D mincer scene unavailable", e));
-    return () => {
-      gone = true;
-      handle.current?.dispose();
-      handle.current = null;
-    };
-  }, [ok, accent]);
-
-  useScrollProgress(
-    section,
-    (v) => {
-      handle.current?.setProgress(v);
-      setP(Math.round(v * 50) / 50);
-    },
-    ok,
-  );
-
-  if (!ok) return null;
-  const tryOn = p >= 0.84;
-  // before the customer picks, the plate in use follows the story (coarse, then fine)
-  const shownPlate = p >= 0.68 || plate ? plate || (p >= 0.68 ? 1 : 0) : 0;
+/** The meat mincer (Blender frames): the motor starts, meat is pressed down, mince pours into a dish. */
+export function MincerGrind(_: { accent: string }) {
   return (
-    <section ref={section} className="ss ss-mincer" aria-label="شاهد المفرمة تفرم">
-      <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${tryOn ? " is-tap" : ""}`}>
-          <canvas ref={canvas} aria-hidden="true" />
-        </div>
-        <Steps
-          p={p}
-          section={section}
-          steps={[
-            { at: 0, go: 0.2, text: "قوة 2000 واط" },
-            { at: 0.28, go: 0.46, text: "حط اللحمة" },
-            { at: 0.5, go: 0.72, text: "ناعم أو خشن" },
-            { at: 0.82, go: 1, text: "لحمة، برغل، كبة" },
-          ]}
-        />
-        <div className={`ss-heads ss-fruits ss-mince${tryOn && live ? " is-on" : ""}`} role="group" aria-label="اختر">
-          <div className="ss-heads-row">
-            {names.foods.map((n, i) => (
-              <button key={n} type="button" className={`ss-head${food === i ? " is-on" : ""}`} aria-pressed={food === i} tabIndex={tryOn ? 0 : -1} onClick={() => handle.current?.pickFood(i)}>
-                {n}
-              </button>
-            ))}
-          </div>
-          <div className="ss-heads-row">
-            {names.plates.map((n, i) => (
-              <button key={n} type="button" className={`ss-head${shownPlate === i ? " is-on" : ""}`} aria-pressed={shownPlate === i} tabIndex={tryOn ? 0 : -1} onClick={() => handle.current?.pickPlate(i)}>
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-        <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
-      </div>
-    </section>
+    <FrameStory
+      dir="mincer"
+      count={40}
+      label="شاهد المفرمة"
+      className="ss-mincer"
+      steps={[
+        { at: 0, go: 0.2, text: "قوة 2000 واط" },
+        { at: 0.28, go: 0.46, text: "حط اللحمة" },
+        { at: 0.5, go: 0.72, text: "ناعم أو خشن" },
+        { at: 0.82, go: 1, text: "لحمة، برغل، كبة" },
+      ]}
+    />
   );
 }
 
@@ -547,6 +223,7 @@ function FrameStory({ dir, count, label, className, steps }: { dir: string; coun
   const want = useRef(0);
   const shown = useRef(-1);
   const [live, setLive] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [p, setP] = useState(0);
 
   const draw = () => {
@@ -598,6 +275,8 @@ function FrameStory({ dir, count, label, className, steps }: { dir: string; coun
         }
         draw();
       };
+      // frames not published yet: leave this part out instead of an empty stage
+      if (n === 0) img.onerror = () => setMissing(true);
       img.src = `/product/${dir}/story/${big}/s${String(n).padStart(2, "0")}.webp`;
       return img;
     });
@@ -630,7 +309,7 @@ function FrameStory({ dir, count, label, className, steps }: { dir: string; coun
     ok,
   );
 
-  if (!ok) return null;
+  if (!ok || missing) return null;
   return (
     <section ref={section} className={`ss ${className}`} aria-label={label}>
       <div className="ss-sticky">
