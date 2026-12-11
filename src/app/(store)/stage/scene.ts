@@ -61,7 +61,7 @@ type Opts = {
   accent: string;
   /** salad maker (default), the vacuum (one tall unit, a swirl of light pulled down instead of discs)
    *  or the air fryer (hot air spiralling up out of it, crispy fries floating around) */
-  kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" | "mincer";
+  kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" | "mincer" | "hob";
   onReady(): void;
 };
 
@@ -240,8 +240,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   const JUICE = o.kind === "juicer";
   const COOK = o.kind === "cooker";
   const MINCE = o.kind === "mincer";
-  const R = VAC || FRY || JUICE || COOK || MINCE ? 0 : 1.18;
-  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : COOK ? 2.35 : MINCE ? 2.55 : 3.05;
+  const HOB = o.kind === "hob";
+  const R = VAC || FRY || JUICE || COOK || MINCE || HOB ? 0 : 1.18;
+  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : COOK ? 2.35 : MINCE ? 2.55 : HOB ? 3.3 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -437,6 +438,28 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     scene.add(halo);
   }
 
+  // ---- gas hob (person 2026-12-11): a real-looking 360° turn rendered in Blender (36 pictures);
+  //      the picture on the card follows the turntable, so dragging turns the hob
+  const hobFrames: Texture[] = [];
+  if (HOB) {
+    orbitGroup.visible = false;
+    for (const v of veg) v.mesh.visible = false;
+    const size = Math.min(window.innerWidth, window.innerHeight) < 600 ? "700" : "1000";
+    for (let i = 0; i < 36; i++) {
+      const tx = loader.load(`/product/hob/turn/${size}/t${String(i).padStart(2, "0")}.webp`, () => {
+        tx.colorSpace = SRGBColorSpace;
+        tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        tx.userData.ok = true;
+      });
+      tx.colorSpace = SRGBColorSpace;
+      hobFrames.push(tx);
+    }
+    const glow = new Mesh(new PlaneGeometry(5.5, 5.5), new MeshBasicMaterial({ map: radialTexture("rgba(60,120,255,0.22)", "rgba(40,90,255,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.44;
+    scene.add(glow);
+  }
+
   // ---- meat mincer: mince strands spiral in towards it like they are pulled into the grinder,
   //      meat cubes and bulgur grains drift around (its own move)
   const mince = MINCE
@@ -623,13 +646,13 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2.5);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2.5);
     const aspect = camera.aspect;
-    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : JUICE ? 0.88 : COOK ? 0.86 : MINCE ? 0.86 : 1);
+    const dist = (aspect < 0.8 ? 11.5 : 12.2) * (VAC ? 0.9 : FRY ? 0.82 : JUICE ? 0.88 : COOK ? 0.86 : MINCE ? 0.86 : HOB ? 0.86 : 1);
     camPos.set(
       Math.sin(t * 0.12) * 0.5 + pointer.x * 0.7,
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.55 : MINCE ? 1.6 : 1.75) + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.55 : MINCE ? 1.6 : HOB ? 1.75 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -718,6 +741,19 @@ export async function createStage(o: Opts): Promise<StageHandle> {
         embers.setMatrixAt(i, tmp.matrix);
       });
       embers.instanceMatrix.needsUpdate = true;
+    }
+
+    // gas hob: show the picture for the turntable's angle (the card itself always faces the camera)
+    if (HOB && products[0]) {
+      const n = hobFrames.length;
+      let k = Math.round(((-tableAngle / TAU) % 1) * n);
+      k = ((k % n) + n) % n;
+      // keep the last loaded picture until the next one is in
+      const tx = hobFrames[k];
+      if (tx.userData.ok) {
+        products[0].mat.uniforms.uFrom.value = tx;
+        products[0].mat.uniforms.uTo.value = tx;
+      }
     }
 
     // mincer: strands spiral in from wide to the machine and shrink, like being pulled into the grinder
