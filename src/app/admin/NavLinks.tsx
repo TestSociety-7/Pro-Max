@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IcBox, IcChart, IcGear, IcGift, IcGrid, IcOrders, IcStore, IcTruck, IcUsers, IcKey } from "./icons";
+import { IcBell, IcBox, IcChart, IcGear, IcGift, IcGrid, IcOrders, IcStore, IcTruck, IcUsers, IcKey } from "./icons";
 
-export type NavKey = "orders" | "driver" | "warehouse" | "delivery" | "customers" | "product" | "offers" | "accounts" | "reports" | "settings" | "more";
+export type NavKey = "orders" | "driver" | "warehouse" | "delivery" | "customers" | "product" | "offers" | "accounts" | "reports" | "notify" | "settings" | "more";
 
 const ALL: Record<NavKey, { href: string; label: string; Icon: () => React.JSX.Element; match: (p: string) => boolean }> = {
   orders: { href: "/admin", label: "الطلبات", Icon: IcOrders, match: (p) => p === "/admin" || p.startsWith("/admin/orders") },
@@ -16,6 +16,7 @@ const ALL: Record<NavKey, { href: string; label: string; Icon: () => React.JSX.E
   offers: { href: "/admin/offers", label: "العروض", Icon: IcGift, match: (p) => p.startsWith("/admin/offers") },
   accounts: { href: "/admin/accounts", label: "الحسابات", Icon: IcKey, match: (p) => p.startsWith("/admin/accounts") },
   reports: { href: "/admin/reports", label: "التقارير", Icon: IcChart, match: (p) => p.startsWith("/admin/reports") || p.startsWith("/admin/audit") },
+  notify: { href: "/admin/notify", label: "إرسال إشعار", Icon: IcBell, match: (p) => p.startsWith("/admin/notify") },
   settings: { href: "/admin/settings", label: "الإعدادات", Icon: IcGear, match: (p) => p.startsWith("/admin/settings") },
   more: { href: "/admin/more", label: "المزيد", Icon: IcGrid, match: (p) => p.startsWith("/admin/more") },
 };
