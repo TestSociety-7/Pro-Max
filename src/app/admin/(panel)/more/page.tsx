@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { can, requireStaff } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/roles";
 import { logout } from "../../actions";
-import { IcBox, IcChart, IcGift, IcGear, IcKey, IcLogout, IcShield, IcStore, IcUsers } from "../../icons";
+import { IcBell, IcBox, IcChart, IcGift, IcGear, IcKey, IcLogout, IcShield, IcStore, IcUsers } from "../../icons";
 
 export default async function MorePage() {
   const me = await requireStaff();
@@ -14,6 +14,7 @@ export default async function MorePage() {
     can(me, "customers.manage") && { href: "/admin/customers", label: "الزبائن", Icon: IcUsers },
     me.role === "developer" && { href: "/admin/accounts", label: "الحسابات", Icon: IcKey },
     me.role === "developer" && { href: "/admin/reports", label: "التقارير", Icon: IcChart }, // developer only (person 2026-12-09)
+    me.role === "developer" && { href: "/admin/notify", label: "إرسال إشعار", Icon: IcBell }, // developer only (person 2026-12-11)
     can(me, "audit.view") && { href: "/admin/audit", label: "سجل التدقيق", Icon: IcShield },
     can(me, "settings.manage") && { href: "/admin/settings", label: "الإعدادات", Icon: IcGear },
   ].filter(Boolean) as { href: string; label: string; Icon: () => React.JSX.Element }[];

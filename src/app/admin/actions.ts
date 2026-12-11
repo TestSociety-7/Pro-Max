@@ -62,7 +62,7 @@ import {
   MAX_PRODUCT_IMAGES,
 } from "@/lib/content";
 import { randomBytes } from "node:crypto";
-import { notifyUser, vapidPublicKey } from "@/lib/push";
+import { notifyAdmins, notifyAllCustomers, notifyUser, vapidPublicKey } from "@/lib/push";
 
 export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string> };
 
@@ -398,6 +398,29 @@ export async function sendTestPush(): Promise<string> {
   if (r.sent) return `تم الإرسال إلى ${r.sent} ${r.sent === 1 ? "جهاز" : "أجهزة"}.${r.failed ? ` تعذّر الإرسال إلى ${r.failed}.` : ""}`;
   if (r.removed) return "انتهت صلاحية تفعيل الإشعارات على جهازك. اضغط زر الجرس 🔔 مرة أخرى لتفعيلها.";
   return "تعذّر إرسال الإشعار الآن. حاول مرة أخرى بعد قليل.";
+}
+
+export type BroadcastResult = { ok: boolean; msg: string; sent?: number; removed?: number; failed?: number; admins?: number };
+
+/** Developer only: send the typed notification to every customer device that allowed notifications. */
+export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResult> {
+  const me = await requireStaff();
+  if (me.role !== "developer") return { ok: false, msg: "هذه الميزة للمطوّر فقط." };
+  const title = String(fd.get("title") ?? "").trim().slice(0, 60);
+  const body = String(fd.get("body") ?? "").trim().slice(0, 180);
+  const link = String(fd.get("url") ?? "/").trim();
+  const url = /^\/(\?p=[A-Za-z0-9_-]{1,40})?$/.test(link) ? link : "/";
+  if (!title) return { ok: false, msg: "اكتب عنوان الإشعار." };
+  if (!body) return { ok: false, msg: "اكتب نص الإشعار." };
+  const payload = { title, body, url, tag: `promo-${Date.now()}` };
+  const r = await notifyAllCustomers(payload);
+  // the person 2026-12-11: the admin accounts get the same notification too
+  const a = await notifyAdmins(payload, true);
+  await audit(await actorOf(me), "customers.broadcast", url, `${title} | ${body} | customers ${r.sent}/${r.devices} | admins ${a.sent}/${a.devices}`);
+  const adm = a.sent ? ` ووصل أيضاً إلى ${a.sent} ${a.sent === 1 ? "جهاز" : "أجهزة"} في لوحة التحكم.` : "";
+  if (!r.devices) return { ok: !!a.sent, msg: `لا يوجد زبائن فعّلوا الإشعارات بعد.${adm}`, sent: 0, admins: a.sent };
+  if (!r.sent) return { ok: false, msg: `تعذّر الإرسال إلى الزبائن الآن. حاول مرة أخرى بعد قليل.${adm}`, sent: 0, removed: r.removed, failed: r.failed, admins: a.sent };
+  return { ok: true, msg: `وصل الإشعار إلى ${r.sent} ${r.sent === 1 ? "زبون (جهاز)" : "أجهزة زبائن"}.${adm}`, sent: r.sent, removed: r.removed, failed: r.failed, admins: a.sent };
 }
 
 /** Admin → Offers: the rack + salad maker bundle. */
