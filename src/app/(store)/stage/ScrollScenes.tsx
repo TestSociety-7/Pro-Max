@@ -619,39 +619,97 @@ export function MincerGrind({ accent }: { accent: string }) {
   );
 }
 
-/** The gas hob (person 2026-12-11): burners light one by one, close-up of a brass burner, a pot and a pan cook, then light any burner with a tap. */
-export function HobFlame({ accent }: { accent: string }) {
+/** The gas hob (person 2026-12-11): photo-real frames rendered in Blender, scrubbed by scroll:
+ *  the knobs turn and the burners light one by one, close-up of a brass burner, the cast-iron
+ *  supports, then the flames go out. */
+export const HOB_STORY_FRAMES = 51;
+export function HobFlame({ accent: _accent }: { accent: string }) {
   const ok = useCan3D();
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<ScrollHandle | null>(null);
+  const frames = useRef<HTMLImageElement[]>([]);
+  const want = useRef(0);
+  const shown = useRef(-1);
   const [live, setLive] = useState(false);
   const [p, setP] = useState(0);
 
-  useEffect(() => {
-    if (!ok || !stage.current || !canvas.current) return;
-    let gone = false;
-    const el = stage.current;
+  const draw = () => {
     const cv = canvas.current;
-    import("./scroll3d")
-      .then(({ createHobScene }) => createHobScene({ canvas: cv, container: el, accent, onReady: () => !gone && setLive(true) }))
-      .then((h) => {
-        if (gone) h.dispose();
-        else handle.current = h;
-      })
-      .catch((e) => console.warn("3D gas hob scene unavailable", e));
-    return () => {
-      gone = true;
-      handle.current?.dispose();
-      handle.current = null;
+    const el = stage.current;
+    if (!cv || !el) return;
+    // the nearest frame that has loaded
+    let i = want.current;
+    for (let d = 0; d < HOB_STORY_FRAMES; d++) {
+      const a = frames.current[i - d];
+      if (a?.complete && a.naturalWidth) { i -= d; break; }
+      const b = frames.current[i + d];
+      if (b?.complete && b.naturalWidth) { i += d; break; }
+    }
+    const img = frames.current[i];
+    if (!img?.complete || !img.naturalWidth) return;
+    const w = el.clientWidth;
+    const h = el.clientHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      shown.current = -1;
+    }
+    if (shown.current === i) return;
+    shown.current = i;
+    const g = cv.getContext("2d")!;
+    g.clearRect(0, 0, cv.width, cv.height);
+    // fit the square frame in the stage, a little larger on phones
+    const s = Math.min(cv.width / img.naturalWidth, (cv.height * 0.8) / img.naturalHeight) * (w < 700 ? 1.08 : 1);
+    const dw = img.naturalWidth * s;
+    const dh = img.naturalHeight * s;
+    g.drawImage(img, (cv.width - dw) / 2, (cv.height - dh) / 2 + cv.height * 0.03, dw, dh);
+  };
+
+  useEffect(() => {
+    if (!ok || !section.current) return;
+    const big = window.innerWidth >= 700 ? "960" : "640";
+    let first = true;
+    // download the frames only when the customer comes near this part of the hob page
+    const load = () => {
+    frames.current = Array.from({ length: HOB_STORY_FRAMES }, (_, n) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        if (first) {
+          first = false;
+          setLive(true);
+        }
+        draw();
+      };
+      img.src = `/product/hob/story/${big}/s${String(n).padStart(2, "0")}.webp`;
+      return img;
+    });
     };
-  }, [ok, accent]);
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        load();
+      },
+      { rootMargin: "800px 0px" },
+    );
+    io.observe(section.current);
+    const onResize = () => draw();
+    window.addEventListener("resize", onResize);
+    return () => {
+      io.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ok]);
 
   useScrollProgress(
     section,
     (v) => {
-      handle.current?.setProgress(v);
+      want.current = Math.round(v * (HOB_STORY_FRAMES - 1));
+      draw();
       setP(Math.round(v * 50) / 50);
     },
     ok,
@@ -661,20 +719,19 @@ export function HobFlame({ accent }: { accent: string }) {
   return (
     <section ref={section} className="ss ss-hob" aria-label="شاهد الغاز">
       <div className="ss-sticky">
-        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}${p >= 0.9 ? " is-tap" : ""}`}>
+        <div ref={stage} className={`ss-stage${live ? " is-live" : ""}`}>
           <canvas ref={canvas} aria-hidden="true" />
         </div>
         <Steps
           p={p}
           section={section}
           steps={[
-            { at: 0, go: 0.22, text: "4 عيون بلهبة زرقاء" },
-            { at: 0.27, go: 0.46, text: "رؤوس نحاسية" },
-            { at: 0.5, go: 0.76, text: "مقاعد حديد صب" },
+            { at: 0, go: 0.2, text: "4 عيون بلهبة زرقاء" },
+            { at: 0.26, go: 0.46, text: "رؤوس نحاسية" },
+            { at: 0.48, go: 0.66, text: "مقاعد حديد صب" },
             { at: 0.84, go: 1, text: "4 حساسات أمان" },
           ]}
         />
-        <p className={`ss-pick${p >= 0.9 && live ? " is-on" : ""}`}>المس أي عين للتشغيل والإطفاء</p>
         <span className="ss-cue" aria-hidden style={{ opacity: p < 0.04 ? 1 : 0 }} />
       </div>
     </section>

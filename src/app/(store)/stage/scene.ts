@@ -44,7 +44,6 @@ import {
   WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { createHob } from "./hob3d";
 
 export type StageColor = { key: string; src: string; aspect: number };
 
@@ -243,7 +242,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
   const MINCE = o.kind === "mincer";
   const HOB = o.kind === "hob";
   const R = VAC || FRY || JUICE || COOK || MINCE || HOB ? 0 : 1.18;
-  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : COOK ? 2.35 : MINCE ? 2.55 : HOB ? 2.2 : 3.05;
+  const H = VAC ? 4.3 : FRY ? 3.1 : JUICE ? 3.9 : COOK ? 2.35 : MINCE ? 2.55 : HOB ? 3.3 : 3.05;
 
   const textures = await Promise.all(
     o.colors.map(
@@ -439,25 +438,23 @@ export async function createStage(o: Opts): Promise<StageHandle> {
     scene.add(halo);
   }
 
-  // ---- gas hob (person 2026-12-11): the real 3D model instead of a photo card, tilted towards the
-  //      camera, its four burners lit with blue flames; blue sparks drift up off it
-  const hob = HOB ? createHob() : null;
-  const hobTilt = new Group();
-  const sparks = HOB
-    ? new InstancedMesh(new SphereGeometry(0.025, 8, 6), new MeshBasicMaterial({ color: new Color(0x4d8dff), toneMapped: false, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false }), 60)
-    : null;
-  const sparkSeeds = Array.from({ length: 60 }, () => ({ x: MathUtils.randFloatSpread(3.4), z: MathUtils.randFloatSpread(1.2), off: Math.random(), sp: MathUtils.randFloat(0.1, 0.2), s: MathUtils.randFloat(0.5, 1.4), w: Math.random() * TAU }));
-  if (hob) {
+  // ---- gas hob (person 2026-12-11): a real-looking 360° turn rendered in Blender (36 pictures);
+  //      the picture on the card follows the turntable, so dragging turns the hob
+  const hobFrames: Texture[] = [];
+  if (HOB) {
     orbitGroup.visible = false;
     for (const v of veg) v.mesh.visible = false;
-    for (const p of products) p.card.visible = false;
-    hob.flame.fill(1);
-    hobTilt.add(hob.group);
-    hob.group.scale.setScalar(1.3);
-    hobTilt.rotation.x = 0.62;
-    hobTilt.position.set(0, 1.45, 0);
-    scene.add(hobTilt, sparks!);
-    const glow = new Mesh(new PlaneGeometry(5.5, 5.5), new MeshBasicMaterial({ map: radialTexture("rgba(60,120,255,0.35)", "rgba(40,90,255,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    const size = Math.min(window.innerWidth, window.innerHeight) < 600 ? "700" : "1000";
+    for (let i = 0; i < 36; i++) {
+      const tx = loader.load(`/product/hob/turn/${size}/t${String(i).padStart(2, "0")}.webp`, () => {
+        tx.colorSpace = SRGBColorSpace;
+        tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        tx.userData.ok = true;
+      });
+      tx.colorSpace = SRGBColorSpace;
+      hobFrames.push(tx);
+    }
+    const glow = new Mesh(new PlaneGeometry(5.5, 5.5), new MeshBasicMaterial({ map: radialTexture("rgba(60,120,255,0.22)", "rgba(40,90,255,0)"), transparent: true, depthWrite: false, blending: AdditiveBlending }));
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = 0.44;
     scene.add(glow);
@@ -655,7 +652,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       2.1 + scroll * 2.2 - pointer.y * 0.35,
       dist - scroll * 2.4,
     );
-    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.55 : MINCE ? 1.6 : HOB ? 1.45 : 1.75) + scroll * 0.6, 0);
+    lookAt.set(0, (VAC ? 2.25 : FRY ? 1.95 : JUICE ? 2.2 : COOK ? 1.55 : MINCE ? 1.6 : HOB ? 1.75 : 1.75) + scroll * 0.6, 0);
     // zoom: move towards the product at the front of the turntable
     zoom += (zoomT - zoom) * Math.min(1, dt * 6);
     if (zoom > 1.001) {
@@ -746,19 +743,17 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       embers.instanceMatrix.needsUpdate = true;
     }
 
-    // gas hob: it turns with the turntable (a gentle swing, so its top always faces you), flames flicker
-    if (hob) {
-      hobTilt.rotation.y = Math.sin(tableAngle) * 0.55;
-      hob.update(t);
-      sparkSeeds.forEach((q, i) => {
-        const k = (q.off + t * q.sp) % 1;
-        tmp.position.set(q.x + Math.sin(t * 1.3 + q.w) * 0.15 * k, 1.5 + k * 3.2, q.z);
-        tmp.rotation.set(0, 0, 0);
-        tmp.scale.setScalar(q.s * Math.sin(k * Math.PI) * 1.2);
-        tmp.updateMatrix();
-        sparks!.setMatrixAt(i, tmp.matrix);
-      });
-      sparks!.instanceMatrix.needsUpdate = true;
+    // gas hob: show the picture for the turntable's angle (the card itself always faces the camera)
+    if (HOB && products[0]) {
+      const n = hobFrames.length;
+      let k = Math.round(((-tableAngle / TAU) % 1) * n);
+      k = ((k % n) + n) % n;
+      // keep the last loaded picture until the next one is in
+      const tx = hobFrames[k];
+      if (tx.userData.ok) {
+        products[0].mat.uniforms.uFrom.value = tx;
+        products[0].mat.uniforms.uTo.value = tx;
+      }
     }
 
     // mincer: strands spiral in from wide to the machine and shrink, like being pulled into the grinder

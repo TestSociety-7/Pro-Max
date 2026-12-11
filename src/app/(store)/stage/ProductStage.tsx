@@ -16,8 +16,8 @@ const SINGLES = {
   cooker: { key: "black", src: "/product/cooker/cut-700.webp", srcHi: "/product/cooker/cut-1400.webp", aspect: 803 / 491, w: 803, h: 491 },
   juicer: { key: "silver", src: "/product/juicer/cut-700.webp", srcHi: "/product/juicer/cut-1400.webp", aspect: 334 / 656, w: 334, h: 656 },
   mincer: { key: "steel", src: "/product/mincer/cut-700.webp", srcHi: "/product/mincer/cut-1400.webp", aspect: 630 / 402, w: 630, h: 402 },
-  // the gas hob: a picture of its own 3D model (the live stage shows the real model)
-  hob: { key: "black", src: "/product/hob/cut-700.webp", srcHi: "/product/hob/cut-1400.webp", aspect: 700 / 431, w: 700, h: 431 },
+  // the gas hob: first picture of its 360° turn rendered in Blender (the live stage swaps the pictures as it turns)
+  hob: { key: "black", src: "/product/hob/turn/700/t00.webp", srcHi: "/product/hob/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
 };
 
 type Swatch = { key: string; label: string; available: boolean };

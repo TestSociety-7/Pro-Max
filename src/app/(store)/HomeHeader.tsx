@@ -31,7 +31,7 @@ const BEATS: Beat[] = [
 ];
 
 // the gas hob's four burners in its picture (fractions of width, height)
-const HOB_FIRES: [number, number][] = [[0.21, 0.36], [0.66, 0.17], [0.25, 0.62], [0.76, 0.33]];
+const HOB_FIRES: [number, number][] = [[0.19, 0.32], [0.64, 0.17], [0.21, 0.58], [0.74, 0.32]];
 
 // the vacuum's own tools turn around it (person 2026-12-07); cut from the owner's studio photo
 const PARTS = [
@@ -530,7 +530,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                     <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                   </>
                 ) : b.key === "pc5fb56" ? (
-                  <img src="/product/hob/cut-700.webp" alt="" width={700} height={431} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+                  <img src="/product/hob/cut-700.webp" alt="" width={700} height={434} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "mincer" ? (
                   <img src="/product/mincer/cut-700.webp" alt="" width={630} height={402} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                 ) : b.key === "cooker" ? (

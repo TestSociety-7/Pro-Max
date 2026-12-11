@@ -4383,7 +4383,6 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 
 /* ---- gas hob page (person 2026-12-11) ---- */
 .ss-hob { height: 320svh; }
-.ss-hob .ss-pick { bottom: auto; top: max(128px, calc(env(safe-area-inset-top) + 116px)); }
 .stage-hob .stage-poster img { height: auto; width: min(84%, 560px); }
 .hh-bg-pc5fb56 { background: radial-gradient(70% 50% at 50% 58%, #13234a, #0a0f1e 62%, #08090b); }
 .hh-prod-pc5fb56 > img { width: min(88%, 520px); height: auto; }
