@@ -4400,8 +4400,8 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .rt-product.rt-turn { touch-action: pan-y; cursor: grab; bottom: 10%; height: 84%; left: 0; right: 0; }
 .rt-product.rt-turn img { animation: none; transition: none; filter: none; user-select: none; -webkit-user-drag: none; }
 /* the new angle fades in on top while the last one stays until it is covered: no see-through moment */
-.rt-product.rt-turn img.rt-f { opacity: 0; z-index: 0; transition: opacity 0s linear 0.26s; }
-.rt-product.rt-turn img.rt-f.is-on { opacity: 1; z-index: 1; transition: opacity 0.24s linear; }
+.rt-product.rt-turn img.rt-f { opacity: 0; z-index: 0; transition: opacity 0s linear 0.14s; }
+.rt-product.rt-turn img.rt-f.is-on { opacity: 1; z-index: 1; transition: opacity 0.12s linear; }
 
 /* product heroes: 360° turn made of pictures (no live 3D) */
 .stage-frames { display: grid; align-content: center; }
@@ -4411,3 +4411,6 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .stage-frames .rt-product.turn-vacuum { bottom: 9%; height: 100%; }
 .stage-frames .stage-ui { pointer-events: none; }
 .stage-frames .stage-swatches { pointer-events: auto; }
+/* 360° turn (SpinCanvas): stacked angles, only the class moves */
+.rt-product.rt-turn .spin-box { position: absolute; inset: 0; touch-action: pan-y; cursor: grab; }
+.rt-product.rt-turn .spin-box:active { cursor: grabbing; }

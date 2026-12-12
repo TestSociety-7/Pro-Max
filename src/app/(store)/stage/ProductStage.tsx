@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { SpinCanvas } from "./SpinCanvas";
 import { selectColor } from "../client";
 
 // Cut-out photos of the two units (owner's photos, background removed).
@@ -23,7 +24,7 @@ const SINGLES = {
 
 type Swatch = { key: string; label: string; available: boolean };
 
-const TURN_FRAMES = 36;
+const TURN_FRAMES = 72;
 
 /**
  * Hero stage: a 360° turn rendered in Blender, shown as plain pictures (no live 3D, so phones
@@ -36,36 +37,19 @@ export function ProductStage({ colors, name, kind = "salad" }: { colors: Swatch[
   const vac = !!one;
   const sets = one ? [{ key: one.key, dir: kind }] : colors.filter((c) => CUTS[c.key]).map((c) => ({ key: c.key, dir: `salad/${c.key}` }));
   const [active, setActive] = useState(colors[0]?.key ?? sets[0]?.key ?? "black");
-  const [frame, setFrame] = useState(0);
   const [broken, setBroken] = useState(false);
-  const drag = useRef<{ x: number; f: number; moved: boolean } | null>(null);
-  const wrap = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (vac) return;
     const onColor = (e: Event) => setActive(String((e as CustomEvent).detail));
-    if (!vac) window.addEventListener("promax:color", onColor);
-    let spin: ReturnType<typeof setInterval> | undefined;
-    let seen = true;
-    const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
-    if (wrap.current) io.observe(wrap.current);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // slow turn, paused while the finger holds it or the stage is off screen
-      spin = setInterval(() => {
-        if (!drag.current && seen && !document.hidden) setFrame((f) => (f + 1) % TURN_FRAMES);
-      }, 240);
-    }
-    return () => {
-      window.removeEventListener("promax:color", onColor);
-      if (spin) clearInterval(spin);
-      io.disconnect();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    window.addEventListener("promax:color", onColor);
+    return () => window.removeEventListener("promax:color", onColor);
+  }, [vac]);
 
   const shown = sets.find((s) => s.key === active) ?? sets[0];
 
   return (
-    <div className={`stage stage-frames is-live${vac ? ` stage-vacuum stage-${kind}` : ""}`} ref={wrap}>
+    <div className={`stage stage-frames is-live${vac ? ` stage-vacuum stage-${kind}` : ""}`} >
       <div className="rt">
         <div className="rt-scene">
           <span className="rt-halo" aria-hidden />
@@ -73,44 +57,21 @@ export function ProductStage({ colors, name, kind = "salad" }: { colors: Swatch[
             <span className="rt-ring" />
             <span className="rt-ring r2" />
           </div>
-          <div
-            className={`rt-product rt-turn turn-${kind}`}
-            onPointerDown={(e) => {
-              drag.current = { x: e.clientX, f: frame, moved: false };
-              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              const d = drag.current;
-              if (!d) return;
-              const steps = Math.round((e.clientX - d.x) / 8);
-              if (steps) d.moved = true;
-              setFrame((((d.f - steps) % TURN_FRAMES) + TURN_FRAMES) % TURN_FRAMES);
-            }}
-            onPointerUp={() => (drag.current = null)}
-            onPointerCancel={() => (drag.current = null)}
-          >
+          <div className={`rt-product rt-turn turn-${kind}`}>
             {broken ? (
               // turn pictures missing: the photo cut-out stands in
               // eslint-disable-next-line @next/next/no-img-element
               <img src={one ? `/product/${kind}/cut-700.webp` : `/product/cut-${active}-700.webp`} alt={name} />
             ) : (
-              sets.map((set) =>
-                Array.from({ length: TURN_FRAMES }, (_, i) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={`${set.key}${i}`}
-                    className={`rt-f${set === shown && i === frame ? " is-on" : ""}`}
-                    src={`/product/${set.dir}/turn/700/t${String(i).padStart(2, "0")}.webp`}
-                    alt={set === shown && i === 0 ? name : ""}
-                    width={one ? one.w : 700}
-                    height={one ? one.h : 504}
-                    draggable={false}
-                    decoding="async"
-                    fetchPriority={i === 0 && set === shown ? "high" : "low"}
-                    onError={i === 0 ? () => setBroken(true) : undefined}
-                  />
-                )),
-              )
+              <SpinCanvas
+                sets={sets.map((set) => ({ key: set.key, src: (i: number) => `/product/${set.dir}/spin/t${String(i).padStart(2, "0")}.webp` }))}
+                active={shown.key}
+                frames={TURN_FRAMES}
+                w={one ? one.w : 700}
+                h={one ? one.h : 504}
+                alt={name}
+                onBroken={() => setBroken(true)}
+              />
             )}
           </div>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SpinCanvas } from "./stage/SpinCanvas";
 import { FeatureIcon } from "./FeatureIcon";
 import { flushSync } from "react-dom";
 import { useTilt } from "./offers";
@@ -260,9 +261,13 @@ export function MiniProduct({ item, name, price, note, img, open, photo = false 
   );
 }
 
-const RACK_FRAMES = 36;
-const rackFrame = (set: "open" | "covered", size: number, i: number) =>
-  `/product/rack/${set === "open" ? "turn" : "turn-covered"}/${size}/t${String(i).padStart(2, "0")}.webp`;
+const RACK_FRAMES = 72;
+const rackFrame = (set: "open" | "covered", i: number) =>
+  `/product/rack/${set === "open" ? "spin" : "spin-covered"}/t${String(i).padStart(2, "0")}.webp`;
+const RACK_SETS = [
+  { key: "open", src: (i: number) => rackFrame("open", i) },
+  { key: "covered", src: (i: number) => rackFrame("covered", i) },
+];
 
 /**
  * Hero turntable for the rack: a 360° turn rendered in Blender (36 pictures per state), on the
@@ -271,24 +276,16 @@ const rackFrame = (set: "open" | "covered", size: number, i: number) =>
 export function RackTurntable({ name }: { name: string }) {
   const tilt = useTilt<HTMLDivElement>();
   const [covered, setCovered] = useState(false);
-  const [frame, setFrame] = useState(0);
   const paused = useRef(false);
-  const drag = useRef<{ x: number; f: number } | null>(null);
-  // 700 px pictures for every screen: the rack hero is never wider than that
-  const size = 700;
   // until the turn pictures are published, show the rack photos
   const [broken, setBroken] = useState(false);
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const spin = setInterval(() => {
-      if (!drag.current) setFrame((f) => (f + 1) % RACK_FRAMES);
-    }, 240);
     const flip = setInterval(() => {
       if (!paused.current) setCovered((c) => !c);
     }, 6000);
     return () => {
-      clearInterval(spin);
       clearInterval(flip);
     };
   }, []);
@@ -306,20 +303,7 @@ export function RackTurntable({ name }: { name: string }) {
           <span className="rt-ring" />
           <span className="rt-ring r2" />
         </div>
-        <div
-          className="rt-product rt-turn"
-          onPointerDown={(e) => {
-            drag.current = { x: e.clientX, f: frame };
-            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (!drag.current) return;
-            const d = Math.round((e.clientX - drag.current.x) / 9);
-            setFrame((((drag.current.f - d) % RACK_FRAMES) + RACK_FRAMES) % RACK_FRAMES);
-          }}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
-        >
+        <div className="rt-product rt-turn">
           {broken ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -329,25 +313,15 @@ export function RackTurntable({ name }: { name: string }) {
               height={449}
             />
           ) : (
-            // every angle is in the page already decoded; turning only changes which one is visible
-            (["open", "covered"] as const).map((set) =>
-              Array.from({ length: RACK_FRAMES }, (_, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={`${set}${i}`}
-                  className={`rt-f${(set === "covered") === covered && i === frame ? " is-on" : ""}`}
-                  src={rackFrame(set, size, i)}
-                  alt={i === 0 && (set === "covered") === covered ? (covered ? `${name} مع الغطاء الحراري` : `${name} مفتوح`) : ""}
-                  width={1000}
-                  height={720}
-                  draggable={false}
-                  decoding="async"
-                  loading="eager"
-                  fetchPriority={i === 0 && set === "open" ? "high" : "low"}
-                  onError={i === 0 && set === "open" ? () => setBroken(true) : undefined}
-                />
-              )),
-            )
+            <SpinCanvas
+              sets={RACK_SETS}
+              active={covered ? "covered" : "open"}
+              frames={RACK_FRAMES}
+              w={700}
+              h={504}
+              alt={covered ? `${name} مع الغطاء الحراري` : `${name} مفتوح`}
+              onBroken={() => setBroken(true)}
+            />
           )}
         </div>
       </div>
