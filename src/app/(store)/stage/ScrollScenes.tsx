@@ -123,7 +123,7 @@ export function VacuumClean(_: { accent: string }) {
   return (
     <FrameStory
       dir="vacuum"
-      count={40}
+      count={60}
       label="شاهد المكنسة تنظّف"
       className="ss-vacuum"
       steps={[
