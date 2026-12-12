@@ -1,81 +1,125 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { SpinCanvas } from "./SpinCanvas";
+import { useEffect, useRef, useState } from "react";
 import { selectColor } from "../client";
+import type { StageHandle } from "./scene";
 
 // Cut-out photos of the two units (owner's photos, background removed).
 const CUTS: Record<string, { src: string; srcHi: string; aspect: number }> = {
-  // first picture of each colour's 360° turn rendered in Blender (the live stage swaps the pictures as it turns)
-  black: { src: "/product/salad/black/turn/700/t00.webp", srcHi: "/product/salad/black/turn/1000/t00.webp", aspect: 1000 / 720 },
-  beige: { src: "/product/salad/beige/turn/700/t00.webp", srcHi: "/product/salad/beige/turn/1000/t00.webp", aspect: 1000 / 720 },
+  black: { src: "/product/cut-black-700.webp", srcHi: "/product/cut-black.webp", aspect: 776 / 1400 },
+  beige: { src: "/product/cut-beige-700.webp", srcHi: "/product/cut-beige.webp", aspect: 809 / 1400 },
 };
 // single units (owner's photos, background removed): the vacuum cleaner, the air fryer, the slow juicer and the electric cooker
 const SINGLES = {
-  vacuum: { key: "red", src: "/product/vacuum/turn/700/t00.webp", srcHi: "/product/vacuum/turn/1000/t00.webp", aspect: 560 / 1000, w: 392, h: 700 },
-  fryer: { key: "steel", src: "/product/fryer/turn/700/t00.webp", srcHi: "/product/fryer/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
-  // first picture of its 360° turn rendered in Blender (the live stage swaps the pictures as it turns)
-  cooker: { key: "black", src: "/product/cooker/turn/700/t00.webp", srcHi: "/product/cooker/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
-  juicer: { key: "silver", src: "/product/juicer/turn/700/t00.webp", srcHi: "/product/juicer/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
-  mincer: { key: "steel", src: "/product/mincer/turn/700/t00.webp", srcHi: "/product/mincer/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
+  vacuum: { key: "red", src: "/product/vacuum/cut-700.webp", srcHi: "/product/vacuum/cut-1400.webp", aspect: 322 / 1273, w: 177, h: 700 },
+  fryer: { key: "steel", src: "/product/fryer/cut-700.webp", srcHi: "/product/fryer/cut-1400.webp", aspect: 599 / 660, w: 599, h: 660 },
+  cooker: { key: "black", src: "/product/cooker/cut-700.webp", srcHi: "/product/cooker/cut-1400.webp", aspect: 803 / 491, w: 803, h: 491 },
+  juicer: { key: "silver", src: "/product/juicer/cut-700.webp", srcHi: "/product/juicer/cut-1400.webp", aspect: 334 / 656, w: 334, h: 656 },
+  mincer: { key: "steel", src: "/product/mincer/cut-700.webp", srcHi: "/product/mincer/cut-1400.webp", aspect: 630 / 402, w: 630, h: 402 },
   // the gas hob: first picture of its 360° turn rendered in Blender (the live stage swaps the pictures as it turns)
   hob: { key: "black", src: "/product/hob/turn/700/t00.webp", srcHi: "/product/hob/turn/1000/t00.webp", aspect: 1000 / 720, w: 700, h: 504 },
 };
 
 type Swatch = { key: string; label: string; available: boolean };
 
-const TURN_FRAMES = 72;
+function webglAvailable() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
 
 /**
- * Hero stage: a 360° turn rendered in Blender, shown as plain pictures (no live 3D, so phones
- * stay smooth). Every angle is in the page already decoded; turning only fades the next one in.
- * It turns slowly by itself and follows the finger when dragged. The salad maker has one set
- * of pictures per colour and the colour buttons switch between them.
+ * Hero stage. Always renders a static poster first (fast, works without JS or
+ * WebGL, and is what reduced-motion users keep). When the browser can, the
+ * real-time 3D turntable loads on top of it.
  */
-export function ProductStage({ colors, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" | "mincer" | "hob" }) {
+export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" | "mincer" | "hob" }) {
   const one = kind === "salad" ? null : SINGLES[kind];
   const vac = !!one;
-  const sets = one ? [{ key: one.key, dir: kind }] : colors.filter((c) => CUTS[c.key]).map((c) => ({ key: c.key, dir: `salad/${c.key}` }));
-  const [active, setActive] = useState(colors[0]?.key ?? sets[0]?.key ?? "black");
-  const [broken, setBroken] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<StageHandle | null>(null);
+  const [live, setLive] = useState(false);
+  const [active, setActive] = useState(colors[0]?.key ?? "black");
+  const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {
-    if (vac) return;
-    const onColor = (e: Event) => setActive(String((e as CustomEvent).detail));
-    window.addEventListener("promax:color", onColor);
-    return () => window.removeEventListener("promax:color", onColor);
-  }, [vac]);
+    const el = wrap.current;
+    const cv = canvas.current;
+    if (!el || !cv) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (reduce || saveData || !webglAvailable()) return;
 
-  const shown = sets.find((s) => s.key === active) ?? sets[0];
+    let disposed = false;
+    const hi = window.devicePixelRatio * el.clientHeight > 1100;
+    const stageColors = one
+      ? [{ key: one.key, src: hi ? one.srcHi : one.src, aspect: one.aspect }]
+      : colors
+          .filter((c) => CUTS[c.key])
+          .map((c) => ({ key: c.key, src: hi ? CUTS[c.key].srcHi : CUTS[c.key].src, aspect: CUTS[c.key].aspect }));
+
+    import("./scene")
+      .then(({ createStage }) =>
+        createStage({ canvas: cv, container: el, colors: stageColors, accent, kind, onReady: () => !disposed && setLive(true) }),
+      )
+      .then((h) => {
+        if (disposed) h.dispose();
+        else handle.current = h;
+      })
+      .catch((err) => console.warn("3D stage unavailable, showing photo instead.", err));
+
+    const onScroll = () => {
+      const r = el.getBoundingClientRect();
+      handle.current?.setScrollProgress(-r.top / Math.max(1, r.height));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    const onColor = (e: Event) => {
+      const k = String((e as CustomEvent).detail);
+      setActive(k);
+      handle.current?.focus(k);
+    };
+    if (!vac) window.addEventListener("promax:color", onColor);
+    const onZoom = (e: Event) => setZoomed(Number((e as CustomEvent).detail) > 1.02);
+    el.addEventListener("stage:zoom", onZoom);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("promax:color", onColor);
+      el.removeEventListener("stage:zoom", onZoom);
+      handle.current?.dispose();
+      handle.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <div className={`stage stage-frames is-live${vac ? ` stage-vacuum stage-${kind}` : ""}`} >
-      <div className="rt">
-        <div className="rt-scene">
-          <span className="rt-halo" aria-hidden />
-          <div className="rt-platform" aria-hidden>
-            <span className="rt-ring" />
-            <span className="rt-ring r2" />
-          </div>
-          <div className={`rt-product rt-turn turn-${kind}`}>
-            {broken ? (
-              // turn pictures missing: the photo cut-out stands in
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={one ? `/product/${kind}/cut-700.webp` : `/product/cut-${active}-700.webp`} alt={name} />
-            ) : (
-              <SpinCanvas
-                sets={sets.map((set) => ({ key: set.key, src: (i: number) => `/product/${set.dir}/spin/t${String(i).padStart(2, "0")}.webp` }))}
-                active={shown.key}
-                frames={TURN_FRAMES}
-                w={one ? one.w : 700}
-                h={one ? one.h : 504}
-                alt={name}
-                onBroken={() => setBroken(true)}
-              />
-            )}
-          </div>
+    <div className={`stage${live ? " is-live" : ""}${vac ? ` stage-vacuum stage-${kind}` : ""}`} ref={wrap}>
+      {one ? (
+        <div className="stage-poster" aria-hidden={live}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="poster-front" src={one.src} alt={name} width={one.w} height={one.h} fetchPriority="high" />
         </div>
+      ) : (
+      <div className="stage-poster" aria-hidden={live}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="poster-back" src={CUTS.beige.src} alt="" width={404} height={700} fetchPriority="high" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className="poster-front"
+          src={CUTS.black.src}
+          alt={`${name} باللونين الأسود والبيج`}
+          width={388}
+          height={700}
+          fetchPriority="high"
+        />
       </div>
+      )}
+      <canvas ref={canvas} className="stage-canvas" aria-hidden="true" />
       <div className="stage-ui">
         {!vac && (
         <div className="stage-swatches" role="radiogroup" aria-label="اختر اللون">
@@ -94,8 +138,24 @@ export function ProductStage({ colors, name, kind = "salad" }: { colors: Swatch[
           ))}
         </div>
         )}
-        <p className="stage-hint">اسحب للتدوير</p>
+        {live && <p className="stage-hint">اسحب لتدوير المنصّة</p>}
       </div>
+      {live && (
+        <div className="zoom-ui">
+          <p className={`zoom-hint${zoomed ? " is-zoomed" : ""}`} aria-hidden>
+            {zoomed ? "حرّك بإصبعك لتدوير المنتج" : "قرّب بإصبعين · اسحب للتدوير"}
+          </p>
+          <button
+            type="button"
+            className="zoom-btn"
+            onClick={() => handle.current?.zoomTo(zoomed ? 1 : 2)}
+            aria-label={zoomed ? "تصغير" : "تكبير المنتج"}
+            aria-pressed={zoomed}
+          >
+            <ZoomIcon out={zoomed} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

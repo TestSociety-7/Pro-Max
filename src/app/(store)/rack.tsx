@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SpinCanvas } from "./stage/SpinCanvas";
 import { FeatureIcon } from "./FeatureIcon";
 import { flushSync } from "react-dom";
 import { useTilt } from "./offers";
@@ -261,33 +260,22 @@ export function MiniProduct({ item, name, price, note, img, open, photo = false 
   );
 }
 
-const RACK_FRAMES = 72;
-const rackFrame = (set: "open" | "covered", i: number) =>
-  `/product/rack/${set === "open" ? "spin" : "spin-covered"}/t${String(i).padStart(2, "0")}.webp`;
-const RACK_SETS = [
-  { key: "open", src: (i: number) => rackFrame("open", i) },
-  { key: "covered", src: (i: number) => rackFrame("covered", i) },
-];
-
 /**
- * Hero turntable for the rack: a 360° turn rendered in Blender (36 pictures per state), on the
- * glowing platform. It turns slowly by itself, drag to turn it, and the cover comes on and off.
+ * Hero turntable for the rack, in the same spirit as the salad maker's stage:
+ * the cut-out rack stands on a glowing platform, turns gently, and its thermal
+ * cover lifts off and drops back on — so the customer sees it open and covered.
  */
 export function RackTurntable({ name }: { name: string }) {
   const tilt = useTilt<HTMLDivElement>();
   const [covered, setCovered] = useState(false);
   const paused = useRef(false);
-  // until the turn pictures are published, show the rack photos
-  const [broken, setBroken] = useState(false);
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const flip = setInterval(() => {
+    const t = setInterval(() => {
       if (!paused.current) setCovered((c) => !c);
-    }, 6000);
-    return () => {
-      clearInterval(flip);
-    };
+    }, 3600);
+    return () => clearInterval(t);
   }, []);
 
   const choose = (c: boolean) => {
@@ -303,26 +291,26 @@ export function RackTurntable({ name }: { name: string }) {
           <span className="rt-ring" />
           <span className="rt-ring r2" />
         </div>
-        <div className="rt-product rt-turn">
-          {broken ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={`/product/rack/cut-${covered ? "covered" : "open"}-700.webp`}
-              alt={covered ? `${name} مع الغطاء الحراري` : `${name} مفتوح`}
-              width={700}
-              height={449}
-            />
-          ) : (
-            <SpinCanvas
-              sets={RACK_SETS}
-              active={covered ? "covered" : "open"}
-              frames={RACK_FRAMES}
-              w={700}
-              h={504}
-              alt={covered ? `${name} مع الغطاء الحراري` : `${name} مفتوح`}
-              onBroken={() => setBroken(true)}
-            />
-          )}
+        <div className={`rt-product${covered ? " is-covered" : ""}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="rt-open"
+            src="/product/rack/cut-open-700.webp"
+            srcSet="/product/rack/cut-open-700.webp 1x, /product/rack/cut-open-1400.webp 2x"
+            alt={`${name} مفتوح`}
+            width={700}
+            height={449}
+            fetchPriority="high"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="rt-cover"
+            src="/product/rack/cut-covered-700.webp"
+            srcSet="/product/rack/cut-covered-700.webp 1x, /product/rack/cut-covered-1400.webp 2x"
+            alt={`${name} مع الغطاء الحراري`}
+            width={700}
+            height={475}
+          />
         </div>
       </div>
       <div className="rt-pills" role="group" aria-label="شكل المنشر">
