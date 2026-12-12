@@ -267,7 +267,7 @@ export function CartLayer({ info }: { info: CartInfo }) {
                     <span>الإجمالي عند الاستلام</span>
                     <strong>{money(totals.totalCents, info.currency)}</strong>
                   </div>
-                  <small>السعر للداخل. تختار منطقتك في الخطوة التالية.</small>
+                  <small>السعر شامل التوصيل. تختار منطقتك في الخطوة التالية.</small>
                 </div>
                 <div className="cs-actions">
                   <button type="button" className="btn btn-primary btn-block cs-go" onClick={checkout}>
