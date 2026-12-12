@@ -47,18 +47,8 @@ export default async function SettingsPage() {
             <Field name="whatsappNumber" label="رقم واتساب (تصله الطلبات)" hint="بعد كل طلب يُفتح واتساب العميل برسالة فيها كل تفاصيل الطلب إلى هذا الرقم. اكتبه دولياً، مثال: 972599123456+">
               <input {...f("whatsappNumber")} type="tel" defaultValue={s.whatsappNumber} dir="ltr" />
             </Field>
-            {CHECKOUT_WHATSAPP_ENABLED ? (
-              <div className="a-field toggles">
-                <label className="switch">
-                  <input type="checkbox" name="whatsappCheckout" defaultChecked={s.whatsappCheckout} />
-                  <span aria-hidden />
-                  بعد الطلب افتح واتساب برسالة الطلب إليّ
-                </label>
-              </div>
-            ) : (
-              // checkout is site-only now; keep the stored choice unchanged
-              s.whatsappCheckout && <input type="hidden" name="whatsappCheckout" value="on" />
-            )}
+            <p className="a-field">تُحفظ الطلبات في لوحة الإدارة، ثم يُفتح واتساب برسالة جاهزة للعميل.</p>
+            <input type="hidden" name="whatsappCheckout" value="on" />
             <Field name="supportHours" label="ساعات الدعم">
               <input {...f("supportHours")} defaultValue={s.supportHours} dir="auto" placeholder="مثال: يومياً من 10 صباحاً حتى 10 مساءً" />
             </Field>
@@ -83,27 +73,18 @@ export default async function SettingsPage() {
             <Field name="currencyCode" label="العملة" hint="ILS = شيكل (₪).">
               <input {...f("currencyCode")} defaultValue={s.currencyCode} maxLength={3} style={{ textTransform: "uppercase" }} />
             </Field>
-            <Field name="deliveryFee" label="التوصيل للداخل (₪)" hint="0 = توصيل مجاني.">
-              <input {...f("deliveryFee")} inputMode="decimal" defaultValue={s.deliveryFee || ""} placeholder="0" />
-            </Field>
-            <Field name="deliveryFeeWestBank" label="التوصيل للضفة (₪)" hint="0 = توصيل مجاني.">
-              <input {...f("deliveryFeeWestBank")} inputMode="decimal" defaultValue={s.deliveryFeeWestBank || ""} placeholder="0" />
-            </Field>
+            <p className="a-field">أسعار المتجر تشمل التوصيل في جميع المناطق المفعّلة.</p>
+            <input type="hidden" name="deliveryFee" value="0" />
+            <input type="hidden" name="deliveryFeeWestBank" value="0" />
+            <input type="hidden" name="priceIncludesDelivery" value="on" />
+            <input type="hidden" name="freeDeliveryFrom" value="0" />
             <div className="a-field toggles">
-              <label className="switch">
-                <input type="checkbox" name="priceIncludesDelivery" defaultChecked={s.priceIncludesDelivery} />
-                <span aria-hidden />
-                سعر المنتج يشمل التوصيل للداخل (للضفة يُضاف الفرق فقط)
-              </label>
               <label className="switch">
                 <input type="checkbox" name="westBankEnabled" defaultChecked={s.westBankEnabled} />
                 <span aria-hidden />
                 إظهار خيار التوصيل للضفة في نموذج الطلب (عند الإيقاف كل الطلبات للداخل)
               </label>
             </div>
-            <Field name="freeDeliveryFrom" label="توصيل مجاني ابتداءً من (اختياري)" hint="قيمة الطلب. اتركه فارغاً لإلغائه.">
-              <input {...f("freeDeliveryFrom")} inputMode="decimal" defaultValue={s.freeDeliveryFrom || ""} />
-            </Field>
           </div>
           <div className="grid-2">
             <Field name="serviceArea" label="مناطق التوصيل" hint="أين توصّل الطلبات.">

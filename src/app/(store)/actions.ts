@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { bundleLive, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers, orderingOpen, rackOrderable, rackSubtotalCents, toCents, type RackContent, type StoreSettings, whatsappOrderLines, checkoutUsesWhatsapp, customOrderable, customSubtotalCents, type CustomProduct } from "@/lib/content";
 import { cartTotals, parseCartEntries } from "@/lib/cart";
 import type { CartLine } from "@/lib/db";
-import { zoneFee } from "@/lib/content";
+import { storefrontCheckoutSettings, zoneFee } from "@/lib/content";
 import { cleanPhone, normalizeDigits, validateOrder, type FieldErrors, type OrderInput } from "@/lib/validation";
 
 export type OrderState =
@@ -85,7 +85,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
 
   let product, settings, offers, rack, bundle;
   try {
-    [product, settings, offers, rack, bundle] = await Promise.all([getProduct(), getSettings(), getOffers(), getRack(), getBundle()]);
+    [product, settings, offers, rack, bundle] = await Promise.all([getProduct(), getSettings().then(storefrontCheckoutSettings), getOffers(), getRack(), getBundle()]);
   } catch (err) {
     console.error("placeOrder: load failed", err);
     return { status: "error", message: "الخدمة غير متاحة حالياً. حاول بعد قليل.", values };

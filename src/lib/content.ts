@@ -134,6 +134,17 @@ export const DEFAULT_PRODUCT: ProductContent = {
  * WhatsApp step at checkout (green notice, reminder pop-up, the 7-line message to the admin).
  * Turned off and then back on by the person on 2026-12-06; the admin switch applies.
  */
+export function storefrontCheckoutSettings(settings: StoreSettings): StoreSettings {
+  return {
+    ...settings,
+    deliveryFee: 0,
+    deliveryFeeWestBank: 0,
+    priceIncludesDelivery: true,
+    freeDeliveryFrom: 0,
+    whatsappCheckout: true,
+  };
+}
+
 export const CHECKOUT_WHATSAPP_ENABLED = true;
 export function checkoutUsesWhatsapp(s: { whatsappCheckout: boolean }): boolean {
   return CHECKOUT_WHATSAPP_ENABLED && s.whatsappCheckout;

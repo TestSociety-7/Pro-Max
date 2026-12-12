@@ -2,7 +2,7 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
-import { COOKER_ID, MINCER_ID, HOB_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
+import { COOKER_ID, MINCER_ID, HOB_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp, storefrontCheckoutSettings } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogItem } from "./catalog";
@@ -18,7 +18,25 @@ import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
 import { CallIcon, CashIcon, PhoneIcon } from "./icons";
 
 
-/** A shared "?p=rack" link shows the rack's own name and photo in the WhatsApp / social preview. */
+const LIMITED_OFFER = "عرض لفترة محدودة";
+const CUT_SIZE: Record<string, [number, number]> = {
+  [VACUUM_ID]: [177, 700],
+  [FRYER_ID]: [599, 660],
+  [JUICER_ID]: [334, 656],
+  [COOKER_ID]: [803, 491],
+  [MINCER_ID]: [630, 402],
+  [HOB_ID]: [700, 434],
+};
+const SHARE_IMAGES: Record<string, string> = {
+  [VACUUM_ID]: "/share/vacuum.jpg",
+  [FRYER_ID]: "/share/fryer.jpg",
+  [JUICER_ID]: "/share/juicer.jpg",
+  [COOKER_ID]: "/share/cooker.jpg",
+  [MINCER_ID]: "/share/mincer.jpg",
+  [HOB_ID]: "/share/hob.jpg",
+};
+
+/** Each product link carries its own title and photo for messaging apps. */
 export async function generateMetadata(
   { searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> },
   parent: ResolvingMetadata,
@@ -31,7 +49,7 @@ export async function generateMetadata(
     const description = "الدفع عند الاستلام.";
     return { title, description, openGraph: { ...og, title, description, url: "/", images: [{ url: "/og-home.jpg", width: 1200, height: 630, alt: "برو ماكس" }] } };
   }
-  if (typeof p === "string" && /^p[a-z0-9]{2,23}$/.test(p)) {
+  if (typeof p === "string" && (Object.hasOwn(SHARE_IMAGES, p) || /^p[a-z0-9]{2,23}$/.test(p))) {
     // a product added from the admin: its own name and main photo
     try {
       const [list, { storeName }] = await Promise.all([getCustomProducts(), getSettings()]);
@@ -40,7 +58,7 @@ export async function generateMetadata(
       const og = (await parent).openGraph;
       const title = `${x.name} | ${storeName}`;
       const description = [x.intro, "الدفع عند الاستلام."].filter(Boolean).join(" ");
-      return { title, description, openGraph: { ...og, title, description, url: `/?p=${x.id}`, images: x.images[0] ? [mediaUrl(x.images[0].full)] : og?.images } };
+      return { title, description, openGraph: { ...og, title, description, url: `/?p=${x.id}`, images: Object.hasOwn(SHARE_IMAGES, p) ? [{ url: SHARE_IMAGES[p], width: 1200, height: 630, alt: x.name }] : x.images[0] ? [{ url: mediaUrl(x.images[0].full), width: x.images[0].w, height: x.images[0].h, alt: x.name }] : og?.images } };
     } catch {
       return {};
     }
@@ -67,7 +85,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
   let extras: CustomProduct[] = [];
   let dbError = false;
   try {
-    [product, settings, offers, rack, bundle, extras] = await Promise.all([getProduct(), getSettings(), getOffers(), getRack(), getBundle(), getCustomProducts().catch(() => [])]);
+    [product, settings, offers, rack, bundle, extras] = await Promise.all([getProduct(), getSettings().then(storefrontCheckoutSettings), getOffers(), getRack(), getBundle(), getCustomProducts().catch(() => [])]);
     // product texts without emojis; features get line icons instead (person 2026-12-09)
     [product, offers, rack, bundle, extras] = [noEmojiDeep(product), noEmojiDeep(offers), noEmojiDeep(rack), noEmojiDeep(bundle), noEmojiDeep(extras)];
   } catch (err) {
@@ -87,7 +105,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
       photos,
       open: customOrderable(x, settings),
       price: x.price > 0 && settings.currencyCode ? formatMoney(toCents(x.price), settings.currencyCode) : "",
-      note: [x.includesDelivery ? "مع التوصيل" : "", x.badge.trim()].filter(Boolean).join(" · "),
+      note: "شامل التوصيل",
     };
   });
   // the order form is open when any product can be ordered
@@ -99,7 +117,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
           // one name for the salad maker across the store
           title: bundle.title.replace("ماكنة السلطة", "قطاعة السلطات"),
           priceCents: toCents(bundle.price),
-          includesDelivery: bundle.includesDelivery,
+          includesDelivery: true,
           badge: bundle.badge,
           endsAt: bundle.endsAt ? offerEndMs(bundle.endsAt) : 0,
           rackName: rack.name,
@@ -131,7 +149,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
         title: o.title,
         quantity: o.quantity,
         priceCents: toCents(o.price),
-        includesDelivery: o.includesDelivery,
+        includesDelivery: true,
         badge: o.badge,
         theme: o.theme,
         endsAt: o.endsAt ? offerEndMs(o.endsAt) : 0,
@@ -170,16 +188,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
   // the vacuum shows its cut-out photo everywhere, like the salad maker (person 2026-12-07)
   const thumbOf = (v: (typeof extraViews)[number]) => CUT_PHOTOS[v.x.id] ?? v.photos[0].thumb;
   // the home page: every product as a card (person 2026-12-06, many products coming)
-  const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: v.x.includesDelivery ? "شامل التوصيل" : "", badge: v.x.badge.trim(), img: thumbOf(v), cut: isCut(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder });
+  const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: thumbOf(v), imageSize: isCut(v.x.id) ? CUT_SIZE[v.x.id] : [v.photos[0].w, v.photos[0].h], cut: isCut(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder });
   const catalogItems: CatalogItem[] = [
     // the new vacuum cleaner is shown first (person 2026-12-07)
     ...extraViews.filter((v) => isCut(v.x.id)).map(extraItem),
     ...(showRack
-      ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: rack.includesDelivery ? "شامل التوصيل" : "", badge: rack.badge.trim(), img: "/product/rack/cut-open-700.webp", cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder }]
+      ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/rack/cut-open-700.webp", imageSize: [700, 449] as const, cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder }]
       : []),
     ...(dbError
       ? []
-      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: heroOffer?.includesDelivery ? "شامل التوصيل" : "", badge: heroOffer ? heroOffer.badge.trim() || heroOffer.title : "", img: "/product/cut-black-700.webp", cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer }]),
+      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/cut-black-700.webp", imageSize: [388, 700] as const, cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer }]),
     ...extraViews.filter((v) => !isCut(v.x.id)).map(extraItem),
   ];
   const requestedView = typeof requestedProduct === "string" ? requestedProduct : "";
@@ -197,9 +215,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
     zoneFeeCents: zones[0]?.feeCents ?? 0,
     freeFromCents: toCents(settings.freeDeliveryFrom),
     products: {
-      ...(showRack ? { rack: { name: rack.name, img: "/product/rack/cut-open-700.webp", cut: true, priceCents: toCents(rack.price), incl: rack.includesDelivery, inclAll: rack.includesDelivery, max: rack.maxPerOrder, orderable: rackOpen, colors: [] } } : {}),
-      ...(dbError ? {} : { salad: { name: product.name, img: "/product/cut-black-700.webp", cut: true, priceCents: toCents(product.price), incl: settings.priceIncludesDelivery, inclAll: false, max: product.maxPerOrder, orderable: saladOpen, colors: product.colors.filter((c) => c.available).map((c) => ({ key: c.key, label: c.label })) } }),
-      ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: thumbOf(v), cut: isCut(v.x.id), priceCents: toCents(v.x.price), incl: v.x.includesDelivery, inclAll: v.x.includesDelivery, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
+      ...(showRack ? { rack: { name: rack.name, img: "/product/rack/cut-open-700.webp", cut: true, priceCents: toCents(rack.price), incl: true, inclAll: true, max: rack.maxPerOrder, orderable: rackOpen, colors: [] } } : {}),
+      ...(dbError ? {} : { salad: { name: product.name, img: "/product/cut-black-700.webp", cut: true, priceCents: toCents(product.price), incl: true, inclAll: true, max: product.maxPerOrder, orderable: saladOpen, colors: product.colors.filter((c) => c.available).map((c) => ({ key: c.key, label: c.label })) } }),
+      ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: thumbOf(v), cut: isCut(v.x.id), priceCents: toCents(v.x.price), incl: true, inclAll: true, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
     },
   };
 
@@ -276,10 +294,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                     <div className="price-row">
                       {v.price ? (
                         <span className="price-block">
-                          {v.x.badge.trim() && <small className="price-label offer-tag">{v.x.badge.trim()}</small>}
+                          <small className="price-label offer-tag">{LIMITED_OFFER}</small>
                           <span className="price">
                             {v.price}
-                            {v.x.includesDelivery && <small className="price-with"> مع التوصيل</small>}
+                            <small className="price-with"> شامل التوصيل</small>
                           </span>
                         </span>
                       ) : (
@@ -340,10 +358,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
             <div className="price-row">
               {rackPrice ? (
                 <span className="price-block">
-                  {rack.badge.trim() && <small className="price-label offer-tag">{rack.badge.trim()}</small>}
+                  <small className="price-label offer-tag">{LIMITED_OFFER}</small>
                   <span className="price">
                     {rackPrice}
-                    {rack.includesDelivery && <small className="price-with"> مع التوصيل</small>}
+                    <small className="price-with"> شامل التوصيل</small>
                   </span>
                 </span>
               ) : (
@@ -397,8 +415,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
               {price ? (
                 <>
                   <span className="price-block">
+                    <small className="price-label offer-tag">{LIMITED_OFFER}</small>
                     {priceLabel && <small className="price-label">{priceLabel}</small>}
-                    <span className="price">{price}</span>
+                    <span className="price">{price} <small className="price-with">شامل التوصيل</small></span>
                   </span>
                   {compare && (
                     <s className="compare" aria-label={`السعر السابق ${compare}`}>
@@ -494,7 +513,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
             <div>
               <h2 id="order-title" tabIndex={-1}>أكمل طلبك</h2>
               <p className="oh-points">
-                <CashIcon /> الدفع عند الاستلام <span aria-hidden>·</span> <CallIcon /> نتصل لتأكيد الطلب
+                <CashIcon /> الدفع عند الاستلام <span aria-hidden>·</span> <CallIcon /> {whatsapp.length >= 8 ? "أكّد طلبك عبر واتساب" : "نتصل لتأكيد الطلب"}
               </p>
             </div>
             <button type="button" className="oh-close" data-close-sheet aria-label="إغلاق">
@@ -521,7 +540,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                 deliveryEstimate={settings.deliveryEstimate}
                 offers={offerViews}
                 saladOpen={saladOpen}
-                rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: rack.includesDelivery } : null}
+                rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: true } : null}
                 whatsappCheckout={checkoutUsesWhatsapp(settings) && whatsapp.length >= 8}
                 vapidKey={vapidKey}
                 cart={cartInfo}
@@ -535,7 +554,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                   extraCents: customExtraUnitCents(v.x, settings),
                   maxPerOrder: v.x.maxPerOrder,
                   orderable: v.open,
-                  includesDelivery: v.x.includesDelivery,
+                  includesDelivery: true,
                 }))}
               />
             )}

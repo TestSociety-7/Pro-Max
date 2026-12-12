@@ -331,7 +331,7 @@ export function OrderForm(p: Props) {
                 <WhatsAppIcon />
               </span>
               <h3 id="wa-remind-title">تذكير مهم</h3>
-              <p>طلبك لا يكتمل إلا بعد إرسال الرسالة على واتساب. سيفتح واتساب الآن، اضغط «إرسال» هناك.</p>
+              <p>حُفظ طلبك في المتجر. سيفتح واتساب الآن، اضغط «إرسال» هناك لتأكيد طلبك.</p>
               <span className="wa-remind-bar" aria-hidden />
               <a className="btn btn-whatsapp btn-block" href={state.whatsappUrl} onClick={() => {
                   if (state.ref) markWaOpened(state.ref, p.idempotencyKey);
@@ -784,7 +784,7 @@ export function OrderForm(p: Props) {
 
       {p.whatsappCheckout && (
         <p className="wa-reminder" role="note">
-          <WhatsAppIcon /> <span><strong>مهم:</strong> طلبك لا يكتمل إلا بعد إرسال الرسالة على واتساب.</span>
+          <WhatsAppIcon /> <span><strong>مهم:</strong> نحفظ طلبك أولاً، ثم نفتح واتساب. اضغط «إرسال» هناك لتأكيد الطلب.</span>
         </p>
       )}
 
@@ -807,7 +807,7 @@ export function OrderForm(p: Props) {
             ? "جارٍ فتح واتساب…"
             : "جارٍ إرسال الطلب…"
           : p.whatsappCheckout
-            ? `أرسل الطلب على واتساب — ${money(total, p.currency)}`
+            ? `احفظ الطلب وافتح واتساب — ${money(total, p.currency)}`
             : `تأكيد الطلب — ${money(total, p.currency)}`}
       </button>
     </form>

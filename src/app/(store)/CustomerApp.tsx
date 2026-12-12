@@ -138,6 +138,7 @@ export function InstallCard({ compact = false, home = false, prompt = false }: {
     else reveal();
     const on = (e: Event) => {
       e.preventDefault();
+      if (isIos()) return;
       setEvt(e as InstallEvt);
       setMode("android");
     };

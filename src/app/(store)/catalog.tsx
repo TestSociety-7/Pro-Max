@@ -25,6 +25,7 @@ export type CatalogItem = {
   note: string;
   badge: string;
   img: string;
+  imageSize?: readonly [number, number];
   /** cut-out photo (floats on the pedestal) or a normal photo (fills the card) */
   cut: boolean;
   open: boolean;
@@ -68,7 +69,7 @@ function Stage({ item, big = false }: { item: CatalogItem; big?: boolean }) {
       <span className="cs-halo" />
       <span className="cs-floor" />
       <span className="cs-skel" />
-      <img ref={img} src={item.img} alt="" loading={big ? "eager" : "lazy"} decoding="async" onLoad={() => setReady(true)} onError={() => setReady(true)} />
+      <img ref={img} src={item.img} alt="" width={item.imageSize?.[0]} height={item.imageSize?.[1]} loading={big ? "eager" : "lazy"} decoding="async" onLoad={() => setReady(true)} onError={() => setReady(true)} />
     </span>
   );
 }
@@ -127,7 +128,7 @@ function Showcase({ items }: { items: CatalogItem[] }) {
               aria-label={o === 0 ? `تفاصيل ${x.name}` : x.name}
               onClick={() => (o === 0 ? openProduct(x.key) : go(o))}
             >
-              <img src={x.img} alt="" loading={Math.abs(o) < 2 ? "eager" : "lazy"} decoding="async" />
+              <img src={x.img} alt="" width={x.imageSize?.[0]} height={x.imageSize?.[1]} loading={Math.abs(o) < 2 ? "eager" : "lazy"} decoding="async" />
             </button>
           );
         })}
@@ -277,7 +278,7 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
           </div>
         <label className="cat-sort">
           <span className="sr-only">الترتيب</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+          <select name="catalog-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
             <option value="default">الترتيب الافتراضي</option>
             <option value="low">السعر: الأقل أولاً</option>
             <option value="high">السعر: الأعلى أولاً</option>
