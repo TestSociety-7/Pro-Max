@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chooseItem, VIEW_EVENT } from "./rack";
 import { openCheckout } from "./checkout";
-import { InstallCard, useOrderCount } from "./CustomerApp";
+import { useOrderCount } from "./CustomerApp";
 import { useTilt } from "./offers";
 import { addToCart, openCart, useFavs } from "./cart";
 import { CartCount, CartIcon } from "./cartui";
@@ -296,7 +296,6 @@ export function Catalog({ items }: { items: CatalogItem[] }) {
         <p className="cat-empty">{onlyFav ? "لم تضف أي منتج إلى المفضلة بعد. اضغط ♡ على أي منتج." : "لا يوجد منتج بهذا الاسم. جرّب كلمة أخرى."}</p>
       )}
 
-      {!q && <InstallCard home />}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
 import { COOKER_ID, MINCER_ID, HOB_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
-import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
+import { InstallCard, MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogItem } from "./catalog";
 import { AddToCart, CartLayer, SaladAddToCart, TopCart, type CartInfo } from "./cartui";
 import { OrderForm } from "./OrderForm";
@@ -237,6 +237,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
       </header>
       <WelcomeBack />
       <AppBar />
+      <InstallCard prompt />
       <CartLayer info={cartInfo} />
 
       <main id="top">

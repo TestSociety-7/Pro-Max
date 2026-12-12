@@ -121,32 +121,40 @@ export function MyOrdersLink() {
 }
 
 /** Install the store as an app (Android prompt, or the iPhone steps). */
-export function InstallCard({ compact = false, home = false }: { compact?: boolean; home?: boolean }) {
+export function InstallCard({ compact = false, home = false, prompt = false }: { compact?: boolean; home?: boolean; prompt?: boolean }) {
   const [evt, setEvt] = useState<InstallEvt | null>(null);
   const [mode, setMode] = useState<"hidden" | "android" | "ios">("hidden");
   const [help, setHelp] = useState(false);
   useEffect(() => {
-    if (isStandalone() || localStorage.getItem("pm_install") === "no") return;
-    if (isIos()) setMode("ios");
-    // Android browsers that never offer their own install prompt still get the steps
-    else if (/Android/i.test(navigator.userAgent)) setMode("android");
+    if (isStandalone() || localStorage.getItem("pm_install") === "no" || (prompt && sessionStorage.getItem("pm_install_prompted"))) return;
+    const phone = isIos() || /Android/i.test(navigator.userAgent);
+    if (!phone) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reveal = () => {
+      if (prompt) sessionStorage.setItem("pm_install_prompted", "1");
+      setMode(isIos() ? "ios" : "android");
+    };
+    if (prompt) timer = setTimeout(reveal, 9000);
+    else reveal();
     const on = (e: Event) => {
       e.preventDefault();
       setEvt(e as InstallEvt);
       setMode("android");
     };
+    const installed = () => { localStorage.setItem("pm_install", "yes"); setMode("hidden"); };
     window.addEventListener("beforeinstallprompt", on);
-    return () => window.removeEventListener("beforeinstallprompt", on);
-  }, []);
+    window.addEventListener("appinstalled", installed);
+    return () => { if (timer) clearTimeout(timer); window.removeEventListener("beforeinstallprompt", on); window.removeEventListener("appinstalled", installed); };
+  }, [prompt]);
   if (mode === "hidden") return null;
   return (
-    <div className={`install-card${compact ? " is-compact" : ""}${home ? " is-home" : ""}`}>
+    <div className={`install-card${compact ? " is-compact" : ""}${home ? " is-home" : ""}${prompt ? " is-prompt" : ""}`}>
       <span className="ic-icon" aria-hidden>
         <img src="/icon-192.png" alt="" width={44} height={44} />
       </span>
       <div className="ic-text">
-        <strong>{home ? "ثبّت تطبيق برو ماكس" : "ثبّت Pro Max كتطبيق"}</strong>
-        <span>{home ? "تسوّق أسرع من شاشتك الرئيسية، وتصلك إشعارات طلبك." : "افتح طلباتك بلمسة، وتصلك إشعارات طلبك على الهاتف."}</span>
+        <strong>{home || prompt ? "ثبّت برو ماكس على هاتفك" : "ثبّت Pro Max كتطبيق"}</strong>
+        <span>{home || prompt ? "أضفه إلى الشاشة الرئيسية لتفتحه بسرعة وتتابع طلبك." : "افتح طلباتك بلمسة، وتصلك إشعارات طلبك على الهاتف."}</span>
       </div>
       <div className="ic-actions">
         <button
@@ -159,7 +167,7 @@ export function InstallCard({ compact = false, home = false }: { compact?: boole
             } else setHelp(true);
           }}
         >
-          {home ? "ثبّت التطبيق" : "تثبيت"}
+          {home || prompt ? "إضافة للشاشة" : "تثبيت"}
         </button>
         <button
           type="button"

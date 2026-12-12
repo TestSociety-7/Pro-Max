@@ -30,9 +30,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const IMG_RETRY = `(function(){function r(i){if(i.dataset.r)return;var s=i.currentSrc||i.src;if(!s)return;i.dataset.r="1";setTimeout(function(){i.removeAttribute("srcset");i.src=s+(s.indexOf("?")<0?"?":"&")+"r=1"},600)}addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="IMG")r(t)},true);addEventListener("load",function(){document.querySelectorAll("img").forEach(function(i){if(i.complete&&!i.naturalWidth&&(i.currentSrc||i.src))r(i)})})})();`;
 
-// Splash (opened from the home-screen icon, once per visit; ?splash=1 shows it anywhere) and the
+// Splash on the first customer visit and the first launch from the home-screen icon; ?splash=1 forces it.
 // direction of page-to-page slides (back = the other way).
-const APP_BOOT = `(function(){try{var d=document.documentElement,s=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;if(/[?&]splash=1/.test(location.search)||(s&&!sessionStorage.getItem("pm_splash"))){d.classList.add("pm-splash");sessionStorage.setItem("pm_splash","1");setTimeout(function(){d.classList.remove("pm-splash")},2200)}addEventListener("pagereveal",function(e){var a=window.navigation&&navigation.activation;d.dataset.nav=a&&a.navigationType==="traverse"?"back":"fwd"})}catch(e){}})();`;
+const APP_BOOT = `(function(){try{var d=document.documentElement,s=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,first=!localStorage.getItem("pm_splash_seen"),launch=s&&!sessionStorage.getItem("pm_splash"),force=/[?&]splash=1/.test(location.search);if(first||launch||force){d.classList.add("pm-splash");localStorage.setItem("pm_splash_seen","1");sessionStorage.setItem("pm_splash","1");setTimeout(function(){d.classList.remove("pm-splash")},2200)}addEventListener("pagereveal",function(e){var a=window.navigation&&navigation.activation;d.dataset.nav=a&&a.navigationType==="traverse"?"back":"fwd"})}catch(e){}})();`;
 
 export const viewport: Viewport = {
   themeColor: "#060505",
