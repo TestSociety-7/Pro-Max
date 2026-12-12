@@ -195,7 +195,7 @@ export function MincerGrind(_: { accent: string }) {
   return (
     <FrameStory
       dir="mincer"
-      count={40}
+      count={60}
       label="شاهد المفرمة"
       className="ss-mincer"
       steps={[
