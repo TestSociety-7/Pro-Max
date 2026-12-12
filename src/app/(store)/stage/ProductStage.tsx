@@ -52,7 +52,7 @@ export function ProductStage({ colors, name, kind = "salad" }: { colors: Swatch[
       // slow turn, paused while the finger holds it or the stage is off screen
       spin = setInterval(() => {
         if (!drag.current && seen && !document.hidden) setFrame((f) => (f + 1) % TURN_FRAMES);
-      }, 130);
+      }, 240);
     }
     return () => {
       window.removeEventListener("promax:color", onColor);

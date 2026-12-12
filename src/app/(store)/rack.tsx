@@ -283,7 +283,7 @@ export function RackTurntable({ name }: { name: string }) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const spin = setInterval(() => {
       if (!drag.current) setFrame((f) => (f + 1) % RACK_FRAMES);
-    }, 140);
+    }, 240);
     const flip = setInterval(() => {
       if (!paused.current) setCovered((c) => !c);
     }, 6000);
