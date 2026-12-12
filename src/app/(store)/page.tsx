@@ -24,6 +24,13 @@ export async function generateMetadata(
   parent: ResolvingMetadata,
 ): Promise<Metadata> {
   const { p } = await searchParams;
+  if (p === undefined || p === "home") {
+    // the home link (all products) shows the store logo, not one product
+    const og = (await parent).openGraph;
+    const title = "برو ماكس";
+    const description = "الدفع عند الاستلام.";
+    return { title, description, openGraph: { ...og, title, description, url: "/", images: [{ url: "/og-home.jpg", width: 1200, height: 630, alt: "برو ماكس" }] } };
+  }
   if (typeof p === "string" && /^p[a-z0-9]{2,23}$/.test(p)) {
     // a product added from the admin: its own name and main photo
     try {
