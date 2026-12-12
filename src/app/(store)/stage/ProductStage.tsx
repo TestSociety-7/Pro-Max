@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { selectColor } from "../client";
-import type { StageHandle } from "./scene";
 
 // Cut-out photos of the two units (owner's photos, background removed).
 const CUTS: Record<string, { src: string; srcHi: string; aspect: number }> = {
@@ -24,117 +23,98 @@ const SINGLES = {
 
 type Swatch = { key: string; label: string; available: boolean };
 
-function webglAvailable() {
-  try {
-    const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
+const TURN_FRAMES = 36;
 
 /**
- * Hero stage. Always renders a static poster first (fast, works without JS or
- * WebGL, and is what reduced-motion users keep). When the browser can, the
- * real-time 3D turntable loads on top of it.
+ * Hero stage: a 360° turn rendered in Blender, shown as plain pictures (no live 3D, so phones
+ * stay smooth). Every angle is in the page already decoded; turning only fades the next one in.
+ * It turns slowly by itself and follows the finger when dragged. The salad maker has one set
+ * of pictures per colour and the colour buttons switch between them.
  */
-export function ProductStage({ colors, accent, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" | "mincer" | "hob" }) {
+export function ProductStage({ colors, name, kind = "salad" }: { colors: Swatch[]; accent: string; name: string; kind?: "salad" | "vacuum" | "fryer" | "juicer" | "cooker" | "mincer" | "hob" }) {
   const one = kind === "salad" ? null : SINGLES[kind];
   const vac = !!one;
+  const sets = one ? [{ key: one.key, dir: kind }] : colors.filter((c) => CUTS[c.key]).map((c) => ({ key: c.key, dir: `salad/${c.key}` }));
+  const [active, setActive] = useState(colors[0]?.key ?? sets[0]?.key ?? "black");
+  const [frame, setFrame] = useState(0);
+  const [broken, setBroken] = useState(false);
+  const drag = useRef<{ x: number; f: number; moved: boolean } | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<StageHandle | null>(null);
-  const [live, setLive] = useState(false);
-  const [active, setActive] = useState(colors[0]?.key ?? "black");
-  const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {
-    const el = wrap.current;
-    const cv = canvas.current;
-    if (!el || !cv) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (reduce || saveData || !webglAvailable()) return;
-
-    let disposed = false;
-    const hi = window.devicePixelRatio * el.clientHeight > 1100;
-    const stageColors = one
-      ? [{ key: one.key, src: hi ? one.srcHi : one.src, aspect: one.aspect }]
-      : colors
-          .filter((c) => CUTS[c.key])
-          .map((c) => ({ key: c.key, src: hi ? CUTS[c.key].srcHi : CUTS[c.key].src, aspect: CUTS[c.key].aspect }));
-
-    import("./scene")
-      .then(({ createStage }) =>
-        createStage({ canvas: cv, container: el, colors: stageColors, accent, kind, onReady: () => !disposed && setLive(true) }),
-      )
-      .then((h) => {
-        if (disposed) h.dispose();
-        else handle.current = h;
-      })
-      .catch((err) => console.warn("3D stage unavailable, showing photo instead.", err));
-
-    const onScroll = () => {
-      const r = el.getBoundingClientRect();
-      handle.current?.setScrollProgress(-r.top / Math.max(1, r.height));
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    const onColor = (e: Event) => {
-      const k = String((e as CustomEvent).detail);
-      setActive(k);
-      handle.current?.focus(k);
-    };
+    const onColor = (e: Event) => setActive(String((e as CustomEvent).detail));
     if (!vac) window.addEventListener("promax:color", onColor);
-    const onZoom = (e: Event) => setZoomed(Number((e as CustomEvent).detail) > 1.02);
-    el.addEventListener("stage:zoom", onZoom);
-
+    let spin: ReturnType<typeof setInterval> | undefined;
+    let seen = true;
+    const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
+    if (wrap.current) io.observe(wrap.current);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // slow turn, paused while the finger holds it or the stage is off screen
+      spin = setInterval(() => {
+        if (!drag.current && seen && !document.hidden) setFrame((f) => (f + 1) % TURN_FRAMES);
+      }, 130);
+    }
     return () => {
-      disposed = true;
-      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("promax:color", onColor);
-      el.removeEventListener("stage:zoom", onZoom);
-      handle.current?.dispose();
-      handle.current = null;
+      if (spin) clearInterval(spin);
+      io.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const shown = sets.find((s) => s.key === active) ?? sets[0];
+
   return (
-    <div className={`stage${live ? " is-live" : ""}${vac ? ` stage-vacuum stage-${kind}` : ""}`} ref={wrap}>
-      {one ? (
-        <div className="stage-poster" aria-hidden={live}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="poster-front"
-            src={one.src}
-            alt={name}
-            width={one.w}
-            height={one.h}
-            fetchPriority="high"
-            // until a product's turn pictures are published, its photo cut-out stands in
-            onError={(e) => {
-              const im = e.currentTarget;
-              const cut = `/product/${kind}/cut-700.webp`;
-              if (!im.src.endsWith(cut)) im.src = cut;
+    <div className={`stage stage-frames is-live${vac ? ` stage-vacuum stage-${kind}` : ""}`} ref={wrap}>
+      <div className="rt">
+        <div className="rt-scene">
+          <span className="rt-halo" aria-hidden />
+          <div className="rt-platform" aria-hidden>
+            <span className="rt-ring" />
+            <span className="rt-ring r2" />
+          </div>
+          <div
+            className={`rt-product rt-turn turn-${kind}`}
+            onPointerDown={(e) => {
+              drag.current = { x: e.clientX, f: frame, moved: false };
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             }}
-          />
+            onPointerMove={(e) => {
+              const d = drag.current;
+              if (!d) return;
+              const steps = Math.round((e.clientX - d.x) / 8);
+              if (steps) d.moved = true;
+              setFrame((((d.f - steps) % TURN_FRAMES) + TURN_FRAMES) % TURN_FRAMES);
+            }}
+            onPointerUp={() => (drag.current = null)}
+            onPointerCancel={() => (drag.current = null)}
+          >
+            {broken ? (
+              // turn pictures missing: the photo cut-out stands in
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={one ? `/product/${kind}/cut-700.webp` : `/product/cut-${active}-700.webp`} alt={name} />
+            ) : (
+              sets.map((set) =>
+                Array.from({ length: TURN_FRAMES }, (_, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={`${set.key}${i}`}
+                    className={`rt-f${set === shown && i === frame ? " is-on" : ""}`}
+                    src={`/product/${set.dir}/turn/700/t${String(i).padStart(2, "0")}.webp`}
+                    alt={set === shown && i === 0 ? name : ""}
+                    width={one ? one.w : 700}
+                    height={one ? one.h : 504}
+                    draggable={false}
+                    decoding="async"
+                    fetchPriority={i === 0 && set === shown ? "high" : "low"}
+                    onError={i === 0 ? () => setBroken(true) : undefined}
+                  />
+                )),
+              )
+            )}
+          </div>
         </div>
-      ) : (
-      <div className="stage-poster" aria-hidden={live}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="poster-back" src="/product/cut-beige-700.webp" alt="" width={404} height={700} fetchPriority="high" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          className="poster-front"
-          src="/product/cut-black-700.webp"
-          alt={`${name} باللونين الأسود والبيج`}
-          width={388}
-          height={700}
-          fetchPriority="high"
-        />
       </div>
-      )}
-      <canvas ref={canvas} className="stage-canvas" aria-hidden="true" />
       <div className="stage-ui">
         {!vac && (
         <div className="stage-swatches" role="radiogroup" aria-label="اختر اللون">
@@ -153,24 +133,8 @@ export function ProductStage({ colors, accent, name, kind = "salad" }: { colors:
           ))}
         </div>
         )}
-        {live && <p className="stage-hint">اسحب لتدوير المنصّة</p>}
+        <p className="stage-hint">اسحب للتدوير</p>
       </div>
-      {live && (
-        <div className="zoom-ui">
-          <p className={`zoom-hint${zoomed ? " is-zoomed" : ""}`} aria-hidden>
-            {zoomed ? "حرّك بإصبعك لتدوير المنتج" : "قرّب بإصبعين · اسحب للتدوير"}
-          </p>
-          <button
-            type="button"
-            className="zoom-btn"
-            onClick={() => handle.current?.zoomTo(zoomed ? 1 : 2)}
-            aria-label={zoomed ? "تصغير" : "تكبير المنتج"}
-            aria-pressed={zoomed}
-          >
-            <ZoomIcon out={zoomed} />
-          </button>
-        </div>
-      )}
     </div>
   );
 }
