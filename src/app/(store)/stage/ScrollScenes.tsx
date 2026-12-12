@@ -106,7 +106,7 @@ export function SaladCut(_: { accent: string; color: string }) {
   return (
     <FrameStory
       dir="salad"
-      count={40}
+      count={60}
       label="شاهد ماكينة السلطة"
       className="ss-salad"
       steps={[
