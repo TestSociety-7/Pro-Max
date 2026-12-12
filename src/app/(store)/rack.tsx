@@ -274,34 +274,22 @@ export function RackTurntable({ name }: { name: string }) {
   const [frame, setFrame] = useState(0);
   const paused = useRef(false);
   const drag = useRef<{ x: number; f: number } | null>(null);
-  const [size, setSize] = useState(700);
+  // 700 px pictures for every screen: the rack hero is never wider than that
+  const size = 700;
   // until the turn pictures are published, show the rack photos
   const [broken, setBroken] = useState(false);
 
   useEffect(() => {
-    const big = Math.min(innerWidth, innerHeight) >= 600 || devicePixelRatio * innerWidth > 1100;
-    const sz = big ? 1000 : 700;
-    setSize(sz);
-    // warm the cache so turning never waits for a picture
-    const keep: HTMLImageElement[] = [];
-    for (const set of ["open", "covered"] as const)
-      for (let i = 0; i < RACK_FRAMES; i++) {
-        const im = new Image();
-        im.decoding = "async";
-        im.src = rackFrame(set, sz, i);
-        keep.push(im);
-      }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const spin = setInterval(() => {
       if (!drag.current) setFrame((f) => (f + 1) % RACK_FRAMES);
-    }, 110);
+    }, 140);
     const flip = setInterval(() => {
       if (!paused.current) setCovered((c) => !c);
     }, 6000);
     return () => {
       clearInterval(spin);
       clearInterval(flip);
-      keep.length = 0;
     };
   }, []);
 
@@ -332,16 +320,35 @@ export function RackTurntable({ name }: { name: string }) {
           onPointerUp={() => (drag.current = null)}
           onPointerCancel={() => (drag.current = null)}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={broken ? `/product/rack/cut-${covered ? "covered" : "open"}-700.webp` : rackFrame(covered ? "covered" : "open", size, frame)}
-            onError={() => setBroken(true)}
-            alt={covered ? `${name} مع الغطاء الحراري` : `${name} مفتوح`}
-            width={1000}
-            height={720}
-            draggable={false}
-            fetchPriority="high"
-          />
+          {broken ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/product/rack/cut-${covered ? "covered" : "open"}-700.webp`}
+              alt={covered ? `${name} مع الغطاء الحراري` : `${name} مفتوح`}
+              width={700}
+              height={449}
+            />
+          ) : (
+            // every angle is in the page already decoded; turning only changes which one is visible
+            (["open", "covered"] as const).map((set) =>
+              Array.from({ length: RACK_FRAMES }, (_, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={`${set}${i}`}
+                  className={`rt-f${(set === "covered") === covered && i === frame ? " is-on" : ""}`}
+                  src={rackFrame(set, size, i)}
+                  alt={i === 0 && (set === "covered") === covered ? (covered ? `${name} مع الغطاء الحراري` : `${name} مفتوح`) : ""}
+                  width={1000}
+                  height={720}
+                  draggable={false}
+                  decoding="async"
+                  loading="eager"
+                  fetchPriority={i === 0 && set === "open" ? "high" : "low"}
+                  onError={i === 0 && set === "open" ? () => setBroken(true) : undefined}
+                />
+              )),
+            )
+          )}
         </div>
       </div>
       <div className="rt-pills" role="group" aria-label="شكل المنشر">

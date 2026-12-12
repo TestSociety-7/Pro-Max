@@ -91,6 +91,10 @@ const POUR_VERT = /* glsl */ `
 const POUR_FRAG = /* glsl */ `
   uniform sampler2D uFrom;
   uniform sampler2D uTo;
+  // the next angle of a 360° turn and how far towards it (blends the pictures so turning is smooth)
+  uniform sampler2D uFromN;
+  uniform sampler2D uToN;
+  uniform float uMix;
   uniform float uP;
   uniform float uB;
   uniform float uT;
@@ -102,8 +106,8 @@ const POUR_FRAG = /* glsl */ `
     float waveEdge = sin(vUv.x * 13.0 + uT * 3.0) * 0.012;
     float front = 1.0 - uP * 1.3 + waveEdge - drip * smoothstep(0.0, 0.25, uP) * (1.0 - uP);
     float poured = smoothstep(front - 0.008, front + 0.008, vUv.y);
-    vec4 a = texture2D(uFrom, vUv);
-    vec4 b = texture2D(uTo, vUv);
+    vec4 a = mix(texture2D(uFrom, vUv), texture2D(uFromN, vUv), uMix);
+    vec4 b = mix(texture2D(uTo, vUv), texture2D(uToN, vUv), uMix);
     vec4 c = mix(a, b, poured);
     if (c.a < 0.04) discard;
     // a glossy wet line right at the front while it runs
@@ -286,6 +290,9 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       uniforms: {
         uFrom: { value: textures[i] },
         uTo: { value: textures[i] },
+        uFromN: { value: textures[i] },
+        uToN: { value: textures[i] },
+        uMix: { value: 0 },
         uP: { value: 0 },
         uB: { value: 1 },
         uT: { value: 0 },
@@ -471,6 +478,7 @@ export async function createStage(o: Opts): Promise<StageHandle> {
         const tx = loader.load(`/product/${dir}/turn/${size}/t${String(i).padStart(2, "0")}.webp`, () => {
           tx.colorSpace = SRGBColorSpace;
           tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
+          renderer.initTexture(tx);
           tx.userData.ok = true;
         });
         tx.colorSpace = SRGBColorSpace;
@@ -772,18 +780,29 @@ export async function createStage(o: Opts): Promise<StageHandle> {
       const p0 = products[0];
       const set = turnSets[turnSet];
       const n = set.length;
-      let k = Math.round(((-tableAngle / TAU) % 1) * n);
-      k = ((k % n) + n) % n;
-      // keep the last loaded picture until the next one is in
-      const tx = set[k];
-      const fx = turnSets[turnPrev][k];
-      if (p0.pour < 1 && fx.userData.ok && tx.userData.ok) {
-        // colour change: the new colour pours over the same angle
-        p0.mat.uniforms.uFrom.value = fx;
-        p0.mat.uniforms.uTo.value = tx;
-      } else if (tx.userData.ok) {
-        p0.mat.uniforms.uFrom.value = tx;
-        p0.mat.uniforms.uTo.value = tx;
+      // exact position between two rendered angles: show both, blended
+      let f = ((-tableAngle / TAU) % 1) * n;
+      f = ((f % n) + n) % n;
+      const k = Math.floor(f) % n;
+      const k2 = (k + 1) % n;
+      const u = p0.mat.uniforms;
+      const pick = (s: Texture[], i: number) => (s[i].userData.ok ? s[i] : null);
+      const tx = pick(set, k);
+      const tx2 = pick(set, k2) ?? tx;
+      const fx = pick(turnSets[turnPrev], k);
+      const fx2 = pick(turnSets[turnPrev], k2) ?? fx;
+      if (tx && tx2) {
+        u.uMix.value = f - Math.floor(f);
+        if (p0.pour < 1 && fx && fx2) {
+          // colour change: the new colour pours over the same angle
+          u.uFrom.value = fx;
+          u.uFromN.value = fx2;
+        } else {
+          u.uFrom.value = tx;
+          u.uFromN.value = tx2;
+        }
+        u.uTo.value = tx;
+        u.uToN.value = tx2;
       }
     }
 
