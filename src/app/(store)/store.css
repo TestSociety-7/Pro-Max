@@ -4140,11 +4140,11 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 /* ---- 3D scroll stories (rack opens / salad maker cuts) ---- */
 .ss { position: relative; height: 250svh; }
 .ss-salad { height: 300svh; }
-.ss-sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.ss-sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; touch-action: pan-y; }
 .ss-stage { position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease; touch-action: pan-y; }
 .ss-stage.is-live { opacity: 1; }
 .ss-stage.is-tap { cursor: pointer; }
-.ss-stage canvas { display: block; width: 100%; height: 100%; }
+.ss-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
 .ss-steps {
   position: absolute; inset-inline: 0; top: max(76px, calc(env(safe-area-inset-top) + 64px));
   list-style: none; margin: 0 auto; padding: 0 16px; max-width: 520px;
@@ -4398,10 +4398,10 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 
 /* rack hero: 360° turn rendered in Blender (pictures swap as it turns, drag to turn) */
 .rt-product.rt-turn { touch-action: pan-y; cursor: grab; bottom: 10%; height: 84%; left: 0; right: 0; }
-.rt-product.rt-turn img { animation: none; transition: none; filter: none; user-select: none; -webkit-user-drag: none; }
+.rt-product.rt-turn img, .rt-product.rt-turn canvas { animation: none; transition: none; filter: none; user-select: none; -webkit-user-drag: none; }
 /* the new angle fades in on top while the last one stays until it is covered: no see-through moment */
-.rt-product.rt-turn img.rt-f { opacity: 0; z-index: 0; transition: opacity 0s linear 0.14s; }
-.rt-product.rt-turn img.rt-f.is-on { opacity: 1; z-index: 1; transition: opacity 0.12s linear; }
+.rt-product.rt-turn img.rt-f { opacity: 0; z-index: 0; transition: opacity 0s linear; }
+.rt-product.rt-turn img.rt-f.is-on { opacity: 1; z-index: 1; transition: opacity 0s linear; }
 
 /* product heroes: 360° turn made of pictures (no live 3D) */
 .stage-frames { display: grid; align-content: center; }
@@ -4413,4 +4413,5 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .stage-frames .stage-swatches { pointer-events: auto; }
 /* 360° turn (SpinCanvas): stacked angles, only the class moves */
 .rt-product.rt-turn .spin-box { position: absolute; inset: 0; touch-action: pan-y; cursor: grab; }
+.rt-product.rt-turn .spin-render { display: block; width: 100%; height: 100%; object-fit: contain; touch-action: pan-y; }
 .rt-product.rt-turn .spin-box:active { cursor: grabbing; }

@@ -220,6 +220,9 @@ function FrameStory({ dir, count, label, className, steps }: { dir: string; coun
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const frames = useRef<HTMLImageElement[]>([]);
+  const requested = useRef(new Set<number>());
+  const loading = useRef(0);
+  const loadNearRef = useRef<(index: number) => void>(() => {});
   const want = useRef(0);
   const shown = useRef(-1);
   const [live, setLive] = useState(false);
@@ -233,10 +236,12 @@ function FrameStory({ dir, count, label, className, steps }: { dir: string; coun
     // the nearest frame that has loaded
     let i = want.current;
     for (let d = 0; d < HOB_STORY_FRAMES; d++) {
-      const a = frames.current[i - d];
-      if (a?.complete && a.naturalWidth) { i -= d; break; }
-      const b = frames.current[i + d];
-      if (b?.complete && b.naturalWidth) { i += d; break; }
+      const before = i - d;
+      const after = i + d;
+      const a = before >= 0 ? frames.current[before] : undefined;
+      if (a?.complete && a.naturalWidth) { i = before; break; }
+      const b = after < HOB_STORY_FRAMES ? frames.current[after] : undefined;
+      if (b?.complete && b.naturalWidth) { i = after; break; }
     }
     const img = frames.current[i];
     if (!img?.complete || !img.naturalWidth) return;
@@ -269,18 +274,41 @@ function FrameStory({ dir, count, label, className, steps }: { dir: string; coun
       const img = new Image();
       img.decoding = "async";
       img.onload = () => {
+        loading.current = Math.max(0, loading.current - 1);
         if (first) {
           first = false;
           setLive(true);
         }
         draw();
+        loadNear(want.current);
       };
-      // frames not published yet: leave this part out instead of an empty stage
-      if (n === 0) img.onerror = () => setMissing(true);
-      img.src = `/product/${dir}/story/${big}/s${String(n).padStart(2, "0")}.webp`;
+      img.onerror = () => {
+        loading.current = Math.max(0, loading.current - 1);
+        if (n === 0) setMissing(true);
+        loadNear(want.current);
+      };
       return img;
     });
+    requested.current.clear();
+    loading.current = 0;
+    loadNear(0);
     };
+    const loadNear = (center: number) => {
+      // Keep only a small number of story images decoding at once. As the customer scrolls,
+      // pending work follows the newest frame instead of flooding a phone with all 60 renders.
+      const wanted = [center, center + 1, center - 1, center + 2, center - 2]
+        .filter((n) => n >= 0 && n < HOB_STORY_FRAMES);
+      while (loading.current < 3) {
+        const n = wanted.find((index) => !requested.current.has(index));
+        if (n === undefined) break;
+        const img = frames.current[n];
+        if (!img) break;
+        requested.current.add(n);
+        loading.current++;
+        img.src = `/product/${dir}/story/${big}/s${String(n).padStart(2, "0")}.webp`;
+      }
+    };
+    loadNearRef.current = loadNear;
     const io = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return;
@@ -303,6 +331,7 @@ function FrameStory({ dir, count, label, className, steps }: { dir: string; coun
     section,
     (v) => {
       want.current = Math.round(v * (HOB_STORY_FRAMES - 1));
+      loadNearRef.current(want.current);
       draw();
       setP(Math.round(v * 50) / 50);
     },

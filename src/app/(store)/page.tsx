@@ -57,8 +57,8 @@ export async function generateMetadata(
   return { title, description, openGraph: { ...og, title, description, url: "/?p=rack", images: ["/og-rack.jpg"] } };
 }
 
-export default async function Home() {
-  const vapidKey = await vapidPublicKey().catch(() => "");
+export default async function Home({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const [{ p: requestedProduct }, vapidKey] = await Promise.all([searchParams, vapidPublicKey().catch(() => "")]);
   let product = DEFAULT_PRODUCT;
   let settings = DEFAULT_SETTINGS;
   let offers: Offer[] = [];
@@ -182,6 +182,14 @@ export default async function Home() {
       : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: heroOffer?.includesDelivery ? "شامل التوصيل" : "", badge: heroOffer ? heroOffer.badge.trim() || heroOffer.title : "", img: "/product/cut-black-700.webp", cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer }]),
     ...extraViews.filter((v) => !isCut(v.x.id)).map(extraItem),
   ];
+  const requestedView = typeof requestedProduct === "string" ? requestedProduct : "";
+  const validProductViews = new Set<string>([
+    "salad",
+    ...(showRack ? ["rack"] : []),
+    ...extraViews.map((v) => v.x.id),
+  ]);
+  const defaultView = catalogItems.length ? "home" : showRack ? "rack" : "salad";
+  const initialView = validProductViews.has(requestedView) ? requestedView : defaultView;
   // «سلتي»: what the cart needs to price each product on the phone (same rule as the server)
   const cartInfo: CartInfo = {
     currency: settings.currencyCode,
@@ -234,7 +242,7 @@ export default async function Home() {
       <main id="top">
         <ProductPages
           home={catalogItems.length ? <Catalog items={catalogItems} /> : undefined}
-          initial={showRack ? "rack" : "salad"}
+          initial={initialView}
           tabs={
             showRack || extraViews.length
               ? [

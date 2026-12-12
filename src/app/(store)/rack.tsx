@@ -91,7 +91,7 @@ type Tab = { key: string; label: string; img: string; photo?: boolean };
 
 /** Full product pages under one switch: the customer picks which product to see. */
 export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: { initial: string; tabs: Tab[]; rack: ReactNode; salad: ReactNode; extra?: Record<string, ReactNode>; home?: ReactNode }) {
-  const [view, setView] = useState<string>(home ? "home" : initial);
+  const [view, setView] = useState<string>(initial);
   const valid = (k: string) => (k === "home" && !!home) || tabs.some((t) => t.key === k) || k === initial;
 
   // remember the choice in the address (?p=salad) so a reload or a shared link keeps it
