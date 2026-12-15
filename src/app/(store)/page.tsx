@@ -13,7 +13,7 @@ import { ZoomStage } from "./ZoomStage";
 import { ProductStage } from "./stage/ProductStage";
 import { CookerHeat, HobFlame, MincerGrind, FryerCook, JuicerPress, RackUnfold, SaladCut, VacuumClean } from "./stage/ScrollScenes";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
-import { ProductPages, RackSection, RackTurntable, ShareButton, type RackView } from "./rack";
+import { ProductPages, RackSection, RackTurntable, ShareButton, VideoShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
 import { CallIcon, CashIcon, PhoneIcon } from "./icons";
 
@@ -331,8 +331,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                       <h2 id="vac-video-title">المكنسة على الطبيعة.</h2>
                     </div>
                     <div className="sv-grid">
-                      <figure className="sv-card" data-reveal>
+                      <figure className="sv-card" id={`video-${v.x.id}-1`} data-reveal>
                         <video className="sv-video" src="/product/vacuum/video.mp4" poster="/product/vacuum/video-poster.webp" controls playsInline preload="none" width={352} height={624} aria-label={`فيديو ${v.x.name}`} />
+                        <VideoShareButton item={v.x.id} n={1} name={`فيديو ${v.x.name}`} />
                       </figure>
                     </div>
                   </section>
@@ -474,13 +475,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
             <h2 id="videos-title">طريقة التركيب والاستخدام.</h2>
           </div>
           <div className="sv-grid">
-            <figure className="sv-card" data-reveal>
+            <figure className="sv-card" id="video-salad-1" data-reveal>
               <video className="sv-video" src="/product/video/how-to-use.mp4" poster="/product/video/how-to-use-poster.webp" controls playsInline preload="none" width={720} height={1280} aria-label={`فيديو طريقة تركيب واستخدام ${product.name}`} />
               <figcaption>كيفية تركيب المنتج واستخدامه</figcaption>
+              <VideoShareButton item="salad" n={1} name={`فيديو طريقة تركيب واستخدام ${product.name}`} />
             </figure>
-            <figure className="sv-card" data-reveal>
+            <figure className="sv-card" id="video-salad-2" data-reveal>
               <video className="sv-video" src="/product/video/salad-example.mp4" poster="/product/video/salad-example-poster.webp" controls playsInline preload="none" width={464} height={832} aria-label="فيديو مثال على تحضير سلطة" />
               <figcaption>مثال: تحضير سلطة</figcaption>
+              <VideoShareButton item="salad" n={2} name={`فيديو مثال تحضير سلطة ${product.name}`} />
             </figure>
           </div>
         </section>

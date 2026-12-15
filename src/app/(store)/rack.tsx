@@ -104,6 +104,8 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
       chooseItem(start);
       // opening a product page is not starting an order
       delete document.documentElement.dataset.checkout;
+      const v = new URLSearchParams(location.search).get("v");
+      if (v && /^\d{1,2}$/.test(v)) scrollToSharedVideo(start, v);
     }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,6 +144,7 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
       const u = new URL(location.href);
       if (k === "home") u.searchParams.delete("p");
       else u.searchParams.set("p", k);
+      u.searchParams.delete("v");
       u.hash = "";
       history.replaceState(null, "", u);
     }
@@ -325,26 +328,31 @@ export function RackTurntable({ name }: { name: string }) {
   );
 }
 
+/** Opens the share sheet with ONLY the link, so it always opens on tap or paste
+ * (a name before the link turned the whole text into a Google search). Falls back to copying. */
+async function shareLink(url: string, name: string): Promise<boolean> {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: name, url });
+      return false;
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") return false;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    window.prompt("انسخ الرابط", url);
+    return false;
+  }
+  return true;
+}
+
 /** Shares a link that opens this exact product page (?p=rack / ?p=salad). */
 export function ShareButton({ item, name }: { item: string; name: string }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    const url = `${location.origin}/?p=${item}`;
-    if (navigator.share) {
-      try {
-        // Many apps (WhatsApp, Instagram…) drop the url field when text is set, so the link goes inside the text.
-        await navigator.share({ title: name, text: `${name}\n${url}` });
-        return;
-      } catch (e) {
-        if ((e as Error)?.name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      window.prompt("انسخ الرابط", url);
-      return;
-    }
+    if (!(await shareLink(`${location.origin}/?p=${encodeURIComponent(item)}`, name))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2200);
   };
@@ -359,4 +367,44 @@ export function ShareButton({ item, name }: { item: string; name: string }) {
       {copied ? "تم نسخ الرابط" : "مشاركة"}
     </button>
   );
+}
+
+/** Shares a link that opens this product page and scrolls to this video (?p=salad&v=2). */
+export function VideoShareButton({ item, n, name }: { item: string; n: number; name: string }) {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    if (!(await shareLink(`${location.origin}/?p=${encodeURIComponent(item)}&v=${n}`, name))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2200);
+  };
+  return (
+    <button type="button" className="sv-share" onClick={share} aria-label={`مشاركة ${name}`}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <circle cx="18" cy="5" r="3" />
+        <circle cx="6" cy="12" r="3" />
+        <circle cx="18" cy="19" r="3" />
+        <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+      </svg>
+      {copied ? "تم نسخ الرابط" : "مشاركة الفيديو"}
+    </button>
+  );
+}
+
+/** A shared video link (?v=2) scrolls to that video once the product page is on screen. */
+function scrollToSharedVideo(item: string, n: string) {
+  const find = () => document.getElementById(`video-${item}-${n}`);
+  let tries = 0;
+  const go = () => {
+    const el = find();
+    if (!el) {
+      if (++tries < 20) setTimeout(go, 100);
+      return;
+    }
+    el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+    // photos above may still be loading: settle on the video once more after they land
+    const again = () => find()?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (document.readyState === "complete") setTimeout(again, 400);
+    else addEventListener("load", () => setTimeout(again, 100), { once: true });
+  };
+  setTimeout(go, 150);
 }
