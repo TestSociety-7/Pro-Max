@@ -36,12 +36,31 @@ const SHARE_IMAGES: Record<string, string> = {
   [HOB_ID]: "/share/hob.jpg",
 };
 
+/** Videos that can be shared on their own (?p=<product>&v=<n>). */
+const SHARE_VIDEOS: Record<string, { title: string }> = {
+  "salad-1": { title: "فيديو: طريقة تركيب واستخدام قطاعة السلطات" },
+  "salad-2": { title: "فيديو: مثال تحضير سلطة بقطاعة السلطات" },
+  [`${VACUUM_ID}-1`]: { title: "فيديو: المكنسة على الطبيعة" },
+};
+
 /** Each product link carries its own title and photo for messaging apps. */
 export async function generateMetadata(
   { searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> },
   parent: ResolvingMetadata,
 ): Promise<Metadata> {
-  const { p } = await searchParams;
+  const { p, v } = await searchParams;
+  // a shared video link shows that video's picture and title, not the product's
+  const video = typeof p === "string" && typeof v === "string" ? SHARE_VIDEOS[`${p}-${v}`] : undefined;
+  if (video) {
+    const og = (await parent).openGraph;
+    let storeName = DEFAULT_SETTINGS.storeName;
+    try {
+      ({ storeName } = await getSettings());
+    } catch {}
+    const title = `${video.title} | ${storeName}`;
+    const description = "شاهد الفيديو على الموقع. الدفع عند الاستلام.";
+    return { title, description, openGraph: { ...og, title, description, url: `/?p=${p}&v=${v}`, images: [{ url: `/share/video-${p}-${v}.jpg`, width: 1200, height: 630, alt: video.title }] } };
+  }
   if (p === undefined || p === "home") {
     // the home link (all products) shows the store logo, not one product
     const og = (await parent).openGraph;
