@@ -20,6 +20,8 @@ import { HelloName } from "./CustomerApp";
 type Beat = { key: string; word: string; ink: [number, number, number] };
 
 const BEATS: Beat[] = [
+  // the salad maker comes first when a customer opens the store (person 2026-12-17)
+  { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
   { key: "vacuum", word: "بيت أنظف.", ink: [255, 255, 255] },
   { key: "fryer", word: "أكل أخف.", ink: [255, 255, 255] },
   { key: "juicer", word: "عصير طازج.", ink: [255, 255, 255] },
@@ -27,7 +29,6 @@ const BEATS: Beat[] = [
   { key: "mincer", word: "كبة بالبيت.", ink: [255, 255, 255] },
   { key: "pc5fb56", word: "لهبة زرقاء.", ink: [255, 255, 255] },
   { key: "rack", word: "غسيل أسرع.", ink: [26, 18, 12] },
-  { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
 ];
 
 // the gas hob's four burners in its picture (fractions of width, height)
@@ -527,7 +528,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                         style={{ "--dx": d.x, "--dy": d.y, "--dr": `${d.r}deg` } as React.CSSProperties}
                       />
                     ))}
-                    <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+                    <img src="/product/cut-black-700.webp" alt="" width={388} height={700} loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async" />
                   </>
                 ) : b.key === "pc5fb56" ? (
                   <img src="/product/hob/cut-700.webp" alt="" width={700} height={434} loading={i === 0 ? "eager" : "lazy"} decoding="async" />

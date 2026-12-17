@@ -8,7 +8,7 @@ import { useSelectedColor } from "./client";
 import { validateOrder, type FieldErrors, type OrderInput } from "@/lib/validation";
 import { CheckIcon, WhatsAppIcon } from "./icons";
 import { Celebration } from "./showcase";
-import { OFFER_EVENT, type OfferView } from "./offers";
+import { money, OFFER_EVENT, type OfferView } from "./offers";
 import { ITEM_EVENT } from "./rack";
 import { cartTotals } from "@/lib/cart";
 import { useCartLines, type CartInfo } from "./cartui";
@@ -49,20 +49,6 @@ type Props = {
   /** «سلتي»: prices of every product, to order the whole cart at once */
   cart?: CartInfo;
 };
-
-function money(cents: number, currency: string) {
-  const amount = cents / 100;
-  try {
-    return new Intl.NumberFormat("ar-u-nu-latn", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return String(amount);
-  }
-}
 
 /** Lets the admin see that WhatsApp opened with this order's message. */
 function markWaOpened(ref: string, key: string) {

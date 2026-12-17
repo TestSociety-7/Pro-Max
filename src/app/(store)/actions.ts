@@ -1,6 +1,8 @@
 "use server";
 
 import { headers } from "next/headers";
+import { ipKey } from "@/lib/ip";
+import { rateLimited } from "@/lib/ops";
 import { createOrder, type NewOrder, type Order, getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
 import { notifyAdmins } from "@/lib/push";
 import { after } from "next/server";
@@ -29,16 +31,18 @@ export type OrderState =
       short: string;
     };
 
-// Light per-process throttle against scripted spam. Serverless instances do not
-// share this, so treat it as a speed bump, not a guarantee.
+// Throttle against scripted spam: 8 orders per 10 minutes from one IP. Checked in this
+// process first (fast), then in the database so every server instance shares the count.
 const recent = new Map<string, number[]>();
-function throttled(key: string): boolean {
+async function throttled(): Promise<boolean> {
+  const key = ipKey(await headers());
   const now = Date.now();
   const list = (recent.get(key) ?? []).filter((t) => now - t < 10 * 60 * 1000);
   list.push(now);
   recent.set(key, list);
   if (recent.size > 5000) recent.clear();
-  return list.length > 8;
+  if (list.length > 8) return true;
+  return rateLimited(`order:${key}`, 8, 10 * 60_000).catch(() => false);
 }
 
 function whatsappOrderLink(number: string, text: string): string {
@@ -117,9 +121,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
     }
     const errs = validateOrder({ ...input, quantity: 1 }, { maxPerOrder: 1, colors: availableColors.map((c) => c.key) });
     if (Object.keys(errs).length) return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors: errs, values };
-    const h = await headers();
-    const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-    if (throttled(ip)) return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
+    if (await throttled()) return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
     const zone = settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside";
     const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;
     const colorLabel = availableColors.find((c) => c.key === input.color)!.label;
@@ -203,9 +205,7 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
     return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors, values };
   }
 
-  const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-  if (throttled(ip)) {
+  if (await throttled()) {
     return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
   }
 
@@ -301,9 +301,7 @@ async function placeRackOrder(
   if (Object.keys(fieldErrors).length) {
     return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors, values };
   }
-  const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-  if (throttled(ip)) {
+  if (await throttled()) {
     return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
   }
 
@@ -381,9 +379,7 @@ async function placeCustomOrder(
   if (Object.keys(fieldErrors).length) {
     return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors, values };
   }
-  const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-  if (throttled(ip)) {
+  if (await throttled()) {
     return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
   }
 
@@ -503,9 +499,7 @@ async function placeCartOrder(
     else merged.push({ ...l, line: { ...l.line } });
   }
 
-  const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-  if (throttled(ip)) return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
+  if (await throttled()) return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
 
   const zone = settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside";
   const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;

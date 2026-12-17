@@ -1,15 +1,13 @@
 "use server";
 
 import { headers } from "next/headers";
-import { createHash } from "node:crypto";
+import { ipKey as keyOf } from "@/lib/ip";
 import { nameForPhone, rateLimited, tokensForPhone } from "@/lib/ops";
 
 export type LookupState = { message?: string; found?: { t: string; ref: string }[]; name?: string };
 
 async function ipKey() {
-  const h = await headers();
-  const ip = h.get("x-real-ip") || (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-  return createHash("sha256").update(ip).digest("base64url").slice(0, 16);
+  return keyOf(await headers());
 }
 
 /** The phone used at checkout → that phone's orders (they join «طلباتي» on this device). No account needed. */

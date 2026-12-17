@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { getOrder, type Order } from "./db";
+import { type Order } from "./db";
 import { STATUS_CUSTOMER_TEXT, STATUS_LABEL, type OrderStatus } from "./content";
 import { addOrderEvent, assignCompany, assignDriver, audit, getStaff, setReady, setStatus, type Actor } from "./ops";
 import { notifyCustomer, notifyRole, notifyUser } from "./push";
@@ -118,6 +118,3 @@ export async function messageCustomer(o: Order, kind: "remind" | "message", text
   pushCustomer(o, body);
 }
 
-export async function reload(id: number) {
-  return getOrder(id);
-}

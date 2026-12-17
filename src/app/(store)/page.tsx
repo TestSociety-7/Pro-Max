@@ -232,14 +232,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
   // the home page: every product as a card (person 2026-12-06, many products coming)
   const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: thumbOf(v), imageSize: isCut(v.x.id) ? CUT_SIZE[v.x.id] : [v.photos[0].w, v.photos[0].h], cut: isCut(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off });
   const catalogItems: CatalogItem[] = [
-    // the new vacuum cleaner is shown first (person 2026-12-07)
+    // the salad maker is shown first (person 2026-12-17)
+    ...(dbError
+      ? []
+      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/cut-black-700.webp", imageSize: [388, 700] as const, cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off }]),
+    // then the new vacuum cleaner and the products with a cut-out photo (person 2026-12-07)
     ...extraViews.filter((v) => isCut(v.x.id)).map(extraItem),
     ...(showRack
       ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/rack/cut-open-700.webp", imageSize: [700, 449] as const, cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off }]
       : []),
-    ...(dbError
-      ? []
-      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/cut-black-700.webp", imageSize: [388, 700] as const, cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off }]),
     ...extraViews.filter((v) => !isCut(v.x.id)).map(extraItem),
   ];
   // «عروض اليوم» on the home page: the salad maker offers and the rack + salad bundle

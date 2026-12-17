@@ -1,9 +1,10 @@
 import "server-only";
 import { createHmac, scryptSync, timingSafeEqual, createHash, randomBytes } from "node:crypto";
 import { adminSessionUser, createAdminSession, deleteAdminSession, deleteAllAdminSessions, readContent, writeContent } from "./db";
-import { findStaffForLogin, getStaff, listStaffForLogin, MAIN_USERNAME, type Actor } from "./ops";
+import { getStaff, listStaffForLogin, MAIN_USERNAME, type Actor } from "./ops";
 import { homeFor, isRole, permsFor, type Perm, type Role } from "./roles";
 import { cache } from "react";
+import { ipKey } from "./ip";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -46,10 +47,6 @@ export function hashPassword(password: string): string {
   const key = scryptSync(password, salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: 64 * 1024 * 1024 });
   return ["scrypt", SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString("base64url"), key.toString("base64url")].join(":");
 }
-
-// used for unknown usernames so a wrong username takes as long as a wrong password
-let dummyHash = "";
-const DUMMY_HASH = () => (dummyHash ||= hashPassword(randomBytes(8).toString("hex")));
 
 export function verifyHash(password: string, stored: string): boolean {
   const parts = stored.split(":");
@@ -253,8 +250,5 @@ export async function actorOf(s: Staff): Promise<Actor> {
 }
 
 export async function clientKey(): Promise<string> {
-  const h = await headers();
-  // on Vercel x-real-ip is set by the platform and cannot be faked by the visitor
-  const ip = h.get("x-real-ip") || (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-  return createHash("sha256").update(ip).digest("base64url").slice(0, 16);
+  return ipKey(await headers());
 }

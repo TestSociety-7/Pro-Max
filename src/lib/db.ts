@@ -866,10 +866,6 @@ export async function hasPushSub(endpoint: string, userId: string): Promise<bool
   return rows.length > 0;
 }
 
-export async function deletePushSubsOfUser(userId: string) {
-  await (await db()).query("DELETE FROM staff_push WHERE user_id = ?", [userId]);
-}
-
 export async function listPushSubs(): Promise<{ endpoint: string; data: string; userId: string }[]> {
   const rows = await (await db()).query("SELECT endpoint, data, user_id FROM staff_push");
   return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data), userId: String(r.user_id ?? "") }));

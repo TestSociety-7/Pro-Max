@@ -224,39 +224,6 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
   );
 }
 
-/** The other product, small, so it can be bought too without leaving the page. */
-export function MiniProduct({ item, name, price, note, img, open, photo = false }: { item: string; name: string; price: string; note: string; img: string; open: boolean; photo?: boolean }) {
-  const tilt = useTilt<HTMLDivElement>();
-  return (
-    <section className="mini-wrap" aria-label={`اطلب أيضاً ${name}`}>
-      <div ref={tilt} className={`mini-card ${photo ? "mini-photo" : `mini-${item}`}`} data-reveal>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={img} alt="" width={item === "rack" ? 150 : photo ? 96 : 70} height={item === "rack" ? 97 : photo ? 96 : 126} loading="lazy" />
-        <div className="mini-info">
-          <p className="eyebrow">اطلب أيضاً</p>
-          <h3>{name}</h3>
-          <div className="mini-buy">
-            <strong>{price || "السعر يُعلن قريباً"}</strong>
-            {note && price && <span className="mini-note">{note}</span>}
-          </div>
-        </div>
-        {open && (
-          <a
-            className="btn btn-primary mini-btn"
-            href="#order"
-            onClick={(e) => {
-              e.preventDefault();
-              chooseItem(item);
-              openCheckout();
-            }}
-          >
-            اطلب
-          </a>
-        )}
-      </div>
-    </section>
-  );
-}
 
 /**
  * Hero turntable for the rack, in the same spirit as the salad maker's stage:

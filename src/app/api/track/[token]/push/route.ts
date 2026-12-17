@@ -1,12 +1,7 @@
-import { createHash } from "node:crypto";
+import { ipKey } from "@/lib/ip";
 import { deleteCustomerSub, orderByToken, rateLimited, saveCustomerSub } from "@/lib/ops";
 
 export const dynamic = "force-dynamic";
-
-function ipKey(req: Request) {
-  const ip = req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-  return createHash("sha256").update(ip).digest("base64url").slice(0, 16);
-}
 
 async function readJson(req: Request): Promise<Record<string, unknown> | null> {
   const text = await req.text().catch(() => "");
@@ -24,7 +19,7 @@ const bad = (status = 400) => Response.json({ ok: false }, { status });
 /** Customer turns on notifications for their own order (proved by the tracking token). */
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  if (await rateLimited(`push:${ipKey(req)}`, 30, 60 * 60_000).catch(() => false)) return bad(429);
+  if (await rateLimited(`push:${ipKey(req.headers)}`, 30, 60 * 60_000).catch(() => false)) return bad(429);
   const o = await orderByToken(token).catch(() => null);
   if (!o) return bad(404);
   const body = await readJson(req);
