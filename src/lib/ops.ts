@@ -406,6 +406,47 @@ export async function listPushStats(limit = 8): Promise<PushStat[]> {
   return rows.map((r) => ({ tag: String(r.tag), title: String(r.title), sentAt: String(r.sent_at), devices: Number(r.devices), accepted: Number(r.accepted), shown: Number(r.shown), opened: Number(r.opened) }));
 }
 
+export type SiteMessage = { id: string; title: string; body: string; url: string };
+export type SiteMessageStat = SiteMessage & { createdAt: string; untilAt: string; online: number; shown: number; opened: number };
+
+/** A message for people browsing the store: shown to anyone on the site until `minutes` pass. */
+export async function createSiteMessage(m: Omit<SiteMessage, "id">, minutes: number, online: number): Promise<string> {
+  const now = Date.now();
+  const id = `site-${now}`;
+  await (await db()).query("INSERT INTO site_messages (id, title, body, url, created_at, until_at, online) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    id, m.title, m.body, m.url, new Date(now).toISOString(), new Date(now + minutes * 60_000).toISOString(), online,
+  ]);
+  activeCache = null;
+  return id;
+}
+
+// every visitor heartbeat asks for the current message; keep the answer for a few seconds
+let activeCache: { at: number; m: SiteMessage | null } | null = null;
+export async function activeSiteMessage(): Promise<SiteMessage | null> {
+  if (activeCache && Date.now() - activeCache.at < 8000) return activeCache.m;
+  const rows = await (await db()).query("SELECT id, title, body, url FROM site_messages WHERE until_at > ? ORDER BY created_at DESC LIMIT 1", [new Date().toISOString()]);
+  const r = rows[0];
+  const m = r ? { id: String(r.id), title: String(r.title), body: String(r.body), url: String(r.url) } : null;
+  activeCache = { at: Date.now(), m };
+  return m;
+}
+
+/** Stop a site message early. */
+export async function endSiteMessage(id: string) {
+  await (await db()).query("UPDATE site_messages SET until_at = ? WHERE id = ?", [new Date().toISOString(), id]);
+  activeCache = null;
+}
+
+export async function bumpSiteMessage(id: string, kind: "shown" | "opened") {
+  const col = kind === "shown" ? "shown" : "opened";
+  await (await db()).query(`UPDATE site_messages SET ${col} = ${col} + 1 WHERE id = ?`, [id]);
+}
+
+export async function listSiteMessages(limit = 8): Promise<SiteMessageStat[]> {
+  const rows = await (await db()).query("SELECT * FROM site_messages ORDER BY created_at DESC LIMIT ?", [limit]);
+  return rows.map((r) => ({ id: String(r.id), title: String(r.title), body: String(r.body), url: String(r.url), createdAt: String(r.created_at), untilAt: String(r.until_at), online: Number(r.online), shown: Number(r.shown), opened: Number(r.opened) }));
+}
+
 /** A phone opened the store as an installed app (from the home-screen icon). Counted once per phone. */
 export async function recordAppInstall(device: string, platform: "ios" | "android" | "other") {
   await (await db()).query("INSERT INTO app_installs (device, platform, created_at) VALUES (?, ?, ?) ON CONFLICT (device) DO NOTHING", [device, platform, new Date().toISOString()]);

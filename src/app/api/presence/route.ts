@@ -1,4 +1,5 @@
 import { leavePresence, touchPresence } from "@/lib/db";
+import { activeSiteMessage } from "@/lib/ops";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,15 @@ export async function POST(req: Request) {
   } catch (err) {
     // best-effort, but leave a trace in the logs so a broken counter can be spotted
     console.error("presence failed", String((err as Error)?.message ?? err).slice(0, 200));
+  }
+  // a message from «إرسال إشعار» for people browsing the store right now (person 2026-12-17)
+  if (body.bye !== true) {
+    try {
+      const m = await activeSiteMessage();
+      if (m) return Response.json({ m }, { headers: { "Cache-Control": "no-store" } });
+    } catch (err) {
+      console.error("site message failed", String((err as Error)?.message ?? err).slice(0, 200));
+    }
   }
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }

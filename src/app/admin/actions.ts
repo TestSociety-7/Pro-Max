@@ -14,7 +14,7 @@ import {
   requireStaff,
   startSession,
 } from "@/lib/auth";
-import { audit, savePushStat } from "@/lib/ops";
+import { audit, createSiteMessage, endSiteMessage, savePushStat } from "@/lib/ops";
 import { changeStatus } from "@/lib/orderflow";
 import { homeFor } from "@/lib/roles";
 import { findDuplicateGroups } from "@/lib/duplicates";
@@ -404,7 +404,10 @@ export async function sendTestPush(): Promise<string> {
 
 export type BroadcastResult = { ok: boolean; msg: string; sent?: number; removed?: number; failed?: number; admins?: number };
 
-/** Developer only: send the typed notification to every customer device that allowed notifications. */
+/**
+ * Developer only: send what was typed as a phone notification (customers who allowed notifications),
+ * as a message inside the store for people browsing it, or both (person 2026-12-17).
+ */
 export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResult> {
   const me = await requireStaff();
   if (me.role !== "developer") return { ok: false, msg: "هذه الميزة للمطوّر فقط." };
@@ -412,18 +415,56 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
   const body = String(fd.get("body") ?? "").trim().slice(0, 180);
   const link = String(fd.get("url") ?? "/").trim();
   const url = /^\/(\?p=[A-Za-z0-9_-]{1,40})?$/.test(link) ? link : "/";
-  if (!title) return { ok: false, msg: "اكتب عنوان الإشعار." };
-  if (!body) return { ok: false, msg: "اكتب نص الإشعار." };
-  const payload = { title, body, url, tag: `promo-${Date.now()}` };
-  const r = await notifyAllCustomers(payload);
-  // the person 2026-12-11: the admin accounts get the same notification too
-  const a = await notifyAdmins(payload, true);
-  await savePushStat(payload.tag, title, r.devices + a.devices, r.sent + a.sent).catch(() => {});
-  await audit(await actorOf(me), "customers.broadcast", url, `${title} | ${body} | customers ${r.sent}/${r.devices} | admins ${a.sent}/${a.devices}`);
-  const adm = a.sent ? ` ووصل أيضاً إلى ${a.sent} ${a.sent === 1 ? "جهاز" : "أجهزة"} في لوحة التحكم.` : "";
-  if (!r.devices) return { ok: !!a.sent, msg: `لا يوجد زبائن فعّلوا الإشعارات بعد.${adm}`, sent: 0, admins: a.sent };
-  if (!r.sent) return { ok: false, msg: `تعذّر الإرسال إلى الزبائن الآن. حاول مرة أخرى بعد قليل.${adm}`, sent: 0, removed: r.removed, failed: r.failed, admins: a.sent };
-  return { ok: true, msg: `وصل الإشعار إلى ${r.sent} ${r.sent === 1 ? "زبون (جهاز)" : "أجهزة زبائن"}.${adm}`, sent: r.sent, removed: r.removed, failed: r.failed, admins: a.sent };
+  const mode = fd.get("mode") === "site" ? "site" : fd.get("mode") === "both" ? "both" : "push";
+  const minutes = [5, 60, 1440].includes(Number(fd.get("minutes"))) ? Number(fd.get("minutes")) : 60;
+  if (!title) return { ok: false, msg: "اكتب العنوان." };
+  if (!body) return { ok: false, msg: "اكتب النص." };
+  const parts: string[] = [];
+  let ok = false;
+
+  if (mode !== "push") {
+    try {
+      const online = (await countLiveVisitors().catch(() => ({ total: 0 }))).total;
+      await createSiteMessage({ title, body, url }, minutes, online);
+      ok = true;
+      const span = minutes === 5 ? "خلال 5 دقائق" : minutes === 60 ? "خلال ساعة" : "خلال 24 ساعة";
+      parts.push(`الرسالة ظهرت الآن داخل الموقع (${online} ${online === 1 ? "زائر" : "زوار"} على الموقع)، وتظهر لكل من يدخل ${span}.`);
+      await audit(await actorOf(me), "site.message", url, `${title} | ${body} | ${minutes} min | online ${online}`);
+    } catch {
+      parts.push("تعذّر نشر الرسالة داخل الموقع.");
+    }
+  }
+
+  if (mode !== "site") {
+    const payload = { title, body, url, tag: `promo-${Date.now()}` };
+    const r = await notifyAllCustomers(payload);
+    // the person 2026-12-11: the admin accounts get the same notification too
+    const a = await notifyAdmins(payload, true);
+    await savePushStat(payload.tag, title, r.devices + a.devices, r.sent + a.sent).catch(() => {});
+    await audit(await actorOf(me), "customers.broadcast", url, `${title} | ${body} | customers ${r.sent}/${r.devices} | admins ${a.sent}/${a.devices}`);
+    const adm = a.sent ? ` و${a.sent} ${a.sent === 1 ? "جهاز" : "أجهزة"} في لوحة التحكم` : "";
+    if (!r.devices) parts.push(`لا يوجد زبائن فعّلوا الإشعارات بعد${adm ? `، وأُرسل إلى${adm.slice(1)}` : ""}.`);
+    else if (!r.sent) parts.push(`تعذّر إرسال الإشعار للهواتف الآن.${adm ? ` أُرسل إلى${adm.slice(1)}.` : ""}`);
+    else parts.push(`الإشعار أُرسل إلى ${r.sent} ${r.sent === 1 ? "هاتف زبون" : "هواتف زبائن"}${adm}.`);
+    ok = ok || r.sent > 0 || a.sent > 0;
+  }
+  return { ok, msg: parts.join(" ") };
+}
+
+/** Developer: stop the message shown inside the store now. */
+export async function stopSiteMessage(id: string): Promise<void> {
+  const me = await requireStaff();
+  if (me.role !== "developer" || !/^site-\d{10,16}$/.test(id)) return;
+  await endSiteMessage(id);
+  await audit(await actorOf(me), "site.message.stop", id, "");
+  revalidatePath("/admin/notify");
+}
+
+/** Developer: who is on the store now, for the notify page (refreshes every few seconds). */
+export async function liveNow(): Promise<{ total: number; ordering: number }> {
+  const me = await requireStaff();
+  if (me.role !== "developer") return { total: 0, ordering: 0 };
+  return countLiveVisitors().catch(() => ({ total: 0, ordering: 0 }));
 }
 
 /** Admin → Offers: the rack + salad maker bundle. */

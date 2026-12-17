@@ -247,6 +247,18 @@ async function migrate(s: Store) {
       shown INTEGER NOT NULL DEFAULT 0,
       opened INTEGER NOT NULL DEFAULT 0
     )`,
+    // a message shown inside the store to people browsing it (person 2026-12-17)
+    `CREATE TABLE IF NOT EXISTS site_messages (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      url TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      until_at TEXT NOT NULL,
+      online INTEGER NOT NULL DEFAULT 0,
+      shown INTEGER NOT NULL DEFAULT 0,
+      opened INTEGER NOT NULL DEFAULT 0
+    )`,
     `CREATE TABLE IF NOT EXISTS app_installs (
       device TEXT PRIMARY KEY,
       platform TEXT NOT NULL,
