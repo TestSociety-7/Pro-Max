@@ -555,6 +555,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
           <div className="hh-chip-text" key={cur.key}>
             <strong>{cur.name}</strong>
             <span>
+              {cur.was && cur.price ? <s className="hh-was">{cur.was}</s> : null}
               {cur.price || "السعر يُعلن قريباً"}
               {cur.note && cur.price ? <small> · {cur.note}</small> : null}
             </span>

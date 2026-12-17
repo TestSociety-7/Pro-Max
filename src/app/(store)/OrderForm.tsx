@@ -35,7 +35,9 @@ type Props = {
   /** the salad maker can be ordered */
   saladOpen: boolean;
   /** the drying rack, when it can be ordered */
-  rack: { name: string; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean } | null;
+  rack: { name: string; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean; was?: string } | null;
+  /** the salad maker's old price, struck through ("" = none) */
+  saladWas?: string;
   /** after saving, the customer is sent to WhatsApp with the order message */
   whatsappCheckout: boolean;
   /** Web Push key, for the customer's yes / no notification question after ordering */
@@ -43,7 +45,7 @@ type Props = {
   /** rack + salad maker together at one price, when it is on */
   bundle: { title: string; priceCents: number; includesDelivery: boolean } | null;
   /** products added from the admin */
-  extras?: { id: string; name: string; img: string; cut?: boolean; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean }[];
+  extras?: { id: string; name: string; img: string; cut?: boolean; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean; was?: string }[];
   /** «سلتي»: prices of every product, to order the whole cart at once */
   cart?: CartInfo;
 };
@@ -152,6 +154,7 @@ export function OrderForm(p: Props) {
     setTouched(false);
   };
   const packRef = useRef<HTMLFieldSetElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // "Order this offer" buttons on the page pick it here
   useEffect(() => {
@@ -317,7 +320,10 @@ export function OrderForm(p: Props) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={x.img} alt="" width={64} height={64} className={x.cut ? undefined : "item-photo"} />
       <span>{x.name}</span>
-      <small className="item-price">{x.orderable ? `${money(x.priceCents, p.currency)}${x.includesDelivery ? " مع التوصيل" : ""}` : "غير متاح حالياً"}</small>
+      <small className="item-price">
+        {x.orderable && x.was ? <s className="item-was">{x.was}</s> : null}
+        {x.orderable ? `${money(x.priceCents, p.currency)}${x.includesDelivery ? " مع التوصيل" : ""}` : "غير متاح حالياً"}
+      </small>
     </label>
   );
 
@@ -507,8 +513,9 @@ export function OrderForm(p: Props) {
       )}
       {!isCart && (p.rack || extras.length > 0) && (
         <fieldset className="field">
-          <legend>اختر المنتج</legend>
-          <div className={`item-options${p.bundle ? " n3" : ""}`}>
+          <legend>{pickerOpen ? "اختر المنتج" : "المنتج"}</legend>
+          {/* the chosen product only; «تغيير» shows them all (person 2026-12-17: easier checkout) */}
+          <div className={`item-options${p.bundle ? " n3" : ""}${pickerOpen ? "" : " is-collapsed"}`} onChange={() => setPickerOpen(false)}>
             {/* the vacuum cleaner comes first (person 2026-12-07), then the air fryer and the slow juicer, the other added products last */}
             {FIRST.flatMap((id) => extras.filter((x) => x.id === id)).map((x) => pickExtra(x, false))}
             {p.rack && (
@@ -517,7 +524,10 @@ export function OrderForm(p: Props) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/product/rack/cut-open-700.webp" alt="" width={90} height={58} />
               <span>{p.rack.name}</span>
-              <small className="item-price">{p.rack.orderable ? `${money(p.rack.priceCents, p.currency)}${p.rack.includesDelivery ? " مع التوصيل" : ""}` : "السعر يُعلن قريباً"}</small>
+              <small className="item-price">
+                {p.rack.orderable && p.rack.was ? <s className="item-was">{p.rack.was}</s> : null}
+                {p.rack.orderable ? `${money(p.rack.priceCents, p.currency)}${p.rack.includesDelivery ? " مع التوصيل" : ""}` : "السعر يُعلن قريباً"}
+              </small>
             </label>
             )}
             <label className="item-option">
@@ -525,7 +535,10 @@ export function OrderForm(p: Props) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/product/cut-black-700.webp" alt="" width={44} height={80} />
               <span>قطاعة السلطات Pro Max</span>
-              <small className="item-price">{p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}</small>
+              <small className="item-price">
+                {!p.offers[0] && p.saladWas ? <s className="item-was">{p.saladWas}</s> : null}
+                {p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}
+              </small>
             </label>
             {extras.filter((x) => !FIRST.includes(x.id)).map((x, i, list) => pickExtra(x, i === list.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 === 1))}
             {p.bundle && (
@@ -545,6 +558,11 @@ export function OrderForm(p: Props) {
               </label>
             )}
           </div>
+          {!pickerOpen && (
+            <button type="button" className="item-change" onClick={() => setPickerOpen(true)}>
+              تغيير المنتج
+            </button>
+          )}
         </fieldset>
       )}
       <input type="hidden" name="item" value={isCart ? "cart" : extra ? `x:${extra.id}` : isBundle ? "bundle" : isRack ? "rack" : "salad"} />
@@ -729,6 +747,7 @@ export function OrderForm(p: Props) {
             id="area"
             name="area"
             autoComplete="address-level2"
+            placeholder="اسم مدينتك أو بلدتك"
             defaultValue={values.area}
             onBlur={onBlurValidate}
             maxLength={80}

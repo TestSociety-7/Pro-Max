@@ -27,7 +27,7 @@ export default async function ProductPage() {
             <Field name="price" label="السعر (₪)" hint="الطلبات تبقى مغلقة ما دام السعر 0.">
               <input {...f("price")} inputMode="decimal" defaultValue={p.price || ""} placeholder="0" />
             </Field>
-            <Field name="compareAtPrice" label="السعر القديم (اختياري)" hint="يظهر مشطوباً. اتركه فارغاً لإخفائه.">
+            <Field name="compareAtPrice" label="السعر قبل الخصم (اختياري)" hint="يظهر مشطوباً بجانب السعر. اتركه فارغاً لإخفائه.">
               <input {...f("compareAtPrice")} inputMode="decimal" defaultValue={p.compareAtPrice || ""} />
             </Field>
             <Field name="maxPerOrder" label="أقصى كمية في الطلب">

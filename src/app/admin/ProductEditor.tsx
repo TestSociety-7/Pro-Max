@@ -31,6 +31,9 @@ export function ProductEditor({ p }: { p: CustomProduct }) {
               <Field name="price" label="السعر (₪)">
                 <input {...f("price")} inputMode="decimal" defaultValue={p.price || ""} placeholder="0" />
               </Field>
+              <Field name="compareAtPrice" label="السعر قبل الخصم (اختياري)" hint="يظهر مشطوباً بجانب السعر، مثال: 350. اتركه فارغاً لإخفائه.">
+                <input {...f("compareAtPrice")} inputMode="decimal" defaultValue={p.compareAtPrice || ""} placeholder="—" />
+              </Field>
             </div>
             <div className="a-field toggles">
               <label className="switch">

@@ -2,10 +2,11 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
-import { COOKER_ID, MINCER_ID, HOB_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp, storefrontCheckoutSettings } from "@/lib/content";
+import { COOKER_ID, MINCER_ID, HOB_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogItem } from "./catalog";
+import type { DealView } from "./deals";
 import { AddToCart, CartLayer, SaladAddToCart, TopCart, type CartInfo } from "./cartui";
 import { OrderForm } from "./OrderForm";
 import { RevealController, StickyOrder } from "./client";
@@ -94,6 +95,17 @@ export async function generateMetadata(
   return { title, description, openGraph: { ...og, title, description, url: "/?p=rack", images: ["/og-rack.jpg"] } };
 }
 
+/** The struck "was" price over the current one (person 2026-12-17): «350 ₪» crossed out + «وفّر 100 ₪». */
+function WasPrice({ was, save }: { was: string; save: string }) {
+  if (!was) return null;
+  return (
+    <span className="price-was">
+      <s aria-label={`السعر قبل الخصم ${was}`}>{was}</s>
+      <em>وفّر {save}</em>
+    </span>
+  );
+}
+
 export default async function Home({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const [{ p: requestedProduct }, vapidKey] = await Promise.all([searchParams, vapidPublicKey().catch(() => "")]);
   let product = DEFAULT_PRODUCT;
@@ -115,6 +127,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
   const saladOpen = !dbError && orderingOpen(product, settings);
   const rackOpen = !dbError && rackOrderable(rack, settings);
   const showRack = !dbError && rack.enabled;
+  // old price, struck through, and how much is saved; "" when the admin left it empty
+  const discount = (was: number | undefined, now: number) => {
+    const old = oldPrice(was ?? 0, now);
+    return old && settings.currencyCode
+      ? { was: formatMoney(toCents(old), settings.currencyCode), save: formatMoney(toCents(old) - toCents(now), settings.currencyCode), off: percentOff(old, now) }
+      : { was: "", save: "", off: 0 };
+  };
   // products added from the admin that are shown on the store (need a name and a photo)
   const shownExtras = dbError ? [] : extras.filter((x) => x.enabled && x.name.trim() && x.images.length);
   const extraViews = shownExtras.map((x) => {
@@ -125,6 +144,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
       open: customOrderable(x, settings),
       price: x.price > 0 && settings.currencyCode ? formatMoney(toCents(x.price), settings.currencyCode) : "",
       note: "شامل التوصيل",
+      ...discount(x.compareAtPrice, x.price),
     };
   });
   // the order form is open when any product can be ordered
@@ -143,6 +163,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
         }
       : null;
   const rackPrice = rack.price > 0 && settings.currencyCode ? formatMoney(toCents(rack.price), settings.currencyCode) : "";
+  const rackOff = discount(rack.compareAtPrice, rack.price);
   const rackView: RackView = {
     name: rack.name,
     priceCents: toCents(rack.price),
@@ -189,6 +210,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
     compare = "";
     priceLabel = "";
   }
+  // the salad maker's old price (Admin → المنتج), hidden while an offer is on
+  const saladOff = compare ? discount(product.compareAtPrice, shownPrice) : { was: "", save: "", off: 0 };
 
   const phone = settings.supportPhone.trim();
   const whatsapp = settings.whatsappNumber.replace(/[^\d]/g, "");
@@ -207,17 +230,28 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
   // the vacuum shows its cut-out photo everywhere, like the salad maker (person 2026-12-07)
   const thumbOf = (v: (typeof extraViews)[number]) => CUT_PHOTOS[v.x.id] ?? v.photos[0].thumb;
   // the home page: every product as a card (person 2026-12-06, many products coming)
-  const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: thumbOf(v), imageSize: isCut(v.x.id) ? CUT_SIZE[v.x.id] : [v.photos[0].w, v.photos[0].h], cut: isCut(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder });
+  const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: thumbOf(v), imageSize: isCut(v.x.id) ? CUT_SIZE[v.x.id] : [v.photos[0].w, v.photos[0].h], cut: isCut(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off });
   const catalogItems: CatalogItem[] = [
     // the new vacuum cleaner is shown first (person 2026-12-07)
     ...extraViews.filter((v) => isCut(v.x.id)).map(extraItem),
     ...(showRack
-      ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/rack/cut-open-700.webp", imageSize: [700, 449] as const, cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder }]
+      ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/rack/cut-open-700.webp", imageSize: [700, 449] as const, cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off }]
       : []),
     ...(dbError
       ? []
-      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/cut-black-700.webp", imageSize: [388, 700] as const, cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer }]),
+      : [{ key: "salad", name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/cut-black-700.webp", imageSize: [388, 700] as const, cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off }]),
     ...extraViews.filter((v) => !isCut(v.x.id)).map(extraItem),
+  ];
+  // «عروض اليوم» on the home page: the salad maker offers and the rack + salad bundle
+  const SALAD_PICS = [
+    { src: "/product/cut-black-700.webp", w: 388, h: 700 },
+    { src: "/product/cut-beige-700.webp", w: 388, h: 700 },
+  ];
+  const deals: DealView[] = [
+    ...(bundleView
+      ? [{ key: "bundle", kind: "bundle" as const, title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), was: "", badge: bundleView.badge, imgs: [{ src: "/product/rack/cut-open-700.webp", w: 700, h: 449 }, SALAD_PICS[0]], endsAt: bundleView.endsAt }]
+      : []),
+    ...offerViews.map((o) => ({ key: o.id, kind: "offer" as const, title: o.title, price: formatMoney(o.priceCents, settings.currencyCode), was: o.normalCents > o.priceCents ? formatMoney(o.normalCents, settings.currencyCode) : "", badge: o.badge, imgs: SALAD_PICS.slice(0, Math.min(Math.max(o.quantity, 1), 2)), endsAt: o.endsAt })),
   ];
   const requestedView = typeof requestedProduct === "string" ? requestedProduct : "";
   const validProductViews = new Set<string>([
@@ -278,7 +312,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
 
       <main id="top">
         <ProductPages
-          home={catalogItems.length ? <Catalog items={catalogItems} /> : undefined}
+          home={catalogItems.length ? <Catalog items={catalogItems} deals={deals} /> : undefined}
           initial={initialView}
           tabs={
             showRack || extraViews.length
@@ -314,6 +348,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                       {v.price ? (
                         <span className="price-block">
                           <small className="price-label offer-tag">{LIMITED_OFFER}</small>
+                          <WasPrice was={v.was} save={v.save} />
                           <span className="price">
                             {v.price}
                             <small className="price-with"> شامل التوصيل</small>
@@ -357,7 +392,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                     </div>
                   </section>
                 )}
-                <StickyOrder price={v.price || "اطلب الآن"} open={open} name={v.x.name} img={v.photos[0] ? thumbOf(v) : ""} />
+                <StickyOrder was={v.was} price={v.price || "اطلب الآن"} open={open} name={v.x.name} img={v.photos[0] ? thumbOf(v) : ""} />
               </>,
             ]),
           )}
@@ -379,6 +414,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
               {rackPrice ? (
                 <span className="price-block">
                   <small className="price-label offer-tag">{LIMITED_OFFER}</small>
+                  <WasPrice was={rackOff.was} save={rackOff.save} />
                   <span className="price">
                     {rackPrice}
                     <small className="price-with"> شامل التوصيل</small>
@@ -411,7 +447,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
 
         {bundleView && <BundleSection b={bundleView} currency={settings.currencyCode} />}
 
-              <StickyOrder price={rackPrice || "اطلب الآن"} open={open} name={rack.name} img="/product/rack/cut-open-700.webp" />
+              <StickyOrder was={rackOff.was} price={rackPrice || "اطلب الآن"} open={open} name={rack.name} img="/product/rack/cut-open-700.webp" />
             </>
           }
           salad={
@@ -437,13 +473,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                   <span className="price-block">
                     <small className="price-label offer-tag">{LIMITED_OFFER}</small>
                     {priceLabel && <small className="price-label">{priceLabel}</small>}
+                    <WasPrice was={saladOff.was} save={saladOff.save} />
                     <span className="price">{price} <small className="price-with">شامل التوصيل</small></span>
                   </span>
-                  {compare && (
-                    <s className="compare" aria-label={`السعر السابق ${compare}`}>
-                      {compare}
-                    </s>
-                  )}
                 </>
               ) : (
                 <span className="price price-pending">السعر يُعلن قريباً</span>
@@ -520,7 +552,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
             </div>
           </section>
           )}
-              <StickyOrder price={price || "اطلب الآن"} open={open} name={product.name} img="/product/cut-black-700.webp" />
+              <StickyOrder was={saladOff.was} price={price || "اطلب الآن"} open={open} name={product.name} img="/product/cut-black-700.webp" />
             </>
           }
         />
@@ -562,7 +594,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                 deliveryEstimate={settings.deliveryEstimate}
                 offers={offerViews}
                 saladOpen={saladOpen}
-                rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: true } : null}
+                saladWas={saladOff.was}
+                rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: true, was: rackOff.was } : null}
                 whatsappCheckout={checkoutUsesWhatsapp(settings) && whatsapp.length >= 8}
                 vapidKey={vapidKey}
                 cart={cartInfo}
@@ -577,6 +610,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                   maxPerOrder: v.x.maxPerOrder,
                   orderable: v.open,
                   includesDelivery: true,
+                  was: v.was,
                 }))}
               />
             )}

@@ -30,11 +30,6 @@ export type RackView = {
   outro: string;
 };
 
-const SHOTS = [
-  { src: "/product/rack/open-720.webp", hi: "/product/rack/open-1400.webp", label: "مفتوح للتجفيف" },
-  { src: "/product/rack/covered-720.webp", hi: "/product/rack/covered-1400.webp", label: "مع الغطاء الحراري" },
-];
-
 /** Splits a leading emoji off a line so it can sit in its own 3D chip. */
 function splitIcon(line: string): [string, string] {
   const m = line.match(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*(.*)$/u);

@@ -1,5 +1,4 @@
 import { can, requireAdmin } from "@/lib/auth";
-import { CHECKOUT_WHATSAPP_ENABLED } from "@/lib/content";
 import { countAdminSessions, getSettings } from "@/lib/db";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "@/app/admin/AdminForm";

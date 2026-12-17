@@ -339,6 +339,7 @@ export type RackContent = {
   name: string;
   whatsappTitle: string; // first line of the WhatsApp order message
   price: number; // major units; 0 = not set yet → section shows, ordering closed
+  compareAtPrice: number; // old price shown struck through (person 2026-12-17); 0 = hidden
   includesDelivery: boolean; // price already covers delivery to every area
   badge: string; // small tag over the price, e.g. "عرض لفترة محدودة"; empty = hidden
   availability: Availability;
@@ -355,6 +356,7 @@ export const DEFAULT_RACK: RackContent = {
   name: "منشر الغسيل الكهربائي",
   whatsappTitle: "منشر الغسيل الكهربائي",
   price: 350,
+  compareAtPrice: 0,
   includesDelivery: true,
   badge: "عرض لفترة محدودة",
   availability: "in_stock",
@@ -428,6 +430,7 @@ export type CustomProduct = {
   name: string;
   whatsappTitle: string; // first line of the WhatsApp order message ("" = the name)
   price: number; // major units; 0 = ordering closed
+  compareAtPrice?: number; // old price shown struck through (person 2026-12-17); 0 = hidden
   includesDelivery: boolean; // price already covers delivery
   badge: string; // small tag over the price; empty = hidden
   availability: Availability;
@@ -452,6 +455,7 @@ export function newCustomProduct(): CustomProduct {
     name: "",
     whatsappTitle: "",
     price: 0,
+    compareAtPrice: 0,
     includesDelivery: true,
     badge: "",
     availability: "in_stock",
@@ -494,9 +498,21 @@ export function cleanCustomProducts(raw: unknown): CustomProduct[] {
     p.availability = p.availability === "sold_out" ? "sold_out" : "in_stock";
     p.maxPerOrder = Math.min(Math.max(Math.round(p.maxPerOrder) || 1, 1), 50);
     p.price = Number.isFinite(p.price) && p.price > 0 ? Math.min(p.price, 1_000_000) : 0;
+    p.compareAtPrice = oldPrice(p.compareAtPrice, p.price);
     out.push(p);
   }
   return out;
+}
+
+/** The struck "was" price: shown only when it is above the current price, else 0. */
+export function oldPrice(was: unknown, price: number): number {
+  const n = Math.round(Number(was) * 100) / 100;
+  return Number.isFinite(n) && n > price && price > 0 ? Math.min(n, 1_000_000) : 0;
+}
+
+/** Percent saved, for the small «-28%» tag; 0 when there is no old price. */
+export function percentOff(was: number, price: number): number {
+  return was > price && price > 0 ? Math.round((1 - price / was) * 100) : 0;
 }
 
 export const mediaUrl = (id: string) => (id.startsWith("/") ? id : `/media/${id}`);

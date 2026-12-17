@@ -61,7 +61,7 @@ export function RevealController() {
  * product photo, name and price on one side, «اطلب الآن» on the other. It stays in view
  * the whole time (it slides in just after the page opens).
  */
-export function StickyOrder({ price, open, name = "", img = "" }: { price: string; open: boolean; name?: string; img?: string }) {
+export function StickyOrder({ price, open, name = "", img = "", was = "" }: { price: string; open: boolean; name?: string; img?: string; was?: string }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setShow(true), 350);
@@ -77,7 +77,10 @@ export function StickyOrder({ price, open, name = "", img = "" }: { price: strin
       )}
       <div className="sticky-price">
         {name ? <span className="sb-name">{name}</span> : <span className="sticky-label">الدفع عند الاستلام</span>}
-        <strong>{price}</strong>
+        <strong>
+          {was && <s className="sb-was">{was}</s>}
+          {price}
+        </strong>
         {name && <span className="sticky-label">الدفع عند الاستلام</span>}
       </div>
       <div className="sticky-actions">
@@ -102,4 +105,3 @@ function StickyTrack({ show }: { show: boolean }) {
   );
 }
 
-type Swatch = { key: string; label: string; available: boolean };
