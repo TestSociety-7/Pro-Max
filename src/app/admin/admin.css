@@ -2435,3 +2435,6 @@ img, video, svg, canvas { max-width: 100%; }
 .nbh-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .nbh-nums span { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; background: rgba(255, 255, 255, 0.06); }
 .nbh-nums b { color: var(--accent, #f26722); }
+/* typing on a phone: the bottom bar steps aside instead of floating over the form (2026-12-17) */
+.tabbar { transition: transform 0.2s ease, opacity 0.2s ease; }
+html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(140%); }

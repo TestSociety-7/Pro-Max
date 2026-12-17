@@ -4,6 +4,7 @@ import { navFor } from "../nav";
 import { getSettings } from "@/lib/db";
 import { logout } from "../actions";
 import { LiveTools } from "../LiveTools";
+import { KeyboardGuard } from "../KeyboardGuard";
 import { NavLinks } from "../NavLinks";
 import { IcLogout } from "../icons";
 
@@ -62,6 +63,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <main className="panel-main">{children}</main>
       </div>
 
+      {!solo && <KeyboardGuard />}
       {!solo && (
       <nav className="tabbar" aria-label="التنقل">
         <NavLinks items={nav.tabs} compact />
