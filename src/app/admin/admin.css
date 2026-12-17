@@ -2422,3 +2422,16 @@ img, video, svg, canvas { max-width: 100%; }
 .nb-note p { margin: 2px 0 0; font-size: 0.86rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
 .nb-opens { margin: 12px 4px 0; color: var(--muted); font-size: 0.8rem; }
 @media (prefers-reduced-motion: reduce) { .nb-send.armed, .nb-note { animation: none; } }
+
+/* «إرسال إشعار»: installed-app count + what happened to each notification (2026-12-17) */
+.nb-installs { margin-top: 12px; border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.03); }
+.nb-history { margin-top: 16px; }
+.nb-history h2 { margin: 0 0 10px; font-size: 1.05rem; }
+.nb-history ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.nb-history li { padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.03); }
+.nbh-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.nbh-top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nbh-top small { flex: none; opacity: 0.6; font-size: 0.75rem; }
+.nbh-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nbh-nums span { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; background: rgba(255, 255, 255, 0.06); }
+.nbh-nums b { color: var(--accent, #f26722); }

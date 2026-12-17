@@ -23,12 +23,21 @@ self.addEventListener("push", (event) => {
         data: { url: data.url || "/admin" },
       }),
       self.navigator && self.navigator.setAppBadge ? self.navigator.setAppBadge().catch(() => {}) : null,
+      ack(data.tag, "shown"),
     ]),
   );
 });
 
+// broadcasts from «إرسال إشعار» (tag promo-…) report back that they showed / were opened, so the
+// developer sees how many phones really got it (person 2026-12-17). Nothing about the person is sent.
+function ack(tag, kind) {
+  if (!tag || !/^promo-\d+$/.test(tag)) return null;
+  return fetch("/api/push-ack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tag, kind }) }).catch(() => {});
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  event.waitUntil(Promise.resolve(ack(event.notification.tag, "opened")));
   const url = new URL((event.notification.data && event.notification.data.url) || "/admin", self.location.origin);
   if (url.origin !== self.location.origin) return;
   event.waitUntil(

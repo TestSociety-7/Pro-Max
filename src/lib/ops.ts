@@ -388,6 +388,36 @@ export async function countCustomerDevices(): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
+export type PushStat = { tag: string; title: string; sentAt: string; devices: number; accepted: number; shown: number; opened: number };
+
+/** A broadcast was sent: remember how many phones it went to and how many the push services accepted. */
+export async function savePushStat(tag: string, title: string, devices: number, accepted: number) {
+  await (await db()).query("INSERT INTO push_stats (tag, title, sent_at, devices, accepted) VALUES (?, ?, ?, ?, ?) ON CONFLICT (tag) DO NOTHING", [tag, title, new Date().toISOString(), devices, accepted]);
+}
+
+/** A phone showed or opened a broadcast. Never counts above the number of phones it was accepted for. */
+export async function bumpPushStat(tag: string, kind: "shown" | "opened") {
+  const col = kind === "shown" ? "shown" : "opened";
+  await (await db()).query(`UPDATE push_stats SET ${col} = ${col} + 1 WHERE tag = ? AND ${col} < accepted`, [tag]);
+}
+
+export async function listPushStats(limit = 8): Promise<PushStat[]> {
+  const rows = await (await db()).query("SELECT tag, title, sent_at, devices, accepted, shown, opened FROM push_stats ORDER BY sent_at DESC LIMIT ?", [limit]);
+  return rows.map((r) => ({ tag: String(r.tag), title: String(r.title), sentAt: String(r.sent_at), devices: Number(r.devices), accepted: Number(r.accepted), shown: Number(r.shown), opened: Number(r.opened) }));
+}
+
+/** A phone opened the store as an installed app (from the home-screen icon). Counted once per phone. */
+export async function recordAppInstall(device: string, platform: "ios" | "android" | "other") {
+  await (await db()).query("INSERT INTO app_installs (device, platform, created_at) VALUES (?, ?, ?) ON CONFLICT (device) DO NOTHING", [device, platform, new Date().toISOString()]);
+}
+
+export async function countAppInstalls(): Promise<{ total: number; ios: number; android: number }> {
+  const rows = await (await db()).query("SELECT platform, COUNT(*) AS n FROM app_installs GROUP BY platform");
+  const by = (k: string) => Number(rows.find((r) => r.platform === k)?.n ?? 0);
+  const total = rows.reduce((t, r) => t + Number(r.n ?? 0), 0);
+  return { total, ios: by("ios"), android: by("android") };
+}
+
 export async function removeCustomerSubByEndpoint(endpoint: string) {
   await (await db()).query("DELETE FROM customer_push_subs WHERE endpoint = ?", [endpoint]);
 }

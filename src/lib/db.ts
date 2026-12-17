@@ -236,6 +236,22 @@ async function migrate(s: Store) {
       created_at TEXT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS idx_customer_push ON customer_push_subs(order_id)`,
+    // phones that opened the store from the home-screen icon (person 2026-12-17); anonymous id only
+    // each broadcast from «إرسال إشعار»: how many phones the push services accepted, showed and opened
+    `CREATE TABLE IF NOT EXISTS push_stats (
+      tag TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      sent_at TEXT NOT NULL,
+      devices INTEGER NOT NULL DEFAULT 0,
+      accepted INTEGER NOT NULL DEFAULT 0,
+      shown INTEGER NOT NULL DEFAULT 0,
+      opened INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE TABLE IF NOT EXISTS app_installs (
+      device TEXT PRIMARY KEY,
+      platform TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS rate_hits (
       id ${pk},
       hit_key TEXT NOT NULL,

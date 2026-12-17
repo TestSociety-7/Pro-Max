@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { getCustomProducts, getProduct, getRack } from "@/lib/db";
-import { countCustomerDevices } from "@/lib/ops";
+import { countAppInstalls, countCustomerDevices, listPushStats } from "@/lib/ops";
 import { countAdminDevices } from "@/lib/push";
 import { CUT_PHOTOS, mediaUrl } from "@/lib/content";
 import { NotifyComposer } from "../../NotifyComposer";
@@ -12,12 +12,14 @@ export const maxDuration = 60;
 export default async function NotifyPage() {
   const me = await requireStaff();
   if (me.role !== "developer") redirect("/admin");
-  const [customers, admins, salad, rack, extras] = await Promise.all([
+  const [customers, admins, salad, rack, extras, installs, history] = await Promise.all([
     countCustomerDevices().catch(() => 0),
     countAdminDevices(),
     getProduct(),
     getRack(),
     getCustomProducts(),
+    countAppInstalls().catch(() => ({ total: 0, ios: 0, android: 0 })),
+    listPushStats().catch(() => []),
   ]);
   const links = [
     { url: "/", name: "الصفحة الرئيسية", img: "" },
@@ -33,7 +35,7 @@ export default async function NotifyPage() {
           <h1>إرسال إشعار للزبائن</h1>
         </div>
       </div>
-      <NotifyComposer customers={customers} admins={admins} links={links} />
+      <NotifyComposer customers={customers} admins={admins} links={links} installs={installs} history={history} />
     </>
   );
 }

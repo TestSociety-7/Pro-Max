@@ -22,11 +22,28 @@ function visitorId(): string {
   }
 }
 
+/** Opened from the home-screen icon: tell the store once per phone, so the developer sees how many installed it. */
+function reportInstalled() {
+  try {
+    const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (!standalone || localStorage.getItem("pm_app_seen")) return;
+    const a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    const id = Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+    const ua = navigator.userAgent;
+    const platform = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /Android/.test(ua) ? "android" : "other";
+    fetch("/api/app-install", { method: "POST", body: JSON.stringify({ id, platform }), keepalive: true, headers: { "Content-Type": "application/json" } })
+      .then((r) => r.ok && localStorage.setItem("pm_app_seen", "1"))
+      .catch(() => {});
+  } catch {}
+}
+
 /** Anonymous heartbeat so the admin sees how many people are on the site now. No personal data. */
 export function Presence() {
   useEffect(() => {
     if (/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent) && !navigator.userAgent.includes("PMTest")) return;
     const id = visitorId();
+    reportInstalled();
     // "order" = the checkout sheet is open (html[data-sheet]), or the inline order form is on screen
     const where = () => {
       if (document.documentElement.dataset.sheet) return "order";

@@ -67,13 +67,13 @@ const MANAGER: Perm[] = [
   "products.manage",
   "staff.manage",
   "reports.view",
-  "audit.view",
   "settings.manage",
   "orders.prepare",
   "stock.manage",
 ];
 // the developer (main password) can do and see everything, incl. every delivery company's page
-const DEVELOPER: Perm[] = [...MANAGER, "delivery.manage", "orders.create", "orders.editAll", "orders.delete", "accounts.all"];
+// «سجل التدقيق» is developer only (person 2026-12-17)
+const DEVELOPER: Perm[] = [...MANAGER, "audit.view", "delivery.manage", "orders.create", "orders.editAll", "orders.delete", "accounts.all"];
 
 export function isEmployeePerm(v: unknown): v is EmployeePerm {
   return typeof v === "string" && EMPLOYEE_PERMS.some((p) => p.key === v);

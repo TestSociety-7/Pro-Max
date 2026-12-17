@@ -14,7 +14,7 @@ import {
   requireStaff,
   startSession,
 } from "@/lib/auth";
-import { audit } from "@/lib/ops";
+import { audit, savePushStat } from "@/lib/ops";
 import { changeStatus } from "@/lib/orderflow";
 import { homeFor } from "@/lib/roles";
 import { findDuplicateGroups } from "@/lib/duplicates";
@@ -418,6 +418,7 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
   const r = await notifyAllCustomers(payload);
   // the person 2026-12-11: the admin accounts get the same notification too
   const a = await notifyAdmins(payload, true);
+  await savePushStat(payload.tag, title, r.devices + a.devices, r.sent + a.sent).catch(() => {});
   await audit(await actorOf(me), "customers.broadcast", url, `${title} | ${body} | customers ${r.sent}/${r.devices} | admins ${a.sent}/${a.devices}`);
   const adm = a.sent ? ` ووصل أيضاً إلى ${a.sent} ${a.sent === 1 ? "جهاز" : "أجهزة"} في لوحة التحكم.` : "";
   if (!r.devices) return { ok: !!a.sent, msg: `لا يوجد زبائن فعّلوا الإشعارات بعد.${adm}`, sent: 0, admins: a.sent };
