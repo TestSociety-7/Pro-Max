@@ -7,6 +7,7 @@ import { chooseItem } from "./rack";
 import { chooseOffer } from "./offers";
 import { openCheckout } from "./checkout";
 import { openProduct, type CatalogItem } from "./catalog";
+import { SkelImg } from "./SkelImg";
 
 /** An offer or the bundle, shown next to the discounted products. */
 export type DealView = {
@@ -67,9 +68,9 @@ export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealV
                 openCheckout();
               }}
             >
-              <span className="dl-pic dl-pack" aria-hidden>
+              <span className="dl-pic dl-pack has-skel" aria-hidden>
                 {d.imgs.map((m, i) => (
-                  <img key={i} src={m.src} alt="" width={m.w} height={m.h} loading="lazy" decoding="async" style={{ "--n": i } as React.CSSProperties} />
+                  <SkelImg key={i} src={m.src} alt="" width={m.w} height={m.h} loading="lazy" decoding="async" style={{ "--n": i } as React.CSSProperties} />
                 ))}
               </span>
               {d.badge && <span className="dl-badge">{d.badge}</span>}
@@ -87,9 +88,9 @@ export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealV
         ))}
         {cards.map((it) => (
           <li key={it.key} className="deal">
-            <button type="button" className="dl-tap" onClick={() => openProduct(it.key)} aria-label={`تفاصيل ${it.name}`}>
-              <span className={`dl-pic${it.cut ? "" : " is-photo"}`} aria-hidden>
-                <img src={it.img} alt="" width={it.imageSize?.[0]} height={it.imageSize?.[1]} loading="lazy" decoding="async" />
+            <button type="button" className="dl-tap" onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={`تفاصيل ${it.name}`}>
+              <span className={`dl-pic has-skel${it.cut ? "" : " is-photo"}`} aria-hidden>
+                <SkelImg src={it.img} alt="" width={it.imageSize?.[0]} height={it.imageSize?.[1]} loading="lazy" decoding="async" />
               </span>
               {it.off ? <span className="dl-badge dl-off">-{it.off}%</span> : it.badge ? <span className="dl-badge">{it.badge}</span> : null}
               <span className="dl-body">

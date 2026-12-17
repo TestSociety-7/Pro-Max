@@ -126,12 +126,27 @@ export function ProductPages({ initial, tabs, rack, salad, extra = {}, home }: {
       const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (doc.startViewTransition && !reduce) {
         d.classList.add("vt-page");
+        // a tapped product photo (openProduct with `from`) grows into the product's big picture
+        const morph = d.dataset.morph === "1" && k !== "home";
         const vt = doc.startViewTransition(() => {
           flushSync(() => setView(k));
           if (scroll) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+          if (morph) {
+            document.querySelectorAll<HTMLElement>("[style*='pm-pic']").forEach((el) => (el.style.viewTransitionName = ""));
+            const to = document.querySelector<HTMLElement>(".page-view .hero-stage");
+            if (to) to.style.viewTransitionName = "pm-pic";
+          }
         }) as { finished: Promise<void> };
-        vt.finished.finally(() => d.classList.remove("vt-page"));
+        vt.finished.finally(() => {
+          d.classList.remove("vt-page");
+          delete d.dataset.morph;
+          document.querySelectorAll<HTMLElement>("[style*='pm-pic']").forEach((el) => (el.style.viewTransitionName = ""));
+        });
       } else setView(k);
+      if (!doc.startViewTransition || reduce) {
+        delete d.dataset.morph;
+        document.querySelectorAll<HTMLElement>("[style*='pm-pic']").forEach((el) => (el.style.viewTransitionName = ""));
+      }
       if (k !== "home") {
         chooseItem(k);
         delete document.documentElement.dataset.checkout;

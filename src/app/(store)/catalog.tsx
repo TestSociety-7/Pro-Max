@@ -13,6 +13,8 @@ import { addToCart, openCart, useFavs } from "./cart";
 import { CartCount, CartIcon } from "./cartui";
 import { HomeHeader } from "./HomeHeader";
 import { HomeDeals, type DealView } from "./deals";
+import { FlameIcon } from "./icons";
+import { PriceDrop } from "./PriceDrop";
 
 export type CatalogItem = {
   key: string;
@@ -39,13 +41,23 @@ export type CatalogItem = {
   /** old price, struck through ("" = none), and the percent saved */
   was?: string;
   off?: number;
+  /** the product with the most real orders this week («الأكثر طلباً») */
+  hot?: boolean;
 };
 
 
 const OPEN_EVENT = "promax:open-product";
 
 /** Open a product's own page (handled by ProductPages). */
-export function openProduct(key: string) {
+/**
+ * Open a product page. With `from` (the tapped photo), that photo grows into the product
+ * page's big picture during the page change (person 2026-12-17).
+ */
+export function openProduct(key: string, from?: Element | null) {
+  if (from instanceof HTMLElement && from.offsetParent) {
+    from.style.viewTransitionName = "pm-pic";
+    document.documentElement.dataset.morph = "1";
+  }
   window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: key }));
 }
 export function onOpenProduct(fn: (key: string) => void) {
@@ -86,11 +98,16 @@ function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean;
   return (
     <li ref={tilt} className={`cat-card${fav ? " is-fav" : ""}`} style={{ "--i": i } as React.CSSProperties}>
       <span className="cc-shine" aria-hidden />
-      <button type="button" className="cc-open" onClick={() => openProduct(it.key)} aria-label={`تفاصيل ${it.name}`}>
+      <button type="button" className="cc-open" onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={`تفاصيل ${it.name}`}>
         <Stage item={it} />
       </button>
       {(it.badge || it.soldOut) && <span className={`cc-badge${it.soldOut ? " is-out" : ""}`}>{it.soldOut ? "نفدت الكمية" : it.badge}</span>}
       {!it.soldOut && !!it.off && <span className="cc-off">-{it.off}%</span>}
+      {!it.soldOut && it.hot && (
+        <span className="cc-hot">
+          <FlameIcon size={12} /> الأكثر طلباً
+        </span>
+      )}
       <button type="button" className={`cc-heart${fav ? " on" : ""}`} onClick={onFav} aria-pressed={fav} aria-label={fav ? "إزالة من المفضلة" : "أضف إلى المفضلة"}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
@@ -99,12 +116,12 @@ function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean;
       <div className="cc-body">
         {it.note && it.price && <span className="cc-note">{it.note}</span>}
         <h3>
-          <button type="button" onClick={() => openProduct(it.key)}>
+          <button type="button" onClick={(e) => openProduct(it.key, e.currentTarget.closest("li")?.querySelector(".cc-open img"))}>
             {it.name}
           </button>
         </h3>
         <strong className="cc-price">
-          {it.price || "السعر يُعلن قريباً"}
+          {it.price ? <PriceDrop text={it.price} was={it.was} /> : "السعر يُعلن قريباً"}
           {it.was && it.price ? <s className="cc-was">{it.was}</s> : null}
         </strong>
         {canBuy && it.direct ? (

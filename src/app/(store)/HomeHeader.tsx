@@ -504,7 +504,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
                 type="button"
                 className={`hh-prod hh-prod-${b.key}`}
                 style={i === 0 ? undefined : { opacity: 0 }}
-                onClick={() => openProduct(b.key)}
+                onClick={(e) => openProduct(b.key, e.currentTarget.querySelector(":scope > img:last-child"))}
                 aria-label={`تفاصيل ${it.name}`}
                 tabIndex={i === at ? 0 : -1}
               >

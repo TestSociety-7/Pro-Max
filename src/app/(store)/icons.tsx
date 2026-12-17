@@ -38,3 +38,12 @@ export function WhatsAppIcon() {
     </svg>
   );
 }
+
+/** Small flame for «الأكثر طلباً». */
+export function FlameIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M12.6 2.2c.3 3-1.4 4.7-2.9 6.3C8.3 10 7 11.4 7 13.9 7 17.3 9.2 20 12 20s5-2.4 5-5.6c0-1.6-.6-2.9-1.4-4 .1 1.2-.4 2.3-1.4 2.8.4-2.9-.6-6.7-1.6-9z" />
+    </svg>
+  );
+}

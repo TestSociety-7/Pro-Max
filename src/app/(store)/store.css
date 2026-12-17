@@ -4401,3 +4401,34 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .site-note-main em { flex: none; font-style: normal; font-weight: 700; font-size: 0.82rem; padding: 7px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
 .site-note-x { flex: none; width: 38px; border: 0; border-inline-start: 1px solid rgba(255, 255, 255, 0.08); background: none; color: inherit; opacity: 0.7; font-size: 1.3rem; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .site-note, .site-note.out { animation-duration: 0.01s; } }
+
+/* 2026-12-17: product photo grows into the product page (view transition «pm-pic») */
+::view-transition-group(pm-pic) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); z-index: 5; }
+::view-transition-old(pm-pic) { animation: pm-pic-out 0.3s ease both; }
+::view-transition-new(pm-pic) { animation: pm-pic-in 0.42s 0.08s ease both; }
+::view-transition-old(pm-pic), ::view-transition-new(pm-pic) { height: 100%; width: auto; left: 50%; transform: translateX(-50%); object-fit: contain; }
+@keyframes pm-pic-out { to { opacity: 0; } }
+@keyframes pm-pic-in { from { opacity: 0; } }
+
+/* 2026-12-17: price drops from the old price to the new one */
+.price-drop { display: inline-block; font-variant-numeric: tabular-nums; }
+.price-drop.is-counting { color: #ffd2b0; }
+.price-drop.is-done { animation: price-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes price-pop { 40% { transform: scale(1.16); color: #fff; text-shadow: 0 0 18px rgba(242, 103, 34, 0.9); } }
+
+/* 2026-12-17: «الأكثر طلباً» (most real orders this week) */
+.cc-hot { pointer-events: none; position: absolute; z-index: 3; top: 42px; inset-inline-start: 12px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; color: #fff; background: linear-gradient(160deg, #ff5a3c, #c2260f); box-shadow: 0 6px 14px -6px #ff5a3c; }
+.cc-off + .cc-hot { top: 70px; }
+.hot-tag { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 4px 12px; border-radius: 999px; font-weight: 800; color: #fff; background: linear-gradient(160deg, #ff5a3c, #c2260f); }
+@media (max-width: 959px) { .hero .price-block .hot-tag { order: 2; } }
+.cc-hot svg, .hot-tag svg { animation: hot-flick 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes hot-flick { 50% { transform: scale(1.15) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .price-drop.is-done, .cc-hot svg, .hot-tag svg { animation: none; } }
+
+/* 2026-12-17: shimmer until a photo is in (deals row, real photos on product pages) */
+.dl-pic .skel-img { transition: opacity 0.4s ease, transform 0.4s var(--ease); }
+.dl-pic .skel-img:not(.is-in) { opacity: 0; transform: scale(0.95); }
+.dl-pic.has-skel::before { content: ""; position: absolute; inset: 16% 22% 10%; border-radius: 18px; opacity: 0; transition: opacity 0.3s; background: linear-gradient(100deg, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.04) 70%) 0 0 / 220% 100%; }
+.dl-pic.has-skel:has(.skel-img:not(.is-in))::before { opacity: 1; animation: skel 1.3s linear infinite; }
+.x-grid .skel-img:not(.is-in) { background: linear-gradient(100deg, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.04) 70%) 0 0 / 220% 100%; animation: skel 1.3s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .dl-pic.has-skel::before, .x-grid .skel-img { animation: none !important; } }

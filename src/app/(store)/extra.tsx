@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FeatureIcon } from "./FeatureIcon";
 import { useTilt } from "./offers";
+import { SkelImg } from "./SkelImg";
 
 export type ExtraPhoto = { full: string; thumb: string; w: number; h: number };
 
@@ -114,11 +115,10 @@ export function ExtraSection({ id, name, features, photos }: { id: string; name:
         {photos.length > 1 && (
           <div className="x-gallery" data-reveal>
             <p className="eyebrow">صور حقيقية</p>
-            <div className="x-grid">
+            <div className="x-grid has-skel">
               {/* four real photos are enough (person 2026-12-07: less clutter) */}
               {photos.slice(0, 4).map((p, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={p.full} src={p.full} alt={`${name}، صورة ${i + 1}`} width={p.w} height={p.h} loading="lazy" decoding="async" />
+                <SkelImg key={p.full} src={p.full} alt={`${name}، صورة ${i + 1}`} width={p.w} height={p.h} loading="lazy" decoding="async" />
               ))}
             </div>
           </div>

@@ -369,6 +369,10 @@ function fly(src: string, from: { x: number; y: number }) {
     t.classList.remove("is-hit");
     void t.offsetWidth;
     t.classList.add("is-hit");
+    // a light tap on phones that support it (Android); iPhone ignores this
+    try {
+      navigator.vibrate?.(18);
+    } catch {}
   };
 }
 

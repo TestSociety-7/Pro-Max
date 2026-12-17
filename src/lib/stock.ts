@@ -1,6 +1,6 @@
 import "server-only";
 import { CUT_PHOTOS } from "./content";
-import { getCustomProducts, getProduct, getRack, readContent, writeContent, type Order } from "./db";
+import { db, getCustomProducts, getProduct, getRack, readContent, writeContent, type CartLine, type Order } from "./db";
 
 // Warehouse stock per product (and per colour for the salad maker). Kept in the
 // content table (row "stock"), so no new table. A unit leaves the stock when the
@@ -104,4 +104,38 @@ function picsFor(o: Pick<Order, "productName" | "color" | "quantity"> & { cartIt
 export async function orderPics<T extends Pick<Order, "id" | "productName" | "color" | "quantity"> & { cartItems?: Order["cartItems"] }>(orders: T[]): Promise<Map<number, OrderPic[]>> {
   const cat = await catalog();
   return new Map(orders.map((o) => [o.id, picsFor(o, cat)]));
+}
+
+/**
+ * The product customers ordered most in the last 7 days (real orders, cancelled and failed left
+ * out), for the «الأكثر طلباً» tag (person 2026-12-17). Only when it clearly leads: at least 3
+ * pieces and more than any other product. Kept for 10 minutes.
+ */
+let bestCache: { at: number; key: string } | null = null;
+export async function bestSellerKey(): Promise<string> {
+  if (bestCache && Date.now() - bestCache.at < 10 * 60_000) return bestCache.key;
+  const since = new Date(Date.now() - 7 * 24 * 3600_000).toISOString();
+  const rows = await (await db()).query(
+    "SELECT product_name, color, quantity, cart_items FROM orders WHERE created_at >= ? AND status NOT IN ('cancelled', 'failed')",
+    [since],
+  );
+  const cat = await catalog();
+  const units = new Map<string, number>();
+  for (const r of rows) {
+    let cartItems: CartLine[] = [];
+    try {
+      const v = r.cart_items ? JSON.parse(String(r.cart_items)) : [];
+      if (Array.isArray(v)) cartItems = v;
+    } catch {}
+    const o = { productName: String(r.product_name ?? ""), color: String(r.color ?? ""), quantity: Number(r.quantity ?? 1) || 1, cartItems };
+    for (const it of itemsFor(o, cat)) {
+      // the page keys: "salad", "rack" or the added product's id
+      const k = it.key.startsWith("salad:") ? "salad" : it.key.startsWith("x:") ? it.key.slice(2) : it.key;
+      units.set(k, (units.get(k) ?? 0) + Math.max(1, Math.min(it.qty, 20)));
+    }
+  }
+  const ranked = [...units].sort((a, b) => b[1] - a[1]);
+  const key = ranked[0] && ranked[0][1] >= 3 && ranked[0][1] > (ranked[1]?.[1] ?? 0) ? ranked[0][0] : "";
+  bestCache = { at: Date.now(), key };
+  return key;
 }

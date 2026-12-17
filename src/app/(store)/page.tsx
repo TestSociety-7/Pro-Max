@@ -4,6 +4,7 @@ import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
 import { COOKER_ID, MINCER_ID, HOB_ID, CUT_PHOTOS, FRYER_ID, JUICER_ID, VACUUM_ID, customExtraUnitCents, customOrderable, mediaUrl, type CustomProduct, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
+import { bestSellerKey } from "@/lib/stock";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
 import { AppBar, Catalog, type CatalogItem } from "./catalog";
 import type { DealView } from "./deals";
@@ -11,12 +12,13 @@ import { AddToCart, CartLayer, SaladAddToCart, TopCart, type CartInfo } from "./
 import { OrderForm } from "./OrderForm";
 import { RevealController, StickyOrder } from "./client";
 import { ZoomStage } from "./ZoomStage";
+import { PriceDrop } from "./PriceDrop";
 import { ProductStage } from "./stage/ProductStage";
 import { CookerHeat, HobFlame, MincerGrind, FryerCook, JuicerPress, RackUnfold, SaladCut, VacuumClean } from "./stage/ScrollScenes";
 import { BundleSection, OffersSection, type BundleView, type OfferView } from "./offers";
 import { ProductPages, RackSection, RackTurntable, ShareButton, VideoShareButton, type RackView } from "./rack";
 import { ExtraSection, PhotoStage, type ExtraPhoto } from "./extra";
-import { CallIcon, CashIcon, PhoneIcon } from "./icons";
+import { CallIcon, CashIcon, FlameIcon, PhoneIcon } from "./icons";
 
 
 const LIMITED_OFFER = "عرض لفترة محدودة";
@@ -96,6 +98,15 @@ export async function generateMetadata(
 }
 
 /** The struck "was" price over the current one (person 2026-12-17): «350 ₪» crossed out + «وفّر 100 ₪». */
+/** «الأكثر طلباً»: shown on the product with the most real orders this week. */
+function HotTag() {
+  return (
+    <small className="price-label hot-tag">
+      <FlameIcon /> الأكثر طلباً
+    </small>
+  );
+}
+
 function WasPrice({ was, save }: { was: string; save: string }) {
   if (!was) return null;
   return (
@@ -124,6 +135,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
     dbError = true;
   }
 
+  // «الأكثر طلباً»: the product with the most real orders this week (person 2026-12-17)
+  const hot = dbError ? "" : await bestSellerKey().catch(() => "");
   const saladOpen = !dbError && orderingOpen(product, settings);
   const rackOpen = !dbError && rackOrderable(rack, settings);
   const showRack = !dbError && rack.enabled;
@@ -231,7 +244,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
   const thumbOf = (v: (typeof extraViews)[number]) => CUT_PHOTOS[v.x.id] ?? v.photos[0].thumb;
   // the home page: every product as a card (person 2026-12-06, many products coming)
   const extraItem = (v: (typeof extraViews)[number]): CatalogItem => ({ key: v.x.id, name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: thumbOf(v), imageSize: isCut(v.x.id) ? CUT_SIZE[v.x.id] : [v.photos[0].w, v.photos[0].h], cut: isCut(v.x.id), open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off });
-  const catalogItems: CatalogItem[] = [
+  const catalogItems: CatalogItem[] = ([
     // the salad maker is shown first (person 2026-12-17)
     ...(dbError
       ? []
@@ -242,7 +255,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
       ? [{ key: "rack", name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, note: "شامل التوصيل", badge: LIMITED_OFFER, img: "/product/rack/cut-open-700.webp", imageSize: [700, 449] as const, cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off }]
       : []),
     ...extraViews.filter((v) => !isCut(v.x.id)).map(extraItem),
-  ];
+  ] as CatalogItem[]).map((it) => (it.key === hot ? { ...it, hot: true } : it));
   // «عروض اليوم» on the home page: the salad maker offers and the rack + salad bundle
   const SALAD_PICS = [
     { src: "/product/cut-black-700.webp", w: 388, h: 700 },
@@ -349,9 +362,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                       {v.price ? (
                         <span className="price-block">
                           <small className="price-label offer-tag">{LIMITED_OFFER}</small>
+                          {hot === v.x.id && <HotTag />}
                           <WasPrice was={v.was} save={v.save} />
                           <span className="price">
-                            {v.price}
+                            <PriceDrop text={v.price} was={v.was} />
                             <small className="price-with"> شامل التوصيل</small>
                           </span>
                         </span>
@@ -415,9 +429,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
               {rackPrice ? (
                 <span className="price-block">
                   <small className="price-label offer-tag">{LIMITED_OFFER}</small>
+                  {hot === "rack" && <HotTag />}
                   <WasPrice was={rackOff.was} save={rackOff.save} />
                   <span className="price">
-                    {rackPrice}
+                    <PriceDrop text={rackPrice} was={rackOff.was} />
                     <small className="price-with"> شامل التوصيل</small>
                   </span>
                 </span>
@@ -474,8 +489,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                   <span className="price-block">
                     <small className="price-label offer-tag">{LIMITED_OFFER}</small>
                     {priceLabel && <small className="price-label">{priceLabel}</small>}
+                    {hot === "salad" && <HotTag />}
                     <WasPrice was={saladOff.was} save={saladOff.save} />
-                    <span className="price">{price} <small className="price-with">شامل التوصيل</small></span>
+                    <span className="price"><PriceDrop text={price} was={saladOff.was} /> <small className="price-with">شامل التوصيل</small></span>
                   </span>
                 </>
               ) : (
