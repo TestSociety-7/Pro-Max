@@ -502,7 +502,18 @@ export function OrderForm(p: Props) {
           <legend>{pickerOpen ? "اختر المنتج" : "المنتج"}</legend>
           {/* the chosen product only; «تغيير» shows them all (person 2026-12-17: easier checkout) */}
           <div className={`item-options${p.bundle ? " n3" : ""}${pickerOpen ? "" : " is-collapsed"}`} onChange={() => setPickerOpen(false)}>
-            {/* the vacuum cleaner comes first (person 2026-12-07), then the air fryer and the slow juicer, the other added products last */}
+            {/* the salad maker comes first (person 2026-12-17) */}
+            <label className="item-option">
+              <input type="radio" name="item_pick" value="salad" checked={!single && !isBundle} disabled={!p.saladOpen} onChange={() => pickItem("salad")} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/product/cut-black-700.webp" alt="" width={44} height={80} />
+              <span>قطاعة السلطات Pro Max</span>
+              <small className="item-price">
+                {!p.offers[0] && p.saladWas ? <s className="item-was">{p.saladWas}</s> : null}
+                {p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}
+              </small>
+            </label>
+            {/* the vacuum cleaner comes next (person 2026-12-07), then the air fryer and the slow juicer, the other added products last */}
             {FIRST.flatMap((id) => extras.filter((x) => x.id === id)).map((x) => pickExtra(x, false))}
             {p.rack && (
             <label className="item-option">
@@ -516,16 +527,6 @@ export function OrderForm(p: Props) {
               </small>
             </label>
             )}
-            <label className="item-option">
-              <input type="radio" name="item_pick" value="salad" checked={!single && !isBundle} disabled={!p.saladOpen} onChange={() => pickItem("salad")} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/product/cut-black-700.webp" alt="" width={44} height={80} />
-              <span>قطاعة السلطات Pro Max</span>
-              <small className="item-price">
-                {!p.offers[0] && p.saladWas ? <s className="item-was">{p.saladWas}</s> : null}
-                {p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}
-              </small>
-            </label>
             {extras.filter((x) => !FIRST.includes(x.id)).map((x, i, list) => pickExtra(x, i === list.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 === 1))}
             {p.bundle && (
               <label className="item-option item-bundle">

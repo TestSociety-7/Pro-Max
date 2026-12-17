@@ -318,9 +318,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
           tabs={
             showRack || extraViews.length
               ? [
+                  { key: "salad", label: "قطاعة السلطات", img: "/product/cut-black-700.webp" },
                   ...extraViews.filter((v) => isCut(v.x.id)).map((v) => ({ key: v.x.id, label: TAB_LABEL[v.x.id] ?? v.x.name, img: thumbOf(v) })),
                   ...(showRack ? [{ key: "rack", label: "منشر الغسيل", img: "/product/rack/cut-open-700.webp" }] : []),
-                  { key: "salad", label: "قطاعة السلطات", img: "/product/cut-black-700.webp" },
                   ...extraViews.filter((v) => !isCut(v.x.id)).map((v) => ({ key: v.x.id, label: v.x.name, img: v.photos[0].thumb, photo: true })),
                 ]
               : []
