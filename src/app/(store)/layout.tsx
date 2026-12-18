@@ -5,6 +5,7 @@ import { ICON_METADATA } from "@/lib/pwa";
 import { SITE_URL } from "@/lib/site";
 import { Analytics } from "@vercel/analytics/next";
 import { Presence } from "./Presence";
+import { EntryNotifyAsk } from "./CustomerApp";
 import "./store.css";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +63,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         </div>
         {children}
         <Presence />
+        <EntryNotifyAsk />
         {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>

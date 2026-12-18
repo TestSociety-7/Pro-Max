@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { countLiveVisitors, getCustomProducts, getProduct, getRack } from "@/lib/db";
-import { activeSiteMessage, countAppInstalls, countCustomerDevices, listPushStats, listSiteMessages } from "@/lib/ops";
+import { activeSiteMessage, countAppInstalls, countCustomerDevices, listPushStats, listSiteMessages, notifAnswerStats } from "@/lib/ops";
 import { countAdminDevices } from "@/lib/push";
 import { CUT_PHOTOS, mediaUrl } from "@/lib/content";
 import { NotifyComposer } from "../../NotifyComposer";
@@ -12,7 +12,7 @@ export const maxDuration = 60;
 export default async function NotifyPage() {
   const me = await requireStaff();
   if (me.role !== "developer") redirect("/admin");
-  const [customers, admins, salad, rack, extras, installs, history, siteHistory, active, live] = await Promise.all([
+  const [customers, admins, salad, rack, extras, installs, history, siteHistory, active, live, answers] = await Promise.all([
     countCustomerDevices().catch(() => 0),
     countAdminDevices(),
     getProduct(),
@@ -23,6 +23,7 @@ export default async function NotifyPage() {
     listSiteMessages().catch(() => []),
     activeSiteMessage().catch(() => null),
     countLiveVisitors().catch(() => ({ total: 0, ordering: 0 })),
+    notifAnswerStats().catch(() => ({ asked: 0, yes: 0, no: 0, denied: 0, ios: 0, unsupported: 0, today: { yes: 0, no: 0 } })),
   ]);
   const links = [
     { url: "/", name: "الصفحة الرئيسية", img: "", price: 0, old: 0, free: false },
@@ -38,7 +39,7 @@ export default async function NotifyPage() {
           <h1>إرسال إشعار ورسائل</h1>
         </div>
       </div>
-      <NotifyComposer customers={customers} admins={admins} links={links} installs={installs} history={history} siteHistory={siteHistory} activeId={active?.id ?? null} live={live} />
+      <NotifyComposer customers={customers} admins={admins} links={links} installs={installs} history={history} siteHistory={siteHistory} activeId={active?.id ?? null} live={live} answers={answers} />
     </>
   );
 }

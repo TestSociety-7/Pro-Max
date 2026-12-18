@@ -236,6 +236,21 @@ async function migrate(s: Store) {
       created_at TEXT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS idx_customer_push ON customer_push_subs(order_id)`,
+    // phones that turned on notifications from the question on entering the store (person 2026-12-18);
+    // kept apart from orders so cleaning orders never removes them
+    `CREATE TABLE IF NOT EXISTS visitor_push (
+      endpoint TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    // each phone's answer to «تفعيل الإشعارات؟» (anonymous random id, no personal data)
+    `CREATE TABLE IF NOT EXISTS notif_answers (
+      device TEXT PRIMARY KEY,
+      answer TEXT NOT NULL,
+      platform TEXT NOT NULL DEFAULT 'other',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
     // phones that opened the store from the home-screen icon (person 2026-12-17); anonymous id only
     // each broadcast from «إرسال إشعار»: how many phones the push services accepted, showed and opened
     `CREATE TABLE IF NOT EXISTS push_stats (

@@ -4436,3 +4436,14 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .dl-pic.has-skel:has(.skel-img:not(.is-in))::before { opacity: 1; animation: skel 1.3s linear infinite; }
 .x-grid .skel-img:not(.is-in) { background: linear-gradient(100deg, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.04) 70%) 0 0 / 220% 100%; animation: skel 1.3s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .dl-pic.has-skel::before, .x-grid .skel-img { animation: none !important; } }
+
+/* «فعّل الإشعارات» asked on entering the store (person 2026-12-18) */
+.entry-ask { position: relative; overflow: hidden; padding-top: 28px; }
+.ea-glow { position: absolute; top: -90px; left: 50%; width: 260px; height: 200px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(242, 103, 34, 0.45), transparent); pointer-events: none; }
+.ea-bell { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: linear-gradient(145deg, #ff8a3d, var(--accent)); color: #fff; box-shadow: 0 16px 34px -12px rgba(242, 103, 34, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.35); animation: bell-ring 1.4s 0.4s ease-in-out both; }
+.ea-bell svg { width: 30px; height: 30px; }
+.entry-ask h3 { position: relative; font-size: 1.3rem; }
+.entry-ask p { position: relative; line-height: 1.7; }
+.ea-steps { display: grid; gap: 6px; text-align: start; width: 100%; }
+.ea-steps ol { margin: 0; padding-inline-start: 22px; line-height: 2; }
+@media (prefers-reduced-motion: reduce) { .ea-bell { animation: none; } }

@@ -89,15 +89,64 @@ export async function subscribeAllOrders(sub: PushSubscription, extraToken?: str
   );
 }
 
+/**
+ * Wait until the service worker is running. (serviceWorker.ready never resolves on pages outside
+ * the worker's /track scope, e.g. the home page, which left the «نعم» button stuck on «لحظة…».)
+ */
+async function activeWorker(reg: ServiceWorkerRegistration): Promise<void> {
+  if (reg.active) return;
+  const w = reg.installing ?? reg.waiting;
+  if (!w) return;
+  await new Promise<void>((done) => {
+    const t = setTimeout(done, 8000);
+    w.addEventListener("statechange", () => w.state === "activated" && (clearTimeout(t), done()));
+  });
+}
+
+/** This phone's anonymous id for the notifications question (no personal data). */
+export function deviceId(): string {
+  try {
+    let id = localStorage.getItem("pm_dev");
+    if (!id) {
+      const a = new Uint8Array(16);
+      crypto.getRandomValues(a);
+      id = Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("pm_dev", id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+}
+export const platformName = () => (isIos() ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "other");
+
+/** Tell the store this phone's answer (and its subscription when it said yes), so the developer sees the counts. */
+export function reportNotifAnswer(answer: "yes" | "no" | "denied" | "ios" | "unsupported", sub?: PushSubscription) {
+  const device = deviceId();
+  if (!device) return Promise.resolve();
+  return fetch("/api/notify-optin", {
+    method: "POST",
+    keepalive: true,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ device, answer, platform: platformName(), sub: sub ? sub.toJSON() : undefined }),
+  })
+    .then(() => undefined)
+    .catch(() => undefined);
+}
+
 /** Ask for notifications (after the customer said «نعم») and subscribe. */
 export async function enableNotifications(vapidKey: string, token?: string): Promise<"on" | "denied" | "ios-install" | "unsupported" | "off"> {
   if (!("serviceWorker" in navigator) || !vapidKey) return "unsupported";
-  const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/track" }).catch(() => null);
-  if (!reg || !("PushManager" in window) || !("Notification" in window)) return isIos() && !isStandalone() ? "ios-install" : "unsupported";
-  const perm = await Notification.requestPermission();
+  if (!("PushManager" in window) || !("Notification" in window)) return isIos() && !isStandalone() ? "ios-install" : "unsupported";
+  // the permission question first, straight from the tap (iPhone ignores it after other waiting)
+  const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
   if (perm !== "granted") return perm === "denied" ? "denied" : "off";
-  await navigator.serviceWorker.ready.catch(() => null);
+  const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/track" }).catch(() => null);
+  if (!reg) return "unsupported";
+  await activeWorker(reg);
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(vapidKey) }));
   await subscribeAllOrders(sub, token);
+  // every phone with notifications on also gets the store's offers (developer's «إرسال إشعار»)
+  await reportNotifAnswer("yes", sub);
   return "on";
 }

@@ -2561,3 +2561,24 @@ html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(
 .nb-simple { display: grid; gap: 14px; margin-bottom: 16px; padding: 14px; border-radius: 18px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.025); }
 .nb-simple.dim .nb-chips button.on { border-color: var(--line-2); background: rgba(0, 0, 0, 0.25); color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .nb-idea, .nb-refresh svg { animation: none; } }
+
+/* customers' answers to «فعّل الإشعارات» (person 2026-12-18) */
+.nb-answers { display: grid; gap: 12px; }
+.nba-head h2 { margin: 0; font-size: 1.05rem; }
+.nba-head small { color: var(--muted); font-size: 0.78rem; }
+.nba-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, 0.07); }
+.nba-bar i { display: block; height: 100%; transition: width 0.6s var(--ease, ease); }
+.nba-bar .y { background: linear-gradient(90deg, #34c759, #5fe08a); }
+.nba-bar .i { background: #f5a623; }
+.nba-bar .n { background: rgba(255, 69, 58, 0.75); }
+.nba-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nba-grid > div { display: grid; gap: 2px; padding: 12px 10px; border-radius: 16px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); }
+.nba-grid b { font-size: 1.6rem; line-height: 1.1; }
+.nba-grid span { font-size: 0.8rem; }
+.nba-grid small { font-size: 0.7rem; color: var(--muted); }
+.nba-grid .y { border-color: rgba(52, 199, 89, 0.4); background: rgba(52, 199, 89, 0.08); }
+.nba-grid .y b { color: #5fe08a; }
+.nba-grid .n b { color: #ff8a80; }
+.nba-grid .i b { color: #f5a623; }
+.nba-foot { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.nba-foot b { color: var(--text); }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { customerName, enableNotifications, isFinished, isIos, isStandalone, myOrderStatuses, savedOrders } from "./customer";
+import { customerName, enableNotifications, isFinished, isIos, isStandalone, myOrderStatuses, reportNotifAnswer, savedOrders } from "./customer";
 import { OrderStage, type StagePic } from "./OrderStage";
 
 type InstallEvt = Event & { prompt: () => Promise<void> };
@@ -278,6 +278,142 @@ export function NotifyConsent({ vapidKey, delay = 1200, token }: { vapidKey: str
         ) : (
           <button type="button" className="btn btn-ghost btn-block" onClick={no}>
             إغلاق
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Person 2026-12-18: every customer is asked «تفعيل الإشعارات؟» as soon as they open the store,
+ * once per phone. Each answer is counted for the developer (yes / no / blocked / iPhone needs install).
+ */
+export function EntryNotifyAsk() {
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<"ask" | "busy" | "on" | "ios-install" | "denied" | "unsupported" | "off">("ask");
+  const [key, setKey] = useState("");
+  useEffect(() => {
+    if (/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent) && !navigator.userAgent.includes("PMTest")) return;
+    if (location.pathname.startsWith("/track")) return; // the tracking page asks about the order itself
+    let asked = "";
+    try {
+      asked = localStorage.getItem("pm_notif_entry") ?? "";
+    } catch {}
+    const remember = (v: string) => {
+      try {
+        localStorage.setItem("pm_notif_entry", v);
+      } catch {}
+    };
+    const getKey = () =>
+      fetch("/api/notify-optin", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d: { key?: string }) => d.key ?? "")
+        .catch(() => "");
+    const iosBrowser = isIos() && !isStandalone();
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      if (iosBrowser) {
+        if (asked) return;
+        const t = setTimeout(() => setOpen(true), 3500);
+        return () => clearTimeout(t);
+      }
+      if (!asked) (remember("unsupported"), reportNotifAnswer("unsupported"));
+      return;
+    }
+    if (Notification.permission === "granted") {
+      // already on: make sure this phone also gets the store's offers, once per visit
+      if (sessionStorage.getItem("pm_notif_sync")) return;
+      sessionStorage.setItem("pm_notif_sync", "1");
+      remember("yes");
+      getKey().then((k) => {
+        if (k) enableNotifications(k).catch(() => {});
+      });
+      return;
+    }
+    if (Notification.permission === "denied") {
+      if (asked !== "denied") (remember("denied"), reportNotifAnswer("denied"));
+      return;
+    }
+    if (asked === "yes" || asked === "no") return;
+    let off = false;
+    getKey().then((k) => !off && setKey(k));
+    const t = setTimeout(() => !off && setOpen(true), 3500);
+    return () => {
+      off = true;
+      clearTimeout(t);
+    };
+  }, []);
+  if (!open) return null;
+  const save = (v: string) => {
+    try {
+      localStorage.setItem("pm_notif_entry", v);
+    } catch {}
+  };
+  const yes = async () => {
+    if (isIos() && !isStandalone()) {
+      save("ios");
+      reportNotifAnswer("ios");
+      setState("ios-install");
+      return;
+    }
+    setState("busy");
+    const r = await enableNotifications(key).catch(() => "unsupported" as const);
+    save(r === "on" ? "yes" : r);
+    if (r === "denied" || r === "off") reportNotifAnswer(r === "denied" ? "denied" : "no");
+    else if (r !== "on") reportNotifAnswer(r === "ios-install" ? "ios" : "unsupported");
+    setState(r);
+    if (r === "on") setTimeout(() => setOpen(false), 1800);
+  };
+  const no = () => {
+    if (state === "ask") {
+      save("no");
+      reportNotifAnswer("no");
+    }
+    setOpen(false);
+  };
+  return (
+    <div className="track-sheet-bg consent-bg" onClick={() => state !== "busy" && no()}>
+      <div className="track-sheet consent entry-ask" role="dialog" aria-modal="true" aria-labelledby="ea-title" onClick={(e) => e.stopPropagation()}>
+        <span className="ea-glow" aria-hidden />
+        <span className="ea-bell" aria-hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+        </span>
+        <h3 id="ea-title">{state === "on" ? "تم تفعيل الإشعارات" : "فعّل الإشعارات"}</h3>
+        {state === "on" ? (
+          <p>رح يوصلك كل عرض جديد أول بأول، وتحديثات طلبك لحظة بلحظة.</p>
+        ) : state === "ios-install" ? (
+          <div className="ea-steps">
+            <p>على آيفون، الإشعارات تشتغل بعد إضافة الموقع للشاشة الرئيسية:</p>
+            <ol>
+              <li>اضغط زر المشاركة ⎋ أسفل الشاشة</li>
+              <li>اختر «إضافة إلى الشاشة الرئيسية»</li>
+              <li>افتح برو ماكس من الأيقونة واضغط «نعم»</li>
+            </ol>
+          </div>
+        ) : state === "denied" ? (
+          <p>الإشعارات موقوفة من إعدادات المتصفح. تقدر تفعّلها من إعدادات الموقع بأي وقت.</p>
+        ) : state === "unsupported" ? (
+          <p>هذا المتصفح لا يدعم الإشعارات.</p>
+        ) : state === "off" ? (
+          <p>ما تم التفعيل. تقدر تفعّلها لاحقاً من إعدادات المتصفح.</p>
+        ) : (
+          <p>كن أول من يعرف بالعروض والخصومات الحصرية، وتابع طلبك لحظة بلحظة. بدون إزعاج.</p>
+        )}
+        {state === "ask" || state === "busy" ? (
+          <div className="consent-actions">
+            <button type="button" className="btn btn-primary btn-block" onClick={yes} disabled={state === "busy"}>
+              {state === "busy" ? "لحظة…" : "نعم، فعّل الإشعارات"}
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={no} disabled={state === "busy"}>
+              لا، شكراً
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-block" onClick={() => setOpen(false)}>
+            {state === "on" ? "تمام" : "إغلاق"}
           </button>
         )}
       </div>

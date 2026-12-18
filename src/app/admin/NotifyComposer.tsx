@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { broadcastToCustomers, deleteNotifyHistory, extendSiteMessageAction, liveNow, stopSiteMessage, type BroadcastResult } from "./actions";
 import { IcBell } from "./icons";
-import type { PushStat, SiteMessageStat } from "@/lib/ops";
+import type { NotifAnswerStats, PushStat, SiteMessageStat } from "@/lib/ops";
 import { DELAY_SECS, MAX_VIEWS, SHOW_SECS, SITE_MINUTES, TTL_HOURS, delayLabel, hoursLabel, minutesLabel, secsLabel, viewsLabel } from "@/lib/notify-options";
 
 type Link = { url: string; name: string; img: string; price: number; old: number; free: boolean };
@@ -114,6 +114,7 @@ export function NotifyComposer({
   siteHistory,
   activeId,
   live: firstLive,
+  answers,
 }: {
   customers: number;
   admins: number;
@@ -123,6 +124,7 @@ export function NotifyComposer({
   siteHistory: SiteMessageStat[];
   activeId: string | null;
   live: { total: number; ordering: number };
+  answers: NotifAnswerStats;
 }) {
   const [mode, setMode] = useState<Mode>("push");
   const [minutes, setMinutes] = useState(60);
@@ -320,6 +322,44 @@ export function NotifyComposer({
             iPhone {installs.ios} · Android {installs.android}
           </small>
         </div>
+      </div>
+
+      {/* person 2026-12-18: every customer is asked «فعّل الإشعارات» on entering the store */}
+      <div className="card nb-answers">
+        <div className="nba-head">
+          <h2>سؤال الإشعارات للزبائن</h2>
+          <small>يُسأل كل زبون مرة واحدة أول ما يدخل الموقع</small>
+        </div>
+        <div className="nba-bar" aria-hidden>
+          {answers.asked > 0 && (
+            <>
+              <i className="y" style={{ width: `${(answers.yes / answers.asked) * 100}%` }} />
+              <i className="i" style={{ width: `${(answers.ios / answers.asked) * 100}%` }} />
+              <i className="n" style={{ width: `${((answers.no + answers.denied) / answers.asked) * 100}%` }} />
+            </>
+          )}
+        </div>
+        <div className="nba-grid">
+          <div className="y">
+            <b>{answers.yes}</b>
+            <span>فعّلوا الإشعارات</span>
+            <small>{answers.asked ? `${Math.round((answers.yes / answers.asked) * 100)}%` : "—"}</small>
+          </div>
+          <div className="n">
+            <b>{answers.no + answers.denied}</b>
+            <span>لم يفعّلوا</span>
+            <small>{answers.denied ? `منهم ${answers.denied} من إعدادات المتصفح` : answers.asked ? `${Math.round(((answers.no + answers.denied) / answers.asked) * 100)}%` : "—"}</small>
+          </div>
+          <div className="i">
+            <b>{answers.ios}</b>
+            <span>آيفون قالوا نعم</span>
+            <small>ينتظرون التثبيت على الشاشة</small>
+          </div>
+        </div>
+        <p className="nba-foot">
+          اليوم: <b>{answers.today.yes}</b> فعّلوا · <b>{answers.today.no}</b> لم يفعّلوا · المجموع {answers.asked} زبون جاوب
+          {answers.unsupported ? ` · ${answers.unsupported} متصفح لا يدعم الإشعارات` : ""}
+        </p>
       </div>
 
       {active && (

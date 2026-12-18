@@ -377,15 +377,51 @@ export async function listCustomerSubs(orderId: number): Promise<{ endpoint: str
   return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data) }));
 }
 
-/** Every customer device that allowed notifications (one row per device), for the developer's broadcast. */
+/**
+ * Every customer device that allowed notifications (one row per device), for the developer's broadcast:
+ * phones that turned them on for an order, and phones that said «نعم» on entering the store.
+ */
 export async function listAllCustomerSubs(): Promise<{ endpoint: string; data: string }[]> {
-  const rows = await (await db()).query("SELECT endpoint, data FROM customer_push_subs");
-  return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data) }));
+  const c = await db();
+  const [a, b] = await Promise.all([c.query("SELECT endpoint, data FROM customer_push_subs"), c.query("SELECT endpoint, data FROM visitor_push")]);
+  const seen = new Set<string>();
+  return [...a, ...b]
+    .map((r) => ({ endpoint: String(r.endpoint), data: String(r.data) }))
+    .filter((r) => !seen.has(r.endpoint) && seen.add(r.endpoint));
 }
 
 export async function countCustomerDevices(): Promise<number> {
-  const rows = await (await db()).query("SELECT COUNT(*) AS n FROM customer_push_subs");
-  return Number(rows[0]?.n ?? 0);
+  return (await listAllCustomerSubs()).length;
+}
+
+/** A phone said «نعم» on entering the store: keep its subscription for broadcasts. */
+export async function saveVisitorSub(endpoint: string, data: string) {
+  await (await db()).query("INSERT INTO visitor_push (endpoint, data, created_at) VALUES (?, ?, ?) ON CONFLICT (endpoint) DO UPDATE SET data = excluded.data", [endpoint, data, nowIso()]);
+}
+
+export type NotifAnswer = "yes" | "no" | "denied" | "ios" | "unsupported";
+/** Remember one phone's latest answer to «تفعيل الإشعارات؟». */
+export async function saveNotifAnswer(device: string, answer: NotifAnswer, platform: string) {
+  const now = nowIso();
+  await (await db()).query(
+    `INSERT INTO notif_answers (device, answer, platform, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (device) DO UPDATE SET answer = excluded.answer, platform = excluded.platform, updated_at = excluded.updated_at`,
+    [device, answer, platform, now, now],
+  );
+}
+
+export type NotifAnswerStats = { asked: number; yes: number; no: number; denied: number; ios: number; unsupported: number; today: { yes: number; no: number } };
+export async function notifAnswerStats(): Promise<NotifAnswerStats> {
+  const c = await db();
+  const rows = await c.query("SELECT answer, COUNT(*) AS n FROM notif_answers GROUP BY answer");
+  const by = (k: string) => Number(rows.find((r) => r.answer === k)?.n ?? 0);
+  // today in Israel time
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+  const since = new Date(new Date(`${day}T00:00:00Z`).getTime() - 3 * 3600_000).toISOString();
+  const t = await c.query("SELECT answer, COUNT(*) AS n FROM notif_answers WHERE updated_at >= ? GROUP BY answer", [since]);
+  const tb = (k: string) => Number(t.find((r) => r.answer === k)?.n ?? 0);
+  const yes = by("yes"), no = by("no"), denied = by("denied"), ios = by("ios"), unsupported = by("unsupported");
+  return { asked: yes + no + denied + ios + unsupported, yes, no, denied, ios, unsupported, today: { yes: tb("yes"), no: tb("no") + tb("denied") } };
 }
 
 export type PushStat = { tag: string; title: string; body: string; url: string; ttlHours: number; sentAt: string; devices: number; accepted: number; shown: number; opened: number };
@@ -500,6 +536,7 @@ export async function countAppInstalls(): Promise<{ total: number; ios: number; 
 
 export async function removeCustomerSubByEndpoint(endpoint: string) {
   await (await db()).query("DELETE FROM customer_push_subs WHERE endpoint = ?", [endpoint]);
+  await (await db()).query("DELETE FROM visitor_push WHERE endpoint = ?", [endpoint]);
 }
 
 /* ------------------------------ throttling ----------------------------- */
