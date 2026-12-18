@@ -4393,6 +4393,10 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .site-note.out { animation: site-note-out 0.3s ease-in both; }
 @keyframes site-note-in { from { opacity: 0; transform: translateY(-120%); } }
 @keyframes site-note-out { to { opacity: 0; transform: translateY(-120%); } }
+.site-note.bottom { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); animation-name: site-note-up; }
+.site-note.bottom.out { animation-name: site-note-down; }
+@keyframes site-note-up { from { opacity: 0; transform: translateY(120%); } }
+@keyframes site-note-down { to { opacity: 0; transform: translateY(120%); } }
 .site-note-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .site-note-main img { flex: none; width: 40px; height: 40px; border-radius: 11px; }
 .site-note-main > span { flex: 1; min-width: 0; display: grid; gap: 1px; }

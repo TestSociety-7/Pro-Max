@@ -318,6 +318,14 @@ async function migrate(s: Store) {
   }
   // drivers that belong to a delivery company account
   await addColumns(s, "staff_users", [["parent_id", "INTEGER NOT NULL DEFAULT 0"]]);
+  // «إرسال إشعار» full control (person 2026-12-18): seconds on screen, times per customer, delay, place
+  await addColumns(s, "site_messages", [
+    ["show_secs", "INTEGER NOT NULL DEFAULT 12"],
+    ["max_views", "INTEGER NOT NULL DEFAULT 1"],
+    ["delay_secs", "INTEGER NOT NULL DEFAULT 0"],
+    ["place", "TEXT NOT NULL DEFAULT 'top'"],
+  ]);
+  await addColumns(s, "push_stats", [["body", "TEXT NOT NULL DEFAULT ''"], ["url", "TEXT NOT NULL DEFAULT '/'"], ["ttl_hours", "INTEGER NOT NULL DEFAULT 24"]]);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_track ON orders(track_token)`);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_short ON orders(short_code)`);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_driver ON orders(driver_id, status)`);

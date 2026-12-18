@@ -19,8 +19,10 @@ export async function vapidPublicKey(): Promise<string> {
 
 export type PushResult = { devices: number; sent: number; removed: number; failed: number };
 type Payload = { title: string; body: string; url: string; tag?: string };
+/** How long Apple/Google keep trying to deliver to a phone that is off or offline (seconds). */
+type Opts = { ttl?: number };
 
-async function sendAll(subs: { endpoint: string; data: string }[], payload: Payload, onGone: (endpoint: string) => Promise<void>): Promise<PushResult> {
+async function sendAll(subs: { endpoint: string; data: string }[], payload: Payload, onGone: (endpoint: string) => Promise<void>, opts: Opts = {}): Promise<PushResult> {
   // a phone on for two accounts gets one alert, not two
   const seen = new Set<string>();
   subs = subs.filter((s) => !seen.has(s.endpoint) && seen.add(s.endpoint));
@@ -31,7 +33,7 @@ async function sendAll(subs: { endpoint: string; data: string }[], payload: Payl
   await Promise.all(
     subs.map(async (s) => {
       try {
-        await webpush.sendNotification(JSON.parse(s.data), body, { TTL: 60 * 60 * 24, urgency: "high", timeout: 8000 });
+        await webpush.sendNotification(JSON.parse(s.data), body, { TTL: opts.ttl ?? 60 * 60 * 24, urgency: "high", timeout: 8000 });
         r.sent++;
       } catch (err) {
         const e = err as { statusCode?: number; body?: string };
@@ -52,13 +54,13 @@ async function sendAll(subs: { endpoint: string; data: string }[], payload: Payl
  * New-order alerts: every device of an account that may see all orders
  * (the main login, owners, developers, employees allowed to view orders). Never throws.
  */
-export async function notifyAdmins(payload: Payload, skipCustomerDevices = false): Promise<PushResult> {
+export async function notifyAdmins(payload: Payload, skipCustomerDevices = false, opts: Opts = {}): Promise<PushResult> {
   try {
     // a broadcast already reached phones that are also customer devices; don't alert them twice
     const skip = skipCustomerDevices ? new Set((await listAllCustomerSubs()).map((s) => s.endpoint)) : null;
     const [subs, staff] = await Promise.all([listPushSubs(), listStaff().catch(() => [])]);
     const allowed = new Set(staff.filter((u) => u.active && permsFor(u.role, u.perms).includes("orders.view")).map((u) => String(u.id)));
-    return await sendAll(subs.filter((s) => (s.userId === "" || allowed.has(s.userId)) && !skip?.has(s.endpoint)), payload, deletePushSub);
+    return await sendAll(subs.filter((s) => (s.userId === "" || allowed.has(s.userId)) && !skip?.has(s.endpoint)), payload, deletePushSub, opts);
   } catch (err) {
     console.warn("notifyAdmins failed", err);
     return { devices: 0, sent: 0, removed: 0, failed: 0 };
@@ -99,9 +101,9 @@ export async function notifyCustomer(orderId: number, payload: Payload): Promise
 }
 
 /** Developer broadcast: every customer device that allowed notifications. Never throws. */
-export async function notifyAllCustomers(payload: Payload): Promise<PushResult> {
+export async function notifyAllCustomers(payload: Payload, opts: Opts = {}): Promise<PushResult> {
   try {
-    return await sendAll(await listAllCustomerSubs(), payload, removeCustomerSubByEndpoint);
+    return await sendAll(await listAllCustomerSubs(), payload, removeCustomerSubByEndpoint, opts);
   } catch (err) {
     console.warn("notifyAllCustomers failed", err);
     return { devices: 0, sent: 0, removed: 0, failed: 0 };

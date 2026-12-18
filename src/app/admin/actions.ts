@@ -14,7 +14,8 @@ import {
   requireStaff,
   startSession,
 } from "@/lib/auth";
-import { audit, createSiteMessage, endSiteMessage, savePushStat } from "@/lib/ops";
+import { audit, createSiteMessage, deletePushStats, deleteSiteMessages, endSiteMessage, extendSiteMessage, savePushStat } from "@/lib/ops";
+import { DELAY_SECS, MAX_VIEWS, SHOW_SECS, SITE_MINUTES, TTL_HOURS, minutesLabel } from "@/lib/notify-options";
 import { changeStatus } from "@/lib/orderflow";
 import { homeFor } from "@/lib/roles";
 import { findDuplicateGroups } from "@/lib/duplicates";
@@ -416,7 +417,16 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
   const link = String(fd.get("url") ?? "/").trim();
   const url = /^\/(\?p=[A-Za-z0-9_-]{1,40})?$/.test(link) ? link : "/";
   const mode = fd.get("mode") === "site" ? "site" : fd.get("mode") === "both" ? "both" : "push";
-  const minutes = [5, 60, 1440].includes(Number(fd.get("minutes"))) ? Number(fd.get("minutes")) : 60;
+  const minutes = SITE_MINUTES.includes(Number(fd.get("minutes"))) ? Number(fd.get("minutes")) : 60;
+  const pick = (k: string, allowed: number[], def: number) => (allowed.includes(Number(fd.get(k))) ? Number(fd.get(k)) : def);
+  const look = {
+    showSecs: pick("showSecs", SHOW_SECS, 12),
+    maxViews: pick("maxViews", MAX_VIEWS, 1),
+    delaySecs: pick("delaySecs", DELAY_SECS, 0),
+    place: fd.get("place") === "bottom" ? ("bottom" as const) : ("top" as const),
+  };
+  const ttlHours = pick("ttlHours", TTL_HOURS, 24);
+  const toAdmins = fd.get("admins") !== "0";
   if (!title) return { ok: false, msg: "اكتب العنوان." };
   if (!body) return { ok: false, msg: "اكتب النص." };
   const parts: string[] = [];
@@ -425,11 +435,10 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
   if (mode !== "push") {
     try {
       const online = (await countLiveVisitors().catch(() => ({ total: 0 }))).total;
-      await createSiteMessage({ title, body, url }, minutes, online);
+      await createSiteMessage({ title, body, url, ...look }, minutes, online);
       ok = true;
-      const span = minutes === 5 ? "خلال 5 دقائق" : minutes === 60 ? "خلال ساعة" : "خلال 24 ساعة";
-      parts.push(`الرسالة ظهرت الآن داخل الموقع (${online} ${online === 1 ? "زائر" : "زوار"} على الموقع)، وتظهر لكل من يدخل ${span}.`);
-      await audit(await actorOf(me), "site.message", url, `${title} | ${body} | ${minutes} min | online ${online}`);
+      parts.push(`الرسالة ظهرت الآن داخل الموقع (${online} ${online === 1 ? "زائر" : "زوار"} على الموقع)، وتظهر لكل من يدخل خلال ${minutesLabel(minutes)}.`);
+      await audit(await actorOf(me), "site.message", url, `${title} | ${body} | ${minutes} min | ${look.showSecs}s x${look.maxViews} +${look.delaySecs}s ${look.place} | online ${online}`);
     } catch {
       parts.push("تعذّر نشر الرسالة داخل الموقع.");
     }
@@ -437,10 +446,11 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
 
   if (mode !== "site") {
     const payload = { title, body, url, tag: `promo-${Date.now()}` };
-    const r = await notifyAllCustomers(payload);
-    // the person 2026-12-11: the admin accounts get the same notification too
-    const a = await notifyAdmins(payload, true);
-    await savePushStat(payload.tag, title, r.devices + a.devices, r.sent + a.sent).catch(() => {});
+    const opts = { ttl: ttlHours * 3600 };
+    const r = await notifyAllCustomers(payload, opts);
+    // the person 2026-12-11: the admin accounts get the same notification too (switchable 2026-12-18)
+    const a = toAdmins ? await notifyAdmins(payload, true, opts) : { devices: 0, sent: 0, removed: 0, failed: 0 };
+    await savePushStat(payload.tag, { title, body, url, ttlHours }, r.devices + a.devices, r.sent + a.sent).catch(() => {});
     await audit(await actorOf(me), "customers.broadcast", url, `${title} | ${body} | customers ${r.sent}/${r.devices} | admins ${a.sent}/${a.devices}`);
     const adm = a.sent ? ` و${a.sent} ${a.sent === 1 ? "جهاز" : "أجهزة"} في لوحة التحكم` : "";
     if (!r.devices) parts.push(`لا يوجد زبائن فعّلوا الإشعارات بعد${adm ? `، وأُرسل إلى${adm.slice(1)}` : ""}.`);
@@ -449,6 +459,30 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
     ok = ok || r.sent > 0 || a.sent > 0;
   }
   return { ok, msg: parts.join(" ") };
+}
+
+/** Developer: the message showing now lasts this long from now. */
+export async function extendSiteMessageAction(id: string, minutes: number): Promise<void> {
+  const me = await requireStaff();
+  if (me.role !== "developer" || !/^site-\d{10,16}$/.test(id) || !SITE_MINUTES.includes(minutes)) return;
+  await extendSiteMessage(id, minutes);
+  await audit(await actorOf(me), "site.message.extend", id, `${minutes} min`);
+  revalidatePath("/admin/notify");
+}
+
+/** Developer: remove entries from the notifications history ("all" clears it). A site message that is on stops. */
+export async function deleteNotifyHistory(items: { kind: "push" | "site"; id: string }[] | "all"): Promise<void> {
+  const me = await requireStaff();
+  if (me.role !== "developer") return;
+  if (items === "all") {
+    await deletePushStats("all");
+    await deleteSiteMessages("all");
+  } else {
+    await deletePushStats(items.filter((i) => i.kind === "push" && /^promo-\d{10,16}$/.test(i.id)).map((i) => i.id));
+    await deleteSiteMessages(items.filter((i) => i.kind === "site" && /^site-\d{10,16}$/.test(i.id)).map((i) => i.id));
+  }
+  await audit(await actorOf(me), "notify.history.delete", items === "all" ? "all" : items.map((i) => i.id).join(","), "");
+  revalidatePath("/admin/notify");
 }
 
 /** Developer: stop the message shown inside the store now. */

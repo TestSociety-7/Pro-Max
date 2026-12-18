@@ -2492,3 +2492,48 @@ html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(
 .nbh-kind svg { width: 13px; height: 13px; }
 .nbh-nums .nbh-on { background: rgba(52, 199, 89, 0.18); color: #5fe08a; }
 @media (prefers-reduced-motion: reduce) { .nb-dot.on, .nb-site-note { animation: none; } }
+
+/* «إرسال إشعار» full control (person 2026-12-18) */
+.nb-settings { display: grid; gap: 14px; margin: 4px 0 14px; padding: 14px; border-radius: 18px; border: 1px solid var(--line-2); background: linear-gradient(160deg, rgba(242, 103, 34, 0.07), rgba(255, 255, 255, 0.015) 55%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.nb-settings-h { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; font-size: 0.95rem; }
+.nb-settings-h svg { width: 18px; height: 18px; color: var(--accent-2); }
+.nb-set { display: grid; gap: 7px; }
+.nb-set-label { font-size: 0.84rem; color: var(--muted); }
+.nb-set-hint { font-size: 0.75rem; color: var(--muted); opacity: 0.85; line-height: 1.5; }
+.nb-set .nb-chips button { padding: 7px 13px; font-size: 0.82rem; transition: background 0.18s, border-color 0.18s, transform 0.12s; }
+.nb-set .nb-chips button:active { transform: scale(0.96); }
+.nb-toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.88rem; }
+.nb-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.nb-toggle small { display: block; color: var(--muted); font-size: 0.75rem; }
+.nb-switch { flex: none; position: relative; width: 44px; height: 26px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); transition: background 0.2s; }
+.nb-switch::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); transition: inset-inline-start 0.2s var(--ease, ease); }
+.nb-toggle input:checked + .nb-switch { background: var(--accent); }
+.nb-toggle input:checked + .nb-switch::after { inset-inline-start: 21px; }
+.nb-toggle input:focus-visible + .nb-switch { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.nb-summary { margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; font-size: 0.8rem; line-height: 1.6; background: rgba(52, 199, 89, 0.08); border: 1px solid rgba(52, 199, 89, 0.25); color: #c9f3d6; }
+.nb-active { flex-wrap: wrap; }
+.nb-active > div .nb-active-set { color: var(--text); opacity: 0.8; }
+.nb-extend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.nb-extend small { font-size: 0.75rem; }
+.nb-extend button { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(242, 103, 34, 0.5); background: rgba(0, 0, 0, 0.25); color: var(--text); font: inherit; font-size: 0.78rem; cursor: pointer; }
+.nb-site.bottom { display: flex; flex-direction: column; }
+.nb-site.bottom .nb-site-note { order: 3; margin-top: 12px; }
+.nb-site.bottom .nb-site-page { order: 2; margin-top: 0; }
+.nbh-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.nbh-head h2 { margin: 0; }
+.nbh-head h2 small { margin-inline-start: 6px; padding: 2px 9px; border-radius: 99px; font-size: 0.75rem; background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+.nbh-clear { padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(255, 69, 58, 0.4); background: rgba(255, 69, 58, 0.08); color: #ff8a80; font: inherit; font-size: 0.8rem; cursor: pointer; transition: background 0.2s; }
+.nbh-clear.armed, .nbh-del.armed { background: #e5483d; border-color: #e5483d; color: #fff; }
+.nbh-filter { margin-bottom: 12px; }
+.nb-history li { padding: 0; overflow: hidden; transition: border-color 0.2s, background 0.2s; }
+.nb-history li.open { border-color: rgba(242, 103, 34, 0.45); background: rgba(242, 103, 34, 0.05); }
+.nbh-row { display: block; width: 100%; padding: 12px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.nbh-more { padding: 0 14px 14px; animation: nbh-open 0.25s var(--ease, ease) both; }
+.nbh-more p { margin: 0 0 10px; font-size: 0.86rem; line-height: 1.6; opacity: 0.9; }
+.nbh-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.nbh-tags span { padding: 3px 9px; border-radius: 8px; font-size: 0.74rem; border: 1px solid var(--line-2); color: var(--muted); }
+.nbh-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.nbh-actions .a-btn { padding: 8px 14px; font-size: 0.82rem; }
+.nbh-del { color: #ff8a80; border-color: rgba(255, 69, 58, 0.4); }
+@keyframes nbh-open { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .nbh-more { animation: none; } }

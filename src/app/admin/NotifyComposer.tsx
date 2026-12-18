@@ -2,18 +2,44 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { broadcastToCustomers, liveNow, stopSiteMessage, type BroadcastResult } from "./actions";
+import { broadcastToCustomers, deleteNotifyHistory, extendSiteMessageAction, liveNow, stopSiteMessage, type BroadcastResult } from "./actions";
 import { IcBell } from "./icons";
 import type { PushStat, SiteMessageStat } from "@/lib/ops";
+import { DELAY_SECS, MAX_VIEWS, SHOW_SECS, SITE_MINUTES, TTL_HOURS, delayLabel, hoursLabel, minutesLabel, secsLabel, viewsLabel } from "@/lib/notify-options";
 
 type Link = { url: string; name: string; img: string };
 type Mode = "push" | "site" | "both";
 
-const MINUTES = [
-  { v: 5, label: "5 دقائق" },
-  { v: 60, label: "ساعة" },
-  { v: 1440, label: "24 ساعة" },
-];
+type Place = "top" | "bottom";
+type Filter = "all" | "push" | "site";
+
+/** A row of choices; the chosen one is highlighted. */
+function Chips<T extends string | number>({ label, value, options, show, onPick, hint }: { label: string; value: T; options: readonly T[]; show: (v: T) => string; onPick: (v: T) => void; hint?: string }) {
+  return (
+    <div className="nb-set">
+      <span className="nb-set-label">{label}</span>
+      <div className="nb-chips" role="radiogroup" aria-label={label}>
+        {options.map((o) => (
+          <button key={String(o)} type="button" role="radio" aria-checked={value === o} className={value === o ? "on" : undefined} onClick={() => onPick(o)}>
+            {show(o)}
+          </button>
+        ))}
+      </div>
+      {hint ? <small className="nb-set-hint">{hint}</small> : null}
+    </div>
+  );
+}
+
+/** "2 س 15 د" left until the message stops. */
+function left(untilIso: string, now: number): string {
+  const ms = new Date(untilIso).getTime() - now;
+  if (ms <= 0) return "انتهت";
+  const m = Math.ceil(ms / 60_000);
+  if (m < 60) return `${m} د`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} س ${m % 60 ? `${m % 60} د` : ""}`.trim();
+  return `${Math.floor(h / 24)} يوم ${h % 24 ? `${h % 24} س` : ""}`.trim();
+}
 
 const when = (iso: string) => new Date(iso).toLocaleString("ar-u-nu-latn", { timeZone: "Asia/Jerusalem", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const timeOnly = (iso: string) => new Date(iso).toLocaleTimeString("ar-u-nu-latn", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit" });
@@ -61,6 +87,17 @@ export function NotifyComposer({
 }) {
   const [mode, setMode] = useState<Mode>("push");
   const [minutes, setMinutes] = useState(60);
+  const [showSecs, setShowSecs] = useState(12);
+  const [maxViews, setMaxViews] = useState(1);
+  const [delaySecs, setDelaySecs] = useState(0);
+  const [place, setPlace] = useState<Place>("top");
+  const [ttlHours, setTtlHours] = useState(24);
+  const [toAdmins, setToAdmins] = useState(true);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [open, setOpen] = useState<string | null>(null);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [deleting, startDelete] = useTransition();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("/");
@@ -78,6 +115,17 @@ export function NotifyComposer({
   const active = activeId ? siteHistory.find((m) => m.id === activeId) ?? null : null;
 
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  // the time left on the message showing now
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  // a delete button waits 5 seconds for the second tap
+  useEffect(() => {
+    if (!confirmDel) return;
+    const t = setTimeout(() => setConfirmDel(null), 5000);
+    return () => clearTimeout(t);
+  }, [confirmDel]);
   useEffect(() => setLive(firstLive), [firstLive]);
 
   // live count of people on the store, refreshed every 10 seconds while the page is open
@@ -116,6 +164,12 @@ export function NotifyComposer({
     fd.set("url", url);
     fd.set("mode", mode);
     fd.set("minutes", String(minutes));
+    fd.set("showSecs", String(showSecs));
+    fd.set("maxViews", String(maxViews));
+    fd.set("delaySecs", String(delaySecs));
+    fd.set("place", place);
+    fd.set("ttlHours", String(ttlHours));
+    fd.set("admins", toAdmins ? "1" : "0");
     start(async () => {
       const r = await broadcastToCustomers(fd).catch(() => ({ ok: false, msg: "تعذّر الإرسال. حاول مرة أخرى." }) as BroadcastResult);
       setResult(r);
@@ -133,17 +187,53 @@ export function NotifyComposer({
       router.refresh();
     });
 
+  const extend = (id: string, m: number) =>
+    startStop(async () => {
+      await extendSiteMessageAction(id, m).catch(() => {});
+      router.refresh();
+    });
+
+  // two taps: the first arms the button, the second deletes
+  const del = (key: string, items: { kind: "push" | "site"; id: string }[] | "all") => {
+    if (confirmDel !== key) return setConfirmDel(key);
+    setConfirmDel(null);
+    startDelete(async () => {
+      await deleteNotifyHistory(items).catch(() => {});
+      router.refresh();
+    });
+  };
+
+  // put an old notification back in the form to send it again
+  const reuse = (t: string, b: string, u: string, kind: "push" | "site", m?: SiteMessageStat, ttl?: number) => {
+    setTitle(t);
+    setBody(b);
+    setUrl(links.some((l) => l.url === u) ? u : "/");
+    setMode(kind);
+    if (m) {
+      setShowSecs(m.showSecs);
+      setMaxViews(m.maxViews);
+      setDelaySecs(m.delaySecs);
+      setPlace(m.place);
+    }
+    if (ttl && TTL_HOURS.includes(ttl)) setTtlHours(ttl);
+    setArmed(false);
+    setResult(null);
+    document.getElementById("nb-title")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const ch = <T,>(set: (v: T) => void) => (v: T) => (set(v), setArmed(false));
+
   const who = [push && `${customers} ${customers === 1 ? "هاتف" : "هواتف"}`, site && `${live.total} على الموقع الآن`].filter(Boolean).join(" + ");
   const sendLabel = mode === "push" ? "إرسال الإشعار" : mode === "site" ? "عرض الرسالة في الموقع" : "إرسال الإشعار والرسالة";
-  const disabled = !ready || pending || (mode === "push" && customers + admins === 0);
+  const disabled = !ready || pending || (mode === "push" && customers + (toAdmins ? admins : 0) === 0);
 
   // phone notifications and site messages in one list, newest first
   const feed = [
     ...history.map((h) => ({ kind: "push" as const, at: h.sentAt, key: h.tag, h })),
     ...siteHistory.map((m) => ({ kind: "site" as const, at: m.createdAt, key: m.id, m })),
   ]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 10);
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const shownFeed = feed.filter((f) => filter === "all" || f.kind === filter);
+  const siteSummary = `${viewsLabel(maxViews)} لكل زبون${maxViews === 1 || maxViews === 0 ? "" : " (كل مرة في زيارة)"} · ${showSecs ? `${showSecs} ثانية على الشاشة` : "تبقى حتى يغلقها"} · ${delaySecs ? `تظهر بعد ${delaySecs} ثوانٍ` : "تظهر فوراً"} · ${place === "top" ? "أعلى" : "أسفل"} الشاشة · لمدة ${minutesLabel(minutes)}`;
 
   return (
     <div className="nb">
@@ -182,7 +272,18 @@ export function NotifyComposer({
           </span>
           <div>
             <strong>رسالة ظاهرة الآن في الموقع</strong>
-            <span dir="auto">«{active.title}» · حتى {timeOnly(active.untilAt)} · ظهرت لـ {active.shown} · ضغطوا {active.opened}</span>
+            <span dir="auto">«{active.title}» · باقي {left(active.untilAt, now)} (حتى {timeOnly(active.untilAt)}) · ظهرت لـ {active.shown} · ضغطوا {active.opened}</span>
+            <span className="nb-active-set">
+              {viewsLabel(active.maxViews)} لكل زبون · {secsLabel(active.showSecs)} · {delayLabel(active.delaySecs)} · {active.place === "top" ? "أعلى" : "أسفل"}
+            </span>
+            <span className="nb-extend">
+              <small>اجعلها تبقى من الآن:</small>
+              {[60, 360, 1440, 4320].map((m) => (
+                <button key={m} type="button" disabled={stopping} onClick={() => extend(active.id, m)}>
+                  {minutesLabel(m)}
+                </button>
+              ))}
+            </span>
           </div>
           <button type="button" className="a-btn" disabled={stopping} onClick={() => stop(active.id)}>
             {stopping ? "…" : "إيقاف"}
@@ -252,23 +353,41 @@ export function NotifyComposer({
             </div>
           </div>
           {site && (
-            <div className="a-field">
-              <span className="a-label">تبقى الرسالة في الموقع لمدة</span>
-              <div className="nb-chips" role="radiogroup" aria-label="مدة الرسالة">
-                {MINUTES.map((m) => (
-                  <button key={m.v} type="button" role="radio" aria-checked={minutes === m.v} className={minutes === m.v ? "on" : undefined} onClick={() => (setMinutes(m.v), setArmed(false))}>
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+            <div className="nb-settings">
+              <p className="nb-settings-h">
+                <SiteIc /> إعدادات الرسالة داخل الموقع
+              </p>
+              <Chips label="تبقى شغّالة في الموقع لمدة" value={minutes} options={SITE_MINUTES} show={minutesLabel} onPick={ch(setMinutes)} hint="كل من يفتح الموقع خلال هذه المدة يراها. تقدر توقفها أو تمددها بأي وقت." />
+              <Chips label="كم مرة تظهر للزبون الواحد" value={maxViews} options={MAX_VIEWS} show={viewsLabel} onPick={ch(setMaxViews)} hint="كل مرة في زيارة مختلفة، ولا تتكرر خلال نفس الزيارة." />
+              <Chips label="كم ثانية تبقى على شاشته" value={showSecs} options={SHOW_SECS} show={secsLabel} onPick={ch(setShowSecs)} />
+              <Chips label="متى تظهر بعد دخوله" value={delaySecs} options={DELAY_SECS} show={delayLabel} onPick={ch(setDelaySecs)} />
+              <Chips<Place> label="مكانها" value={place} options={["top", "bottom"]} show={(v) => (v === "top" ? "أعلى الشاشة" : "أسفل الشاشة")} onPick={ch(setPlace)} />
             </div>
           )}
+          {push && (
+            <div className="nb-settings">
+              <p className="nb-settings-h">
+                <IcBell /> إعدادات الإشعار على الهاتف
+              </p>
+              <Chips label="صلاحية الإشعار" value={ttlHours} options={TTL_HOURS} show={hoursLabel} onPick={ch(setTtlHours)} hint="لو هاتف الزبون مطفأ أو بلا إنترنت، يوصله الإشعار عند رجوعه خلال هذه المدة فقط، وبعدها يُلغى." />
+              <label className="nb-toggle">
+                <input type="checkbox" checked={toAdmins} onChange={(e) => (setToAdmins(e.target.checked), setArmed(false))} />
+                <span aria-hidden className="nb-switch" />
+                <span>
+                  أرسل نسخة لأجهزة لوحة التحكم أيضاً
+                  <small>{admins} {admins === 1 ? "جهاز" : "أجهزة"}</small>
+                </span>
+              </label>
+              <small className="nb-set-hint">الإشعار يصل مرة واحدة لكل هاتف.</small>
+            </div>
+          )}
+          {site && <p className="nb-summary" dir="auto">{siteSummary}</p>}
 
           <button type="button" className={`a-btn a-btn-primary a-btn-lg nb-send${armed ? " armed" : ""}`} disabled={disabled} onClick={send}>
             {mode === "site" ? <SiteIc /> : <IcBell />}
             {pending ? "جارٍ الإرسال…" : armed ? `اضغط مرة أخرى للتأكيد: ${who}` : sendLabel}
           </button>
-          {mode === "push" && customers + admins === 0 && <p className="a-hint">لا يوجد زبائن فعّلوا الإشعارات بعد.</p>}
+          {mode === "push" && customers + (toAdmins ? admins : 0) === 0 && <p className="a-hint">لا يوجد زبائن فعّلوا الإشعارات بعد.</p>}
           {result && (
             <p className={`a-msg ${result.ok ? "a-msg-ok" : "a-msg-err"}`} role="status">
               {result.msg}
@@ -298,8 +417,8 @@ export function NotifyComposer({
           )}
           {site && (
             <>
-              <p className="a-label">رسالة في أعلى الموقع</p>
-              <div className="nb-site">
+              <p className="a-label">{place === "top" ? "رسالة في أعلى الموقع" : "رسالة في أسفل الموقع"}</p>
+              <div className={`nb-site${place === "bottom" ? " bottom" : ""}`}>
                 <div className="nb-site-bar" />
                 <div className="nb-site-note">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -323,61 +442,129 @@ export function NotifyComposer({
       </div>
 
       <div className="card nb-history">
-        <h2>السجل</h2>
-        {feed.length ? (
+        <div className="nbh-head">
+          <h2>
+            السجل <small>{feed.length}</small>
+          </h2>
+          {feed.length > 0 && (
+            <button type="button" className={`nbh-clear${confirmDel === "all" ? " armed" : ""}`} disabled={deleting} onClick={() => del("all", "all")}>
+              {confirmDel === "all" ? "اضغط مرة أخرى لحذف الكل" : "حذف كل السجل"}
+            </button>
+          )}
+        </div>
+        <div className="nb-chips nbh-filter" role="radiogroup" aria-label="عرض">
+          {(
+            [
+              ["all", `الكل ${feed.length}`],
+              ["push", `إشعارات ${history.length}`],
+              ["site", `في الموقع ${siteHistory.length}`],
+            ] as const
+          ).map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={filter === k} className={filter === k ? "on" : undefined} onClick={() => setFilter(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        {shownFeed.length ? (
           <ul>
-            {feed.map((f) =>
-              f.kind === "push" ? (
-                <li key={f.key}>
-                  <div className="nbh-top">
-                    <span className="nbh-kind">
-                      <IcBell /> إشعار
-                    </span>
-                    <strong dir="auto">{f.h.title}</strong>
-                    <small>{when(f.h.sentAt)}</small>
-                  </div>
-                  <div className="nbh-nums">
-                    <span>
-                      <b>{f.h.accepted}</b> من {f.h.devices} أُرسل
-                    </span>
-                    <span>
-                      <b>{f.h.shown}</b> ظهر على الهاتف
-                    </span>
-                    <span>
-                      <b>{f.h.opened}</b> فتحوه
-                    </span>
-                  </div>
+            {shownFeed.map((f) => {
+              const isOpen = open === f.key;
+              const t = f.kind === "push" ? f.h.title : f.m.title;
+              const b = f.kind === "push" ? f.h.body : f.m.body;
+              const u = f.kind === "push" ? f.h.url : f.m.url;
+              const page = links.find((l) => l.url === u)?.name ?? "الصفحة الرئيسية";
+              const on = f.kind === "site" && f.m.id === activeId;
+              return (
+                <li key={f.key} className={isOpen ? "open" : undefined}>
+                  <button type="button" className="nbh-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : f.key)}>
+                    <div className="nbh-top">
+                      {f.kind === "push" ? (
+                        <span className="nbh-kind">
+                          <IcBell /> إشعار
+                        </span>
+                      ) : (
+                        <span className="nbh-kind site">
+                          <SiteIc /> في الموقع
+                        </span>
+                      )}
+                      <strong dir="auto">{t}</strong>
+                      <small>{when(f.at)}</small>
+                    </div>
+                    {f.kind === "push" ? (
+                      <div className="nbh-nums">
+                        <span>
+                          <b>{f.h.accepted}</b> من {f.h.devices} أُرسل
+                        </span>
+                        <span>
+                          <b>{f.h.shown}</b> ظهر على الهاتف
+                        </span>
+                        <span>
+                          <b>{f.h.opened}</b> فتحوه
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="nbh-nums">
+                        <span>
+                          <b>{f.m.online}</b> كانوا على الموقع
+                        </span>
+                        <span>
+                          <b>{f.m.shown}</b> ظهرت لهم
+                        </span>
+                        <span>
+                          <b>{f.m.opened}</b> ضغطوا
+                        </span>
+                        {on ? <span className="nbh-on">ظاهرة الآن · باقي {left(f.m.untilAt, now)}</span> : null}
+                      </div>
+                    )}
+                  </button>
+                  {isOpen && (
+                    <div className="nbh-more">
+                      {b ? <p dir="auto">{b}</p> : null}
+                      <div className="nbh-tags">
+                        <span>يفتح: {page}</span>
+                        {f.kind === "site" ? (
+                          <>
+                            <span>{viewsLabel(f.m.maxViews)} لكل زبون</span>
+                            <span>{secsLabel(f.m.showSecs)}</span>
+                            <span>{delayLabel(f.m.delaySecs)}</span>
+                            <span>{f.m.place === "top" ? "أعلى الشاشة" : "أسفل الشاشة"}</span>
+                            <span>
+                              {on ? "حتى" : "انتهت"} {when(f.m.untilAt)}
+                            </span>
+                          </>
+                        ) : (
+                          <span>صلاحية {hoursLabel(f.h.ttlHours)}</span>
+                        )}
+                      </div>
+                      <div className="nbh-actions">
+                        <button type="button" className="a-btn" onClick={() => (f.kind === "push" ? reuse(t, b, u, "push", undefined, f.h.ttlHours) : reuse(t, b, u, "site", f.m))}>
+                          إرسال مرة أخرى
+                        </button>
+                        {on && (
+                          <button type="button" className="a-btn" disabled={stopping} onClick={() => stop(f.m.id)}>
+                            إيقاف
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={`a-btn nbh-del${confirmDel === f.key ? " armed" : ""}`}
+                          disabled={deleting}
+                          onClick={() => del(f.key, [{ kind: f.kind, id: f.key }])}
+                        >
+                          {confirmDel === f.key ? "اضغط للتأكيد" : "حذف"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </li>
-              ) : (
-                <li key={f.key}>
-                  <div className="nbh-top">
-                    <span className="nbh-kind site">
-                      <SiteIc /> في الموقع
-                    </span>
-                    <strong dir="auto">{f.m.title}</strong>
-                    <small>{when(f.m.createdAt)}</small>
-                  </div>
-                  <div className="nbh-nums">
-                    <span>
-                      <b>{f.m.online}</b> كانوا على الموقع
-                    </span>
-                    <span>
-                      <b>{f.m.shown}</b> ظهرت لهم
-                    </span>
-                    <span>
-                      <b>{f.m.opened}</b> ضغطوا
-                    </span>
-                    {f.m.id === activeId ? <span className="nbh-on">ظاهرة الآن</span> : null}
-                  </div>
-                </li>
-              ),
-            )}
+              );
+            })}
           </ul>
         ) : (
-          <p className="a-hint">لم يُرسل شيء بعد.</p>
+          <p className="a-hint">{feed.length ? "لا شيء هنا." : "لم يُرسل شيء بعد."}</p>
         )}
         <p className="a-hint">
-          إشعار: «أُرسل» = قبلته خدمة Apple أو Google، «ظهر» = الهاتف عرضه فعلاً، «فتحوه» = ضغطوا عليه. رسالة الموقع: «ظهرت لهم» = عدد الزبائن الذين رأوها (من كان على الموقع ومن دخل بعدها).
+          إشعار: «أُرسل» = قبلته خدمة Apple أو Google، «ظهر» = الهاتف عرضه فعلاً، «فتحوه» = ضغطوا عليه. رسالة الموقع: «ظهرت لهم» = عدد الزبائن الذين رأوها (كل زبون يُحسب مرة). اضغط على أي سطر لترى التفاصيل، تعيد إرساله أو تحذفه. الحذف من السجل لا يمسح إشعاراً وصل لهاتف زبون، لكن حذف رسالة ظاهرة في الموقع يوقفها فوراً.
         </p>
       </div>
     </div>

@@ -388,11 +388,13 @@ export async function countCustomerDevices(): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-export type PushStat = { tag: string; title: string; sentAt: string; devices: number; accepted: number; shown: number; opened: number };
+export type PushStat = { tag: string; title: string; body: string; url: string; ttlHours: number; sentAt: string; devices: number; accepted: number; shown: number; opened: number };
 
 /** A broadcast was sent: remember how many phones it went to and how many the push services accepted. */
-export async function savePushStat(tag: string, title: string, devices: number, accepted: number) {
-  await (await db()).query("INSERT INTO push_stats (tag, title, sent_at, devices, accepted) VALUES (?, ?, ?, ?, ?) ON CONFLICT (tag) DO NOTHING", [tag, title, new Date().toISOString(), devices, accepted]);
+export async function savePushStat(tag: string, m: { title: string; body: string; url: string; ttlHours: number }, devices: number, accepted: number) {
+  await (await db()).query("INSERT INTO push_stats (tag, title, body, url, ttl_hours, sent_at, devices, accepted) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (tag) DO NOTHING", [
+    tag, m.title, m.body, m.url, m.ttlHours, new Date().toISOString(), devices, accepted,
+  ]);
 }
 
 /** A phone showed or opened a broadcast. Never counts above the number of phones it was accepted for. */
@@ -401,21 +403,42 @@ export async function bumpPushStat(tag: string, kind: "shown" | "opened") {
   await (await db()).query(`UPDATE push_stats SET ${col} = ${col} + 1 WHERE tag = ? AND ${col} < accepted`, [tag]);
 }
 
-export async function listPushStats(limit = 8): Promise<PushStat[]> {
-  const rows = await (await db()).query("SELECT tag, title, sent_at, devices, accepted, shown, opened FROM push_stats ORDER BY sent_at DESC LIMIT ?", [limit]);
-  return rows.map((r) => ({ tag: String(r.tag), title: String(r.title), sentAt: String(r.sent_at), devices: Number(r.devices), accepted: Number(r.accepted), shown: Number(r.shown), opened: Number(r.opened) }));
+export async function listPushStats(limit = 30): Promise<PushStat[]> {
+  const rows = await (await db()).query("SELECT * FROM push_stats ORDER BY sent_at DESC LIMIT ?", [limit]);
+  return rows.map((r) => ({
+    tag: String(r.tag), title: String(r.title), body: String(r.body ?? ""), url: String(r.url ?? "/"), ttlHours: Number(r.ttl_hours ?? 24),
+    sentAt: String(r.sent_at), devices: Number(r.devices), accepted: Number(r.accepted), shown: Number(r.shown), opened: Number(r.opened),
+  }));
 }
 
-export type SiteMessage = { id: string; title: string; body: string; url: string };
+/** Remove broadcasts from the history (the phones that already got them keep them). */
+export async function deletePushStats(tags: string[] | "all") {
+  if (tags === "all") await (await db()).query("DELETE FROM push_stats WHERE 1 = 1");
+  else for (const t of tags) await (await db()).query("DELETE FROM push_stats WHERE tag = ?", [t]);
+}
+
+/** How the message behaves on a customer's screen (person 2026-12-18). */
+export type SiteMessageLook = { showSecs: number; maxViews: number; delaySecs: number; place: "top" | "bottom" };
+export type SiteMessage = { id: string; title: string; body: string; url: string } & SiteMessageLook;
 export type SiteMessageStat = SiteMessage & { createdAt: string; untilAt: string; online: number; shown: number; opened: number };
+
+const lookOf = (r: Record<string, unknown>): SiteMessageLook => ({
+  showSecs: Number(r.show_secs ?? 12),
+  maxViews: Number(r.max_views ?? 1),
+  delaySecs: Number(r.delay_secs ?? 0),
+  place: r.place === "bottom" ? "bottom" : "top",
+});
 
 /** A message for people browsing the store: shown to anyone on the site until `minutes` pass. */
 export async function createSiteMessage(m: Omit<SiteMessage, "id">, minutes: number, online: number): Promise<string> {
   const now = Date.now();
   const id = `site-${now}`;
-  await (await db()).query("INSERT INTO site_messages (id, title, body, url, created_at, until_at, online) VALUES (?, ?, ?, ?, ?, ?, ?)", [
-    id, m.title, m.body, m.url, new Date(now).toISOString(), new Date(now + minutes * 60_000).toISOString(), online,
-  ]);
+  // only one message is on at a time: a new one replaces the one showing now
+  await (await db()).query("UPDATE site_messages SET until_at = ? WHERE until_at > ?", [new Date(now).toISOString(), new Date(now).toISOString()]);
+  await (await db()).query(
+    "INSERT INTO site_messages (id, title, body, url, created_at, until_at, online, show_secs, max_views, delay_secs, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, m.title, m.body, m.url, new Date(now).toISOString(), new Date(now + minutes * 60_000).toISOString(), online, m.showSecs, m.maxViews, m.delaySecs, m.place],
+  );
   activeCache = null;
   return id;
 }
@@ -424,11 +447,24 @@ export async function createSiteMessage(m: Omit<SiteMessage, "id">, minutes: num
 let activeCache: { at: number; m: SiteMessage | null } | null = null;
 export async function activeSiteMessage(): Promise<SiteMessage | null> {
   if (activeCache && Date.now() - activeCache.at < 8000) return activeCache.m;
-  const rows = await (await db()).query("SELECT id, title, body, url FROM site_messages WHERE until_at > ? ORDER BY created_at DESC LIMIT 1", [new Date().toISOString()]);
+  const rows = await (await db()).query("SELECT * FROM site_messages WHERE until_at > ? ORDER BY created_at DESC LIMIT 1", [new Date().toISOString()]);
   const r = rows[0];
-  const m = r ? { id: String(r.id), title: String(r.title), body: String(r.body), url: String(r.url) } : null;
+  const m = r ? { id: String(r.id), title: String(r.title), body: String(r.body), url: String(r.url), ...lookOf(r) } : null;
   activeCache = { at: Date.now(), m };
   return m;
+}
+
+/** Make the message showing now last longer (or shorter), counted from now. */
+export async function extendSiteMessage(id: string, minutes: number) {
+  await (await db()).query("UPDATE site_messages SET until_at = ? WHERE id = ?", [new Date(Date.now() + minutes * 60_000).toISOString(), id]);
+  activeCache = null;
+}
+
+/** Remove site messages from the history; one that is showing stops at once. */
+export async function deleteSiteMessages(ids: string[] | "all") {
+  if (ids === "all") await (await db()).query("DELETE FROM site_messages WHERE 1 = 1");
+  else for (const id of ids) await (await db()).query("DELETE FROM site_messages WHERE id = ?", [id]);
+  activeCache = null;
 }
 
 /** Stop a site message early. */
@@ -442,9 +478,12 @@ export async function bumpSiteMessage(id: string, kind: "shown" | "opened") {
   await (await db()).query(`UPDATE site_messages SET ${col} = ${col} + 1 WHERE id = ?`, [id]);
 }
 
-export async function listSiteMessages(limit = 8): Promise<SiteMessageStat[]> {
+export async function listSiteMessages(limit = 30): Promise<SiteMessageStat[]> {
   const rows = await (await db()).query("SELECT * FROM site_messages ORDER BY created_at DESC LIMIT ?", [limit]);
-  return rows.map((r) => ({ id: String(r.id), title: String(r.title), body: String(r.body), url: String(r.url), createdAt: String(r.created_at), untilAt: String(r.until_at), online: Number(r.online), shown: Number(r.shown), opened: Number(r.opened) }));
+  return rows.map((r) => ({
+    id: String(r.id), title: String(r.title), body: String(r.body), url: String(r.url), ...lookOf(r),
+    createdAt: String(r.created_at), untilAt: String(r.until_at), online: Number(r.online), shown: Number(r.shown), opened: Number(r.opened),
+  }));
 }
 
 /** A phone opened the store as an installed app (from the home-screen icon). Counted once per phone. */

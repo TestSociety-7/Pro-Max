@@ -38,20 +38,41 @@ function reportInstalled() {
   } catch {}
 }
 
-type SiteNote = { id: string; title: string; body: string; url: string };
+type SiteNote = { id: string; title: string; body: string; url: string; showSecs?: number; maxViews?: number; delaySecs?: number; place?: string };
 
-function seen(id: string): boolean {
+// How many times this phone saw each message (person 2026-12-18: the developer picks "times per customer").
+// Each view is on a different visit; the in-memory set also stops repeats when the browser blocks storage.
+const shownThisPage = new Set<string>();
+function viewsOf(id: string): number {
   try {
-    return (localStorage.getItem("pm_site_seen") ?? "").split(",").includes(id);
+    const map = JSON.parse(localStorage.getItem("pm_site_views") ?? "{}") as Record<string, number>;
+    if (typeof map[id] === "number") return map[id];
+    // messages seen before this change were kept as a plain list
+    return (localStorage.getItem("pm_site_seen") ?? "").split(",").includes(id) ? 1 : 0;
+  } catch {
+    return 0;
+  }
+}
+function shownThisVisit(id: string): boolean {
+  if (shownThisPage.has(id)) return true;
+  try {
+    return (sessionStorage.getItem("pm_site_visit") ?? "").split(",").includes(id);
   } catch {
     return false;
   }
 }
-function markSeen(id: string) {
+function countView(id: string): number {
+  shownThisPage.add(id);
+  const n = viewsOf(id) + 1;
   try {
-    const list = (localStorage.getItem("pm_site_seen") ?? "").split(",").filter(Boolean).slice(-9);
-    localStorage.setItem("pm_site_seen", [...list, id].join(","));
+    const map = JSON.parse(localStorage.getItem("pm_site_views") ?? "{}") as Record<string, number>;
+    map[id] = n;
+    const keep = Object.keys(map).slice(-10);
+    localStorage.setItem("pm_site_views", JSON.stringify(Object.fromEntries(keep.map((k) => [k, map[k]]))));
+    const v = (sessionStorage.getItem("pm_site_visit") ?? "").split(",").filter(Boolean).slice(-9);
+    sessionStorage.setItem("pm_site_visit", [...v, id].join(","));
   } catch {}
+  return n;
 }
 function ack(tag: string, kind: "shown" | "opened") {
   fetch("/api/push-ack", { method: "POST", body: JSON.stringify({ tag, kind }), keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => {});
@@ -65,7 +86,9 @@ export function Presence() {
 
   useEffect(() => {
     if (!note) return;
-    const t = setTimeout(() => setLeaving(true), 12_000);
+    const secs = note.showSecs ?? 12;
+    if (secs <= 0) return; // stays until the customer closes it
+    const t = setTimeout(() => setLeaving(true), secs * 1000);
     return () => clearTimeout(t);
   }, [note]);
   useEffect(() => {
@@ -77,6 +100,7 @@ export function Presence() {
   useEffect(() => {
     if (/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent) && !navigator.userAgent.includes("PMTest")) return;
     const id = visitorId();
+    let later: ReturnType<typeof setTimeout> | undefined;
     reportInstalled();
     // "order" = the checkout sheet is open (html[data-sheet]), or the inline order form is on screen
     const where = () => {
@@ -96,11 +120,19 @@ export function Presence() {
         .then(async (r) => {
           if (r.status !== 200) return;
           const m = ((await r.json().catch(() => null)) as { m?: SiteNote } | null)?.m;
-          if (!m || typeof m.id !== "string" || seen(m.id)) return;
-          markSeen(m.id);
-          setLeaving(false);
-          setNote(m);
-          ack(m.id, "shown");
+          if (!m || typeof m.id !== "string" || shownThisVisit(m.id)) return;
+          const max = m.maxViews ?? 1;
+          if (max > 0 && viewsOf(m.id) >= max) return;
+          const n = countView(m.id);
+          const show = () => {
+            setLeaving(false);
+            setNote(m);
+            // "ظهرت لهم" counts customers, so only the first time on this phone
+            if (n === 1) ack(m.id, "shown");
+          };
+          const wait = Math.max(0, Math.min(60, m.delaySecs ?? 0)) * 1000;
+          if (wait) later = setTimeout(show, wait);
+          else show();
         })
         .catch(() => {});
     };
@@ -130,6 +162,7 @@ export function Presence() {
     addEventListener("pageshow", onShow);
     return () => {
       clearInterval(t);
+      if (later) clearTimeout(later);
       io?.disconnect();
       mo.disconnect();
       document.removeEventListener("visibilitychange", onVis);
@@ -146,7 +179,7 @@ export function Presence() {
     if (note.url !== "/" || location.pathname !== "/") location.href = note.url;
   };
   return (
-    <div className={`site-note${leaving ? " out" : ""}`} role="status" aria-live="polite">
+    <div className={`site-note${note.place === "bottom" ? " bottom" : ""}${leaving ? " out" : ""}`} role="status" aria-live="polite">
       <button type="button" className="site-note-main" onClick={open}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon-192.png" alt="" width={40} height={40} />
