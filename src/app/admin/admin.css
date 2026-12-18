@@ -2537,3 +2537,27 @@ html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(
 .nbh-del { color: #ff8a80; border-color: rgba(255, 69, 58, 0.4); }
 @keyframes nbh-open { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .nbh-more { animation: none; } }
+
+/* ready-made ideas + the two simple choices (person 2026-12-18) */
+.nb-ideas { margin-bottom: 16px; padding: 12px; border-radius: 18px; border: 1px solid rgba(242, 103, 34, 0.35); background: linear-gradient(150deg, rgba(242, 103, 34, 0.12), rgba(255, 255, 255, 0.02) 60%); }
+.nb-ideas-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.nb-ideas-head .a-label { margin: 0; font-size: 0.82rem; }
+.nb-refresh { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(242, 103, 34, 0.55); background: rgba(0, 0, 0, 0.3); color: #fff; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.nb-refresh svg { width: 15px; height: 15px; color: var(--accent-2); animation: nb-spin 0.5s var(--ease, ease); }
+.nb-refresh:active { transform: scale(0.95); }
+@keyframes nb-spin { from { transform: rotate(-360deg); } }
+.nb-ideas-list { display: grid; gap: 8px; }
+.nb-idea { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; border: 1px solid var(--line-2); background: rgba(0, 0, 0, 0.28); color: var(--text); font: inherit; text-align: start; cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.12s; animation: nb-idea-in 0.35s var(--ease, ease) both; }
+.nb-idea:nth-child(2) { animation-delay: 0.05s; }
+.nb-idea:nth-child(3) { animation-delay: 0.1s; }
+.nb-idea:active { transform: scale(0.98); }
+.nb-idea.on { border-color: var(--accent); background: rgba(242, 103, 34, 0.16); }
+.nb-idea img { flex: none; width: 44px; height: 44px; border-radius: 12px; object-fit: contain; background: rgba(255, 255, 255, 0.05); }
+.nb-idea > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.nb-idea strong { font-size: 0.88rem; }
+.nb-idea > span > span { font-size: 0.78rem; opacity: 0.8; line-height: 1.5; }
+.nb-idea small { font-size: 0.7rem; color: var(--accent-2); }
+@keyframes nb-idea-in { from { opacity: 0; transform: translateY(6px); } }
+.nb-simple { display: grid; gap: 14px; margin-bottom: 16px; padding: 14px; border-radius: 18px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.025); }
+.nb-simple.dim .nb-chips button.on { border-color: var(--line-2); background: rgba(0, 0, 0, 0.25); color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .nb-idea, .nb-refresh svg { animation: none; } }

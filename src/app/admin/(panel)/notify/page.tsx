@@ -25,10 +25,10 @@ export default async function NotifyPage() {
     countLiveVisitors().catch(() => ({ total: 0, ordering: 0 })),
   ]);
   const links = [
-    { url: "/", name: "الصفحة الرئيسية", img: "" },
-    ...extras.filter((p) => p.enabled).map((p) => ({ url: `/?p=${p.id}`, name: p.name || "منتج", img: CUT_PHOTOS[p.id] ? CUT_PHOTOS[p.id] : p.images[0] ? mediaUrl(p.images[0].thumb) : "" })),
-    ...(rack.enabled ? [{ url: "/?p=rack", name: rack.name || "منشر الغسيل", img: "/product/rack/cut-open-700.webp" }] : []),
-    { url: "/?p=salad", name: salad.name || "ماكنة السلطة", img: "/product/cut-black-700.webp" },
+    { url: "/", name: "الصفحة الرئيسية", img: "", price: 0, old: 0, free: false },
+    ...extras.filter((p) => p.enabled).map((p) => ({ url: `/?p=${p.id}`, name: p.name || "منتج", img: CUT_PHOTOS[p.id] ? CUT_PHOTOS[p.id] : p.images[0] ? mediaUrl(p.images[0].thumb) : "", price: p.price, old: p.compareAtPrice ?? 0, free: p.includesDelivery })),
+    ...(rack.enabled ? [{ url: "/?p=rack", name: rack.name || "منشر الغسيل", img: "/product/rack/cut-open-700.webp", price: rack.price, old: rack.compareAtPrice, free: rack.includesDelivery }] : []),
+    { url: "/?p=salad", name: salad.name || "ماكنة السلطة", img: "/product/cut-black-700.webp", price: salad.price, old: salad.compareAtPrice, free: false },
   ];
   return (
     <>

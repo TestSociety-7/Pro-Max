@@ -7,7 +7,46 @@ import { IcBell } from "./icons";
 import type { PushStat, SiteMessageStat } from "@/lib/ops";
 import { DELAY_SECS, MAX_VIEWS, SHOW_SECS, SITE_MINUTES, TTL_HOURS, delayLabel, hoursLabel, minutesLabel, secsLabel, viewsLabel } from "@/lib/notify-options";
 
-type Link = { url: string; name: string; img: string };
+type Link = { url: string; name: string; img: string; price: number; old: number; free: boolean };
+type Idea = { title: string; body: string; url: string; secs: number; views: number };
+
+/** Ready-made notifications from the store's products and prices (person 2026-12-18: "options I just pick from, refreshed by a button"). */
+function makeIdeas(links: Link[]): Idea[] {
+  const out: Idea[] = [];
+  const cod = "والدفع عند الاستلام";
+  for (const l of links) {
+    if (l.url === "/" || !l.price) continue;
+    const p = `${l.price} ₪`;
+    const del = l.free ? " شامل التوصيل" : "";
+    if (l.old > l.price) {
+      out.push({ title: `خصم على ${l.name}`, body: `بدل ${l.old} ₪ صار ${p}${del}. العرض لفترة محدودة، ${cod}.`, url: l.url, secs: 8, views: 2 });
+      out.push({ title: `وفّر ${l.old - l.price} ₪ اليوم`, body: `${l.name} الآن بـ ${p} بدل ${l.old} ₪. اطلب قبل انتهاء العرض.`, url: l.url, secs: 8, views: 2 });
+    }
+    out.push({ title: `${l.name} بـ ${p}`, body: `اطلبه الآن بسعر ${p}${del}، ${cod}.`, url: l.url, secs: 8, views: 1 });
+    out.push({ title: `الكمية محدودة: ${l.name}`, body: `آخر القطع بسعر ${p}${del}. اطلب قبل نفاد الكمية.`, url: l.url, secs: 12, views: 2 });
+    out.push({ title: `جرّبت ${l.name}؟`, body: `الأكثر طلباً عند زبائننا. ${p}${del}، ${cod}.`, url: l.url, secs: 12, views: 1 });
+  }
+  out.push(
+    { title: "عروض اليوم في برو ماكس", body: `خصومات على أجهزة المطبخ والبيت، ${cod}. شوف العروض الآن.`, url: "/", secs: 12, views: 1 },
+    { title: "اشتقنالك", body: "في عروض جديدة بانتظارك على برو ماكس. ادخل وشوفها.", url: "/", secs: 8, views: 1 },
+    { title: "توصيل لباب البيت", body: `اطلب اليوم وبيوصلك لحد البيت، ${cod}.`, url: "/", secs: 8, views: 1 },
+    { title: "آخر يوم للعروض", body: "الأسعار الخاصة تنتهي اليوم. لا تفوّتها.", url: "/", secs: 12, views: 2 },
+    { title: "هدية لبيتك", body: `أجهزة برو ماكس بأسعار خاصة، ${cod}. اختار جهازك الآن.`, url: "/", secs: 8, views: 1 },
+  );
+  return out;
+}
+
+/** Three ideas, a different set each time. */
+function pickIdeas(all: Idea[], avoid: Idea[]): Idea[] {
+  const pool = all.filter((i) => !avoid.some((a) => a.title === i.title));
+  const src = pool.length >= 3 ? pool : all;
+  const a = [...src];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, 3);
+}
 type Mode = "push" | "site" | "both";
 
 type Place = "top" | "bottom";
@@ -98,6 +137,22 @@ export function NotifyComposer({
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [deleting, startDelete] = useTransition();
+  const allIdeas = makeIdeas(links);
+  const [ideas, setIdeas] = useState<Idea[]>(() => allIdeas.slice(0, 3));
+  const [spin, setSpin] = useState(0);
+  // shuffle after the page is on screen (the server and the phone must draw the same first set)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setIdeas(pickIdeas(allIdeas, [])), []);
+  const refreshIdeas = () => (setIdeas((cur) => pickIdeas(allIdeas, cur)), setSpin((n) => n + 1));
+  const applyIdea = (i: Idea) => {
+    setTitle(i.title.slice(0, 60));
+    setBody(i.body.slice(0, 180));
+    setUrl(links.some((l) => l.url === i.url) ? i.url : "/");
+    setShowSecs(i.secs);
+    setMaxViews(i.views);
+    setArmed(false);
+    setResult(null);
+  };
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("/");
@@ -221,6 +276,8 @@ export function NotifyComposer({
     document.getElementById("nb-title")?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
   const ch = <T,>(set: (v: T) => void) => (v: T) => (set(v), setArmed(false));
+  // seconds and times are for the message inside the store; picking them with "phone only" adds it
+  const simple = <T,>(set: (v: T) => void) => (v: T) => (set(v), setArmed(false), mode === "push" && setMode("both"));
 
   const who = [push && `${customers} ${customers === 1 ? "هاتف" : "هواتف"}`, site && `${live.total} على الموقع الآن`].filter(Boolean).join(" + ");
   const sendLabel = mode === "push" ? "إرسال الإشعار" : mode === "site" ? "عرض الرسالة في الموقع" : "إرسال الإشعار والرسالة";
@@ -324,6 +381,43 @@ export function NotifyComposer({
             </small>
           </div>
 
+          <div className="nb-ideas">
+            <div className="nb-ideas-head">
+              <span className="a-label">اقتراحات جاهزة: اضغط واحد ليتعبّى كل شيء</span>
+              <button type="button" className="nb-refresh" onClick={refreshIdeas} aria-label="اقتراحات جديدة">
+                <svg key={spin} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+                  <path d="M20 4v7h-7" />
+                </svg>
+                تحديث
+              </button>
+            </div>
+            <div className="nb-ideas-list" key={spin}>
+              {ideas.map((i) => {
+                const l = links.find((x) => x.url === i.url);
+                const on = title === i.title.slice(0, 60) && body === i.body.slice(0, 180);
+                return (
+                  <button key={i.title} type="button" className={`nb-idea${on ? " on" : ""}`} onClick={() => applyIdea(i)}>
+                    {l?.img ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={l.img} alt="" loading="lazy" />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src="/icon-192.png" alt="" />
+                    )}
+                    <span>
+                      <strong dir="auto">{i.title}</strong>
+                      <span dir="auto">{i.body}</span>
+                      <small>
+                        {secsLabel(i.secs)} · {viewsLabel(i.views)}
+                      </small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="a-field">
             <label htmlFor="nb-title">العنوان</label>
             <input id="nb-title" value={title} maxLength={60} placeholder="مثال: خصم على العصارة اليوم" onChange={(e) => (setTitle(e.target.value), setArmed(false))} />
@@ -334,6 +428,11 @@ export function NotifyComposer({
             <textarea id="nb-body" rows={3} value={body} maxLength={180} placeholder="مثال: العصارة البطيئة بسعر خاص اليوم فقط، والدفع عند الاستلام." onChange={(e) => (setBody(e.target.value), setArmed(false))} />
             <small className="nb-count">{body.length}/180</small>
           </div>
+          <div className={`nb-simple${mode === "push" ? " dim" : ""}`}>
+            <Chips label="كم ثانية تظهر للزبون" value={showSecs} options={SHOW_SECS} show={secsLabel} onPick={simple(setShowSecs)} />
+            <Chips label="كم مرة تظهر للزبون الواحد" value={maxViews} options={MAX_VIEWS} show={viewsLabel} onPick={simple(setMaxViews)} hint={mode === "push" ? "إشعار الهاتف يصل مرة واحدة ويبقى حتى يفتحه الزبون. اختيارك هنا يضيف رسالة داخل الموقع بنفس النص." : "كل مرة في زيارة مختلفة، ولا تتكرر بنفس الزيارة."} />
+          </div>
+
           <div className="a-field">
             <span className="a-label">عند الضغط يفتح</span>
             <div className="nb-links" role="radiogroup" aria-label="الصفحة التي تفتح">
@@ -358,8 +457,6 @@ export function NotifyComposer({
                 <SiteIc /> إعدادات الرسالة داخل الموقع
               </p>
               <Chips label="تبقى شغّالة في الموقع لمدة" value={minutes} options={SITE_MINUTES} show={minutesLabel} onPick={ch(setMinutes)} hint="كل من يفتح الموقع خلال هذه المدة يراها. تقدر توقفها أو تمددها بأي وقت." />
-              <Chips label="كم مرة تظهر للزبون الواحد" value={maxViews} options={MAX_VIEWS} show={viewsLabel} onPick={ch(setMaxViews)} hint="كل مرة في زيارة مختلفة، ولا تتكرر خلال نفس الزيارة." />
-              <Chips label="كم ثانية تبقى على شاشته" value={showSecs} options={SHOW_SECS} show={secsLabel} onPick={ch(setShowSecs)} />
               <Chips label="متى تظهر بعد دخوله" value={delaySecs} options={DELAY_SECS} show={delayLabel} onPick={ch(setDelaySecs)} />
               <Chips<Place> label="مكانها" value={place} options={["top", "bottom"]} show={(v) => (v === "top" ? "أعلى الشاشة" : "أسفل الشاشة")} onPick={ch(setPlace)} />
             </div>
