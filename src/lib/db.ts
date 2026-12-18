@@ -340,7 +340,17 @@ async function migrate(s: Store) {
     ["delay_secs", "INTEGER NOT NULL DEFAULT 0"],
     ["place", "TEXT NOT NULL DEFAULT 'top'"],
   ]);
-  await addColumns(s, "push_stats", [["body", "TEXT NOT NULL DEFAULT ''"], ["url", "TEXT NOT NULL DEFAULT '/'"], ["ttl_hours", "INTEGER NOT NULL DEFAULT 24"]]);
+  await addColumns(s, "push_stats", [
+    ["body", "TEXT NOT NULL DEFAULT ''"],
+    ["url", "TEXT NOT NULL DEFAULT '/'"],
+    ["ttl_hours", "INTEGER NOT NULL DEFAULT 24"],
+    // where it went and what failed, so «0 من 0» is never a mystery (person 2026-12-18)
+    ["cust_devices", "INTEGER NOT NULL DEFAULT -1"],
+    ["admin_devices", "INTEGER NOT NULL DEFAULT -1"],
+    ["failed", "INTEGER NOT NULL DEFAULT 0"],
+    ["removed", "INTEGER NOT NULL DEFAULT 0"],
+    ["note", "TEXT NOT NULL DEFAULT ''"],
+  ]);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_track ON orders(track_token)`);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_short ON orders(short_code)`);
   await s.query(`CREATE INDEX IF NOT EXISTS idx_orders_driver ON orders(driver_id, status)`);
@@ -741,6 +751,8 @@ export async function deleteOrders(ids: number[]) {
   const c = await db();
   const marks = clean.map(() => "?").join(",");
   await c.query(`DELETE FROM orders WHERE id IN (${marks})`, clean);
+  // the phone stays on the store's notifications list for offers (person 2026-12-18: «0 من 0» after cleaning orders)
+  await c.query(`INSERT INTO visitor_push (endpoint, data, created_at) SELECT endpoint, data, created_at FROM customer_push_subs WHERE order_id IN (${marks}) ON CONFLICT (endpoint) DO NOTHING`, clean);
   await c.query(`DELETE FROM customer_push_subs WHERE order_id IN (${marks})`, clean);
 }
 
@@ -749,6 +761,8 @@ export async function deleteAllOrders(): Promise<number> {
   const c = await db();
   const n = await c.query("SELECT COUNT(*) AS n FROM orders");
   await c.query("DELETE FROM order_events");
+  // the phone stays on the store's notifications list for offers (person 2026-12-18: «0 من 0» after cleaning orders)
+  await c.query(`INSERT INTO visitor_push (endpoint, data, created_at) SELECT endpoint, data, created_at FROM customer_push_subs WHERE 1 = 1 ON CONFLICT (endpoint) DO NOTHING`);
   await c.query("DELETE FROM customer_push_subs");
   await c.query("DELETE FROM orders");
   return Number(n[0]?.n ?? 0);
@@ -765,6 +779,8 @@ export async function deleteOrdersBefore(iso: string): Promise<number> {
   const c = await db();
   const n = await countOrdersBefore(iso);
   await c.query("DELETE FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)", [iso]);
+  // the phone stays on the store's notifications list for offers (person 2026-12-18: «0 من 0» after cleaning orders)
+  await c.query(`INSERT INTO visitor_push (endpoint, data, created_at) SELECT endpoint, data, created_at FROM customer_push_subs WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?) ON CONFLICT (endpoint) DO NOTHING`, [iso]);
   await c.query("DELETE FROM customer_push_subs WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)", [iso]);
   await c.query("DELETE FROM orders WHERE created_at < ?", [iso]);
   return n;

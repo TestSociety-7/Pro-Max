@@ -390,6 +390,14 @@ export async function listAllCustomerSubs(): Promise<{ endpoint: string; data: s
     .filter((r) => !seen.has(r.endpoint) && seen.add(r.endpoint));
 }
 
+export async function listCustomerSubSources(): Promise<{ fromOrders: number; fromAsk: number; total: number }> {
+  const c = await db();
+  const [a, b] = await Promise.all([c.query("SELECT endpoint FROM customer_push_subs"), c.query("SELECT endpoint FROM visitor_push")]);
+  const orders = new Set(a.map((r) => String(r.endpoint)));
+  const ask = b.map((r) => String(r.endpoint)).filter((e) => !orders.has(e)).length;
+  return { fromOrders: orders.size, fromAsk: ask, total: orders.size + ask };
+}
+
 export async function countCustomerDevices(): Promise<number> {
   return (await listAllCustomerSubs()).length;
 }
@@ -424,13 +432,19 @@ export async function notifAnswerStats(): Promise<NotifAnswerStats> {
   return { asked: yes + no + denied + ios + unsupported, yes, no, denied, ios, unsupported, today: { yes: tb("yes"), no: tb("no") + tb("denied") } };
 }
 
-export type PushStat = { tag: string; title: string; body: string; url: string; ttlHours: number; sentAt: string; devices: number; accepted: number; shown: number; opened: number };
+export type PushStat = {
+  tag: string; title: string; body: string; url: string; ttlHours: number; sentAt: string; devices: number; accepted: number; shown: number; opened: number;
+  /** -1 = sent before these were recorded */
+  custDevices: number; adminDevices: number; failed: number; removed: number; note: string;
+};
+export type PushSendInfo = { custDevices: number; adminDevices: number; failed: number; removed: number; note: string };
 
 /** A broadcast was sent: remember how many phones it went to and how many the push services accepted. */
-export async function savePushStat(tag: string, m: { title: string; body: string; url: string; ttlHours: number }, devices: number, accepted: number) {
-  await (await db()).query("INSERT INTO push_stats (tag, title, body, url, ttl_hours, sent_at, devices, accepted) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (tag) DO NOTHING", [
-    tag, m.title, m.body, m.url, m.ttlHours, new Date().toISOString(), devices, accepted,
-  ]);
+export async function savePushStat(tag: string, m: { title: string; body: string; url: string; ttlHours: number }, devices: number, accepted: number, info: PushSendInfo) {
+  await (await db()).query(
+    "INSERT INTO push_stats (tag, title, body, url, ttl_hours, sent_at, devices, accepted, cust_devices, admin_devices, failed, removed, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (tag) DO NOTHING",
+    [tag, m.title, m.body, m.url, m.ttlHours, new Date().toISOString(), devices, accepted, info.custDevices, info.adminDevices, info.failed, info.removed, info.note],
+  );
 }
 
 /** A phone showed or opened a broadcast. Never counts above the number of phones it was accepted for. */
@@ -444,6 +458,7 @@ export async function listPushStats(limit = 30): Promise<PushStat[]> {
   return rows.map((r) => ({
     tag: String(r.tag), title: String(r.title), body: String(r.body ?? ""), url: String(r.url ?? "/"), ttlHours: Number(r.ttl_hours ?? 24),
     sentAt: String(r.sent_at), devices: Number(r.devices), accepted: Number(r.accepted), shown: Number(r.shown), opened: Number(r.opened),
+    custDevices: Number(r.cust_devices ?? -1), adminDevices: Number(r.admin_devices ?? -1), failed: Number(r.failed ?? 0), removed: Number(r.removed ?? 0), note: String(r.note ?? ""),
   }));
 }
 

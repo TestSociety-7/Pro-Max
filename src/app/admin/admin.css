@@ -2582,3 +2582,4 @@ html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(
 .nba-grid .i b { color: #f5a623; }
 .nba-foot { margin: 0; font-size: 0.8rem; color: var(--muted); }
 .nba-foot b { color: var(--text); }
+.nbh-nums .nbh-warn { background: rgba(255, 69, 58, 0.12); color: #ff8a80; }

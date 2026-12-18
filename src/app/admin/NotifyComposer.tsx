@@ -107,6 +107,7 @@ function SiteIc() {
  */
 export function NotifyComposer({
   customers,
+  audience,
   admins,
   links,
   installs,
@@ -117,6 +118,7 @@ export function NotifyComposer({
   answers,
 }: {
   customers: number;
+  audience: { fromOrders: number; fromAsk: number; total: number };
   admins: number;
   links: Link[];
   installs: { total: number; ios: number; android: number };
@@ -311,7 +313,9 @@ export function NotifyComposer({
             <IcBell /> الإشعارات مفعّلة
           </span>
           <b>{customers}</b>
-          <small>{customers === 1 ? "هاتف زبون" : "هواتف زبائن"}{admins > 0 ? ` + ${admins} لوحة التحكم` : ""}</small>
+          <small>
+            {audience.fromOrders} من الطلبات · {audience.fromAsk} من سؤال الدخول{admins > 0 ? ` · + ${admins} لوحة التحكم` : ""}
+          </small>
         </div>
         <div className="nb-stat">
           <span className="nb-stat-top">
@@ -629,9 +633,13 @@ export function NotifyComposer({
                     </div>
                     {f.kind === "push" ? (
                       <div className="nbh-nums">
-                        <span>
-                          <b>{f.h.accepted}</b> من {f.h.devices} أُرسل
-                        </span>
+                        {f.h.devices === 0 ? (
+                          <span className="nbh-warn">{f.h.note.includes("تعذّر") ? "تعذّر الإرسال وقتها" : "لم يكن هناك أجهزة مفعّلة وقت الإرسال"}</span>
+                        ) : (
+                          <span>
+                            <b>{f.h.accepted}</b> من {f.h.devices} أُرسل
+                          </span>
+                        )}
                         <span>
                           <b>{f.h.shown}</b> ظهر على الهاتف
                         </span>
@@ -670,7 +678,14 @@ export function NotifyComposer({
                             </span>
                           </>
                         ) : (
-                          <span>صلاحية {hoursLabel(f.h.ttlHours)}</span>
+                          <>
+                            <span>صلاحية {hoursLabel(f.h.ttlHours)}</span>
+                            {f.h.custDevices >= 0 && <span>هواتف زبائن {f.h.custDevices}</span>}
+                            {f.h.adminDevices >= 0 && <span>لوحة التحكم {f.h.adminDevices}</span>}
+                            {f.h.failed > 0 && <span>فشل {f.h.failed}</span>}
+                            {f.h.removed > 0 && <span>أُلغي التفعيل من {f.h.removed} (حُذفوا من القائمة)</span>}
+                            {f.h.note && <span>{f.h.note}</span>}
+                          </>
                         )}
                       </div>
                       <div className="nbh-actions">

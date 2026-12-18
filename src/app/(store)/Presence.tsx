@@ -174,7 +174,16 @@ export function Presence() {
   if (!note) return null;
   const close = () => setLeaving(true);
   const open = () => {
-    ack(note.id, "opened");
+    // «ضغطوا» counts customers, so one tap per phone
+    try {
+      const done = (localStorage.getItem("pm_site_opened") ?? "").split(",");
+      if (!done.includes(note.id)) {
+        localStorage.setItem("pm_site_opened", [...done.filter(Boolean).slice(-9), note.id].join(","));
+        ack(note.id, "opened");
+      }
+    } catch {
+      ack(note.id, "opened");
+    }
     close();
     if (note.url !== "/" || location.pathname !== "/") location.href = note.url;
   };

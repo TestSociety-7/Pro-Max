@@ -1,7 +1,7 @@
 import "server-only";
 import * as webpush from "web-push";
 import { deletePushSub, getVapidKeys, listPushSubs } from "./db";
-import { listAllCustomerSubs, listCustomerSubs, listStaff, removeCustomerSubByEndpoint } from "./ops";
+import { listAllCustomerSubs, listCustomerSubs, listCustomerSubSources, listStaff, removeCustomerSubByEndpoint } from "./ops";
 import { permsFor } from "./roles";
 import { SITE_URL } from "./site";
 
@@ -17,7 +17,7 @@ export async function vapidPublicKey(): Promise<string> {
   return keys.publicKey;
 }
 
-export type PushResult = { devices: number; sent: number; removed: number; failed: number };
+export type PushResult = { devices: number; sent: number; removed: number; failed: number; error?: string };
 type Payload = { title: string; body: string; url: string; tag?: string };
 /** How long Apple/Google keep trying to deliver to a phone that is off or offline (seconds). */
 type Opts = { ttl?: number };
@@ -63,7 +63,16 @@ export async function notifyAdmins(payload: Payload, skipCustomerDevices = false
     return await sendAll(subs.filter((s) => (s.userId === "" || allowed.has(s.userId)) && !skip?.has(s.endpoint)), payload, deletePushSub, opts);
   } catch (err) {
     console.warn("notifyAdmins failed", err);
-    return { devices: 0, sent: 0, removed: 0, failed: 0 };
+    return { devices: 0, sent: 0, removed: 0, failed: 0, error: String((err as Error)?.message ?? err).slice(0, 120) };
+  }
+}
+
+/** Where the customers' notification devices come from, for the developer's page. */
+export async function customerAudience(): Promise<{ fromOrders: number; fromAsk: number; total: number }> {
+  try {
+    return await listCustomerSubSources();
+  } catch {
+    return { fromOrders: 0, fromAsk: 0, total: 0 };
   }
 }
 
@@ -106,7 +115,7 @@ export async function notifyAllCustomers(payload: Payload, opts: Opts = {}): Pro
     return await sendAll(await listAllCustomerSubs(), payload, removeCustomerSubByEndpoint, opts);
   } catch (err) {
     console.warn("notifyAllCustomers failed", err);
-    return { devices: 0, sent: 0, removed: 0, failed: 0 };
+    return { devices: 0, sent: 0, removed: 0, failed: 0, error: String((err as Error)?.message ?? err).slice(0, 120) };
   }
 }
 

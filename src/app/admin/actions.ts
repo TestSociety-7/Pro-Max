@@ -450,12 +450,17 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
     const r = await notifyAllCustomers(payload, opts);
     // the person 2026-12-11: the admin accounts get the same notification too (switchable 2026-12-18)
     const a = toAdmins ? await notifyAdmins(payload, true, opts) : { devices: 0, sent: 0, removed: 0, failed: 0 };
-    await savePushStat(payload.tag, { title, body, url, ttlHours }, r.devices + a.devices, r.sent + a.sent).catch(() => {});
+    const note = [r.error && "تعذّر قراءة أجهزة الزبائن", a.error && "تعذّر قراءة أجهزة لوحة التحكم", !toAdmins && "بدون لوحة التحكم"].filter(Boolean).join(" · ");
+    await savePushStat(payload.tag, { title, body, url, ttlHours }, r.devices + a.devices, r.sent + a.sent, {
+      custDevices: r.devices, adminDevices: a.devices, failed: r.failed + a.failed, removed: r.removed + a.removed, note,
+    }).catch((err) => console.error("push stat failed", String((err as Error)?.message ?? err).slice(0, 200)));
     await audit(await actorOf(me), "customers.broadcast", url, `${title} | ${body} | customers ${r.sent}/${r.devices} | admins ${a.sent}/${a.devices}`);
     const adm = a.sent ? ` و${a.sent} ${a.sent === 1 ? "جهاز" : "أجهزة"} في لوحة التحكم` : "";
-    if (!r.devices) parts.push(`لا يوجد زبائن فعّلوا الإشعارات بعد${adm ? `، وأُرسل إلى${adm.slice(1)}` : ""}.`);
+    if (r.error) parts.push("تعذّر قراءة قائمة أجهزة الزبائن الآن. حاول مرة أخرى بعد دقيقة.");
+    else if (!r.devices) parts.push(`لا يوجد زبائن فعّلوا الإشعارات بعد${adm ? `، وأُرسل إلى${adm.slice(1)}` : ""}.`);
     else if (!r.sent) parts.push(`تعذّر إرسال الإشعار للهواتف الآن.${adm ? ` أُرسل إلى${adm.slice(1)}.` : ""}`);
     else parts.push(`الإشعار أُرسل إلى ${r.sent} ${r.sent === 1 ? "هاتف زبون" : "هواتف زبائن"}${adm}.`);
+    if (r.removed + a.removed) parts.push(`${r.removed + a.removed} ${r.removed + a.removed === 1 ? "هاتف ألغى" : "هواتف ألغت"} الإشعارات فحُذفت من القائمة.`);
     ok = ok || r.sent > 0 || a.sent > 0;
   }
   return { ok, msg: parts.join(" ") };
