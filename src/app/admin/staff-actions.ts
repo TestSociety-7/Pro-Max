@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { actorOf, can, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
-import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings } from "@/lib/db";
+import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings, listOrders } from "@/lib/db";
 import {
   acceptAssignment,
   addOrderEvent,
@@ -26,9 +26,9 @@ import {
   USERNAME_RE,
 } from "@/lib/ops";
 import { assignDelivery, changeStatus, markReady, messageCustomer } from "@/lib/orderflow";
-import { DRIVER_STATUSES, STATUS_LABEL, isStatus, toCents } from "@/lib/content";
+import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, toCents } from "@/lib/content";
 import { cleanPhone } from "@/lib/validation";
-import { EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, type Role } from "@/lib/roles";
+import { EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, ordersVisibleSince, type Role } from "@/lib/roles";
 import { deleteUserSessions } from "@/lib/db";
 import type { FormState } from "./actions";
 import { isKeepDays, keepFromIso } from "./fmt";
@@ -252,6 +252,22 @@ export async function deleteAllOrdersForever() {
   if (me.role !== "developer") redirect("/admin");
   const n = await deleteAllOrders();
   await audit(await actorOf(me), "order.deleteAll", `${n} طلب`);
+  refresh();
+  redirect("/admin");
+}
+
+/** One tap: every open order this account can see moves to «في الطريق» (same path as changing each order by hand). */
+export async function shipAllOrders() {
+  const me = await requirePerm("orders.status");
+  const actor = await actorOf(me);
+  const orders = await listOrders({ statuses: BULK_SHIP_FROM, limit: 5000, createdSince: ordersVisibleSince(me.role) });
+  let done = 0;
+  for (let i = 0; i < orders.length; i += 8) {
+    const batch = orders.slice(i, i + 8);
+    const r = await Promise.allSettled(batch.map((o) => changeStatus(o, "shipped", actor)));
+    r.forEach((x, k) => (x.status === "fulfilled" ? done++ : console.error("shipAll", batch[k].ref, x.reason)));
+  }
+  await audit(actor, "order.shipAll", `${done} طلب ← في الطريق`);
   refresh();
   redirect("/admin");
 }

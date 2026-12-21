@@ -5,12 +5,13 @@ import { listStaff } from "@/lib/ops";
 import { IcPlus, IcTrash } from "../icons";
 import { countOrdersBefore, countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
-import { ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, orderWhatsappText } from "@/lib/content";
+import { BULK_SHIP_FROM, ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, orderWhatsappText } from "@/lib/content";
 import { CountUp, Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
 import { ConfirmDelete } from "../ConfirmDelete";
-import { deleteAllOrdersForever, deleteOldOrdersForever } from "../staff-actions";
+import { deleteAllOrdersForever, deleteOldOrdersForever, shipAllOrders } from "../staff-actions";
+import { ConfirmShipAll } from "../ConfirmShipAll";
 import { LiveVisitors } from "../LiveVisitors";
 import { LiveSearch } from "../LiveSearch";
 import { Welcome } from "../Welcome";
@@ -80,6 +81,7 @@ export default async function OrdersPage({
     : [];
   const today = dayKey(new Date());
   const todayCount = stats.recentCreated.filter((d) => dayKey(d) === today).length;
+  const shipAllCount = BULK_SHIP_FROM.reduce((n, s) => n + (counts[s] ?? 0), 0);
   const openCount = totalCount - (counts.delivered ?? 0) - (counts.cancelled ?? 0);
   const toCollect = Object.entries(stats.cents)
     .filter(([s]) => s !== "delivered" && s !== "cancelled")
@@ -205,6 +207,12 @@ export default async function OrdersPage({
         </>
         )}
       </section>
+      )}
+
+      {can(me, "orders.status") && shipAllCount > 0 && (
+        <form action={shipAllOrders} className="ship-all-row">
+          <ConfirmShipAll count={shipAllCount} />
+        </form>
       )}
 
       <div className="toolbar">

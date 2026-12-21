@@ -2583,3 +2583,20 @@ html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(
 .nba-foot { margin: 0; font-size: 0.8rem; color: var(--muted); }
 .nba-foot b { color: var(--text); }
 .nbh-nums .nbh-warn { background: rgba(255, 69, 58, 0.12); color: #ff8a80; }
+
+/* ---------------- bulk «في الطريق» ---------------- */
+.ship-all-row {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0 0 12px;
+}
+.ship-all {
+  border-color: rgba(242, 103, 34, 0.45);
+  background: rgba(242, 103, 34, 0.12);
+  color: #ffb868;
+}
+.ship-all.armed {
+  background: var(--accent);
+  color: #1a0d00;
+  animation: shake 0.4s;
+}

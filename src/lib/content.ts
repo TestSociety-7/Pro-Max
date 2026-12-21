@@ -185,6 +185,9 @@ export const STATUS_CUSTOMER_TEXT: Record<OrderStatus, string> = {
   cancelled: "تم إلغاء طلبك.",
 };
 
+/** Orders the «كل الطلبات ← في الطريق» button moves (finished / already shipped ones stay as they are). */
+export const BULK_SHIP_FROM: OrderStatus[] = ["new", "confirmed", "preparing", "delayed", "failed"];
+
 /** Statuses a driver may set on an order assigned to them. */
 export const DRIVER_STATUSES: OrderStatus[] = ["preparing", "shipped", "delayed", "delivered", "failed", "cancelled"];
 

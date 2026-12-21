@@ -415,7 +415,7 @@ export function OrderForm(p: Props) {
         )}
         {state.ref && <p className="muted">احتفظ برقم الطلب في حال احتجت للتواصل معنا.</p>}
         {state.track && <InstallCard compact />}
-        {state.track && p.vapidKey && <NotifyConsent vapidKey={p.vapidKey} delay={2200} />}
+        {state.track && p.vapidKey && <NotifyConsent vapidKey={p.vapidKey} delay={2200} token={state.track} />}
         <button
           type="button"
           className="btn btn-ghost"
