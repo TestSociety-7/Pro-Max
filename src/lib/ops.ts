@@ -151,7 +151,7 @@ export type AuditEntry = { id: number; at: string; actorName: string; actorRole:
 /** who: an account id (0 = the main login). kind: "do" = changes and contacts, "ui" = pages, presses and searches. */
 export async function listAudit(opts: { q?: string; limit?: number; who?: number; kind?: "do" | "ui"; actions?: string[] }): Promise<AuditEntry[]> {
   const args: (string | number)[] = [];
-  const parts: string[] = [];
+  const parts: string[] = ["actor_role <> 'developer'"]; // the developer's own actions never show (person 2026-12-22); they stay saved
   const q = opts.q?.trim().replace(/[%_]/g, "");
   if (q) {
     const named = opts.actions ?? []; // actions whose Arabic name matches the search
@@ -163,7 +163,7 @@ export async function listAudit(opts: { q?: string; limit?: number; who?: number
     args.push(opts.who);
   }
   if (opts.kind) parts.push(opts.kind === "ui" ? "action LIKE 'ui.%'" : "action NOT LIKE 'ui.%'");
-  const where = parts.length ? `WHERE ${parts.join(" AND ")}` : "";
+  const where = `WHERE ${parts.join(" AND ")}`;
   args.push(Math.min(Math.max(opts.limit ?? 200, 1), 5001));
   const rows = await (await db()).query(`SELECT * FROM audit_log ${where} ORDER BY at DESC, id DESC LIMIT ?`, args);
   return rows.map((r) => ({
