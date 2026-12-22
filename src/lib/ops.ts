@@ -123,18 +123,49 @@ export async function audit(actor: Actor, action: string, target = "", detail = 
   }
 }
 
+export type Activity = { kind: "open" | "press" | "change" | "search" | "call" | "whatsapp"; at: string; path: string; label: string; orderId: number };
+
+/** Pages opened, buttons pressed, choices and searches, written in one go (actions ui.open / ui.press / …). */
+export async function auditActivity(actor: Actor, events: Activity[]) {
+  const c = await db();
+  const idOf = (e: Activity) => e.orderId || Number(/^\/admin\/(?:orders|driver)\/(\d+)$/.exec(e.path)?.[1] ?? 0);
+  const ids = [...new Set(events.map(idOf).filter((n) => n > 0 && n < 2 ** 31))];
+  const orders = ids.length ? await c.query(`SELECT id, ref, customer_name, phone FROM orders WHERE id IN (${ids.map(() => "?").join(",")})`, ids) : [];
+  const byId = new Map(orders.map((o) => [Number(o.id), { ref: String(o.ref), name: String(o.customer_name), phone: String(o.phone) }]));
+  const args: (string | number)[] = [];
+  for (const e of events) {
+    const o = byId.get(idOf(e));
+    // the target is the order when there is one, otherwise the page; the detail is what was pressed or who the order is for
+    const contact = e.kind === "call" || e.kind === "whatsapp";
+    const detail = (contact && o ? [o.name, o.phone] : [e.label, o?.name]).filter(Boolean).join(" · ");
+    args.push(e.at, actor.id, actor.name.slice(0, 80), actor.role, contact ? `customer.${e.kind}` : `ui.${e.kind}`, (o?.ref ?? e.path).slice(0, 120), detail.slice(0, 300), (actor.ip ?? "").slice(0, 40));
+  }
+  await c.query(
+    `INSERT INTO audit_log (at, actor_id, actor_name, actor_role, action, target, detail, ip) VALUES ${events.map(() => "(?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}`,
+    args,
+  );
+}
+
 export type AuditEntry = { id: number; at: string; actorName: string; actorRole: string; action: string; target: string; detail: string };
 
-export async function listAudit(opts: { q?: string; limit?: number }): Promise<AuditEntry[]> {
+/** who: an account id (0 = the main login). kind: "do" = changes and contacts, "ui" = pages, presses and searches. */
+export async function listAudit(opts: { q?: string; limit?: number; who?: number; kind?: "do" | "ui"; actions?: string[] }): Promise<AuditEntry[]> {
   const args: (string | number)[] = [];
-  let where = "";
+  const parts: string[] = [];
   const q = opts.q?.trim().replace(/[%_]/g, "");
   if (q) {
-    where = "WHERE actor_name LIKE ? OR action LIKE ? OR target LIKE ? OR detail LIKE ?";
-    args.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+    const named = opts.actions ?? []; // actions whose Arabic name matches the search
+    parts.push(`(actor_name LIKE ? OR target LIKE ? OR detail LIKE ?${named.length ? ` OR action IN (${named.map(() => "?").join(",")})` : ""})`);
+    args.push(`%${q}%`, `%${q}%`, `%${q}%`, ...named);
   }
-  args.push(Math.min(Math.max(opts.limit ?? 200, 1), 1000));
-  const rows = await (await db()).query(`SELECT * FROM audit_log ${where} ORDER BY id DESC LIMIT ?`, args);
+  if (opts.who !== undefined) {
+    parts.push("actor_id = ? AND action <> 'login.failed'"); // failed logins belong to no account
+    args.push(opts.who);
+  }
+  if (opts.kind) parts.push(opts.kind === "ui" ? "action LIKE 'ui.%'" : "action NOT LIKE 'ui.%'");
+  const where = parts.length ? `WHERE ${parts.join(" AND ")}` : "";
+  args.push(Math.min(Math.max(opts.limit ?? 200, 1), 5001));
+  const rows = await (await db()).query(`SELECT * FROM audit_log ${where} ORDER BY at DESC, id DESC LIMIT ?`, args);
   return rows.map((r) => ({
     id: Number(r.id),
     at: String(r.at),

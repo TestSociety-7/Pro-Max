@@ -78,12 +78,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
       <div className="quick-actions">
         {can(me, "customers.call") && (
-          <ContactLink orderId={o.id} how="call" href={`tel:${o.phone}`} className="a-btn a-btn-primary">
+          <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="a-btn a-btn-primary">
             <IcPhone /> اتصال
           </ContactLink>
         )}
         {can(me, "customers.whatsapp") && wa && (
-          <ContactLink orderId={o.id} how="whatsapp" href={`https://wa.me/${wa}`} external className="a-btn a-btn-wa">
+          <ContactLink orderId={o.id} href={`https://wa.me/${wa}`} external className="a-btn a-btn-wa">
             واتساب
           </ContactLink>
         )}

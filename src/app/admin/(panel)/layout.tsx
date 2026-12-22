@@ -4,7 +4,8 @@ import { navFor } from "../nav";
 import { getSettings } from "@/lib/db";
 import { logout } from "../actions";
 import { LiveTools } from "../LiveTools";
-import { KeyboardGuard } from "../KeyboardGuard";
+import { ActivityLog } from "../ActivityLog";
+import { AppShell } from "../AppShell";
 import { NavLinks } from "../NavLinks";
 import { IcLogout } from "../icons";
 
@@ -36,7 +37,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           </span>
         </div>
         <NavLinks items={nav.side} />
-        <form action={logout} className="side-out">
+        <form action={logout} className="side-out" data-logged>
           <button type="submit" className="nav-link">
             <IcLogout />
             <span>تسجيل الخروج</span>
@@ -54,7 +55,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             <strong dir="auto">{storeName}</strong>
           </div>
           <LiveTools mode={liveMode} />
-          <form action={logout} className="top-out">
+          <form action={logout} className="top-out" data-logged>
             <button type="submit" className="icon-btn" aria-label="تسجيل الخروج">
               <IcLogout />
             </button>
@@ -63,7 +64,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <main className="panel-main">{children}</main>
       </div>
 
-      {!solo && <KeyboardGuard />}
+      <ActivityLog />
+      {!solo && <AppShell />}
       {!solo && (
       <nav className="tabbar" aria-label="التنقل">
         <NavLinks items={nav.tabs} compact />

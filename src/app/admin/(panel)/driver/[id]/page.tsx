@@ -62,7 +62,7 @@ export default async function DriverOrder({ params }: { params: Promise<{ id: st
       )}
 
       <div className="quick-actions">
-        <ContactLink orderId={o.id} how="call" href={`tel:${o.phone}`} className="a-btn a-btn-primary">
+        <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="a-btn a-btn-primary">
           <IcPhone /> اتصال بالزبون
         </ContactLink>
       </div>

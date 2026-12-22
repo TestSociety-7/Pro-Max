@@ -76,13 +76,13 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = fa
           {contact && (contact.call || contact.whatsapp) && (
             <div className="o-contact">
               {contact.call && (
-                <ContactLink orderId={o.id} how="call" href={`tel:${o.phone}`} className="oc-btn oc-call">
+                <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="oc-btn oc-call">
                   <IcPhone /> <span className="sr-only">اتصال بـ {o.name}</span>
                   <bdi dir="ltr">{o.phone}</bdi>
                 </ContactLink>
               )}
               {contact.whatsapp && (
-                <ContactLink orderId={o.id} how="whatsapp" href={`https://wa.me/${whatsappDigits(o.phone)}`} external className="oc-btn oc-wa">
+                <ContactLink orderId={o.id} href={`https://wa.me/${whatsappDigits(o.phone)}`} external className="oc-btn oc-wa">
                   <IcWhatsApp /> واتساب
                 </ContactLink>
               )}

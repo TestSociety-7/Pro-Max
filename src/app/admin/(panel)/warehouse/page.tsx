@@ -86,7 +86,7 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
       ) : (
         <ul className="prep-list">
           {todo.map((o, i) => (
-            <li key={o.id} className="prep-card" style={{ ["--i" as string]: Math.min(i, 12) }}>
+            <li key={o.id} data-order={o.id} className="prep-card" style={{ ["--i" as string]: Math.min(i, 12) }}>
               <div className="prep-top">
                 <OrderThumb pics={pics.get(o.id)} />
                 <strong className="o-ref">{o.ref}</strong>

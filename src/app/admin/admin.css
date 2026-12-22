@@ -2435,10 +2435,6 @@ img, video, svg, canvas { max-width: 100%; }
 .nbh-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .nbh-nums span { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; background: rgba(255, 255, 255, 0.06); }
 .nbh-nums b { color: var(--accent, #f26722); }
-/* typing on a phone: the bottom bar steps aside instead of floating over the form (2026-12-17) */
-.tabbar { transition: transform 0.2s ease, opacity 0.2s ease; transform: translateY(var(--bar-drop, 0px)); }
-.edge-probe { position: fixed; bottom: 0; left: 0; width: 1px; height: 0; visibility: hidden; pointer-events: none; }
-html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(140%); }
 
 /* notify page redesign (2026-12-17): stats row, modes, site-message preview, active message */
 .nb-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -2742,4 +2738,30 @@ body.admin { background: radial-gradient(70% 320px at 85% -80px, rgba(242, 103, 
   .chips .wa-filter { min-height: 44px; }
   .o-copy, .o-call { top: auto; bottom: 14px; width: 44px; height: 44px; transform: none; }
   .o-copy:active, .o-call:active { transform: scale(0.92); }
+}
+
+/* audit log: choose the account, then everything / actions / opens and presses (person 2026-12-22) */
+.audit-who { margin-bottom: 12px; }
+.audit-kind { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.audit-kind a { display: grid; place-items: center; min-height: 44px; padding: 0 6px; border-radius: 12px; color: var(--muted); font-size: 0.86rem; font-weight: 700; text-align: center; text-decoration: none; }
+.audit-kind a[aria-current="page"] { color: var(--text); background: rgba(242, 103, 34, 0.18); }
+.history.audit { background: var(--surface); }
+.history.audit li { animation: none; }
+.history .h-ui .h-dot { border-color: var(--line-2); box-shadow: none; }
+.history .h-ui strong { font-weight: 600; }
+
+/* app shell on phones: the page never scrolls, only .panel-body does; the bottom bar is outside it, so nothing
+   can move it (person 2026-12-22, home-screen app on iPhone). See AppShell.tsx */
+@media (max-width: 959.98px) {
+  html:has(.panel:not(.panel-solo)) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  html:has(.panel:not(.panel-solo)) body.admin { position: fixed; top: 0; left: 0; right: 0; width: 100%; height: 100svh; height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
+  .panel:not(.panel-solo) { position: relative; height: 100%; min-height: 0; }
+  .panel:not(.panel-solo) .panel-body { height: 100%; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
+  .panel:not(.panel-solo) .panel-main { min-height: calc(100% - 63px - env(safe-area-inset-top)); }
+  .tabbar { position: absolute; }
+  html[data-kb] .tabbar { visibility: hidden; }
+}
+@media (max-width: 959.98px) and (display-mode: standalone) {
+  /* the installed app has no browser bars: 100vh is the whole screen */
+  html:has(.panel:not(.panel-solo)) body.admin { height: 100vh; }
 }

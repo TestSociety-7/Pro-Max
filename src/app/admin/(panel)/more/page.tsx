@@ -37,7 +37,7 @@ export default async function MorePage() {
           <IcStore />
           <span>عرض المتجر</span>
         </a>
-        <form action={logout} className="more-tile-form">
+        <form action={logout} className="more-tile-form" data-logged>
           <button type="submit" className="more-tile">
             <IcLogout />
             <span>تسجيل الخروج</span>

@@ -368,15 +368,6 @@ export async function sendCustomerMessage(_prev: FormState, fd: FormData): Promi
   return { ok: true, message: "تم الإرسال. يظهر للزبون في صفحة تتبّع طلبه ويصله إشعار إن فعّله." };
 }
 
-/** Logged when staff tap «اتصال» or «واتساب» on an order (the audit log shows who contacted whom). */
-export async function logContact(orderId: number, how: "call" | "whatsapp"): Promise<void> {
-  const me = await requireStaff();
-  if (!can(me, how === "call" ? "customers.call" : "customers.whatsapp") && me.role !== "driver") return;
-  const o = await getOrder(orderId);
-  if (!o || (me.role === "driver" && o.driverId !== me.id) || (me.role === "delivery" && o.companyId !== me.id)) return;
-  await audit(await actorOf(me), how === "call" ? "customer.call" : "customer.whatsapp", o.ref);
-}
-
 /* ------------------------------ accounts ------------------------------- */
 
 function readAccount(fd: FormData, allowed: Role[], isNew: boolean) {

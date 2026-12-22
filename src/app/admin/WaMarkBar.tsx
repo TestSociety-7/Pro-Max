@@ -26,10 +26,10 @@ export function WaMarkBar({ id, name, mark, team }: { id: number; name: string; 
   return (
     <div className="wam" data-mark={shown || undefined} data-leaving={leaving || undefined} role="group" aria-label={`رسالة واتساب من ${name}`}>
       <span className="wam-q">وصلت رسالة واتساب؟</span>
-      <button type="button" className="wam-btn yes" aria-pressed={shown === "yes"} onClick={() => choose("yes")}>
+      <button type="button" data-logged className="wam-btn yes" aria-pressed={shown === "yes"} onClick={() => choose("yes")}>
         <IcCheck /> وصلت
       </button>
-      <button type="button" className="wam-btn no" aria-pressed={shown === "no"} onClick={() => choose("no")}>
+      <button type="button" data-logged className="wam-btn no" aria-pressed={shown === "no"} onClick={() => choose("no")}>
         <IcX /> ما وصلت
       </button>
     </div>
