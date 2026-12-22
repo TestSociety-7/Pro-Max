@@ -3,8 +3,8 @@ import { APP_ICONS, manifestResponse } from "@/lib/pwa";
 export function GET() {
   return manifestResponse({
     id: "/admin",
-    name: "لوحة تحكم Pro Max",
-    short_name: "PM Admin",
+    name: "لوحة تحكم برو ماكس",
+    short_name: "إدارة برو ماكس",
     lang: "ar",
     dir: "rtl",
     start_url: "/admin",

@@ -18,19 +18,19 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   try {
     const [s, p, { t, lang }] = await Promise.all([getSettings(), getProduct(), getI18n()]);
-    const title = `${t(p.headline)} | ${s.storeName}`;
+    const title = `${t(p.headline)} | ${t(s.storeName)}`;
     const description = [t(p.subheadline), t("الدفع عند الاستلام.")].filter(Boolean).join(" ");
     return {
       metadataBase: new URL(SITE_URL),
       title,
       description,
-      openGraph: { title, description, images: ["/og.jpg"], locale: { ar: "ar", he: "he_IL", en: "en_US" }[lang], siteName: s.storeName, type: "website" },
+      openGraph: { title, description, images: ["/og.jpg"], locale: { ar: "ar", he: "he_IL", en: "en_US" }[lang], siteName: t(s.storeName), type: "website" },
       twitter: { card: "summary_large_image" },
       icons: ICON_METADATA,
-      appleWebApp: { capable: true, title: s.storeName, statusBarStyle: "black-translucent" },
+      appleWebApp: { capable: true, title: t(s.storeName), statusBarStyle: "black-translucent" },
     };
   } catch {
-    return { title: "Pro Max", icons: ICON_METADATA };
+    return { title: "برو ماكس", icons: ICON_METADATA };
   }
 }
 

@@ -11,12 +11,15 @@ import { createPortal } from "react-dom";
 import type { FaqItem } from "@/lib/content";
 import { AddToCart } from "./cartui";
 import { openCheckout } from "./checkout";
+import { Countdown } from "./Countdown";
 import { useSelectedColor } from "./client";
 import { FeatureIcon, type FeatureIconName } from "./FeatureIcon";
-import { BellIcon, CashIcon, FlameIcon, ShieldIcon, VanIcon } from "./icons";
+import { BellIcon, CashIcon, ShieldIcon, VanIcon } from "./icons";
 import { chooseOffer, money, type BundleView, type OfferView } from "./offers";
-import { PriceDrop } from "./PriceDrop";
-import { chooseItem, ShareButton, VideoShareButton } from "./shop";
+import { Price } from "./Price";
+import { PromoTags, StateTag } from "./Tags";
+import { chooseItem } from "./open";
+import { ShareButton, VideoShareButton } from "./shop";
 
 type Pic = { src: string; full: string; w: number; h: number; cut: boolean };
 export type Photo = { full: string; thumb: string; w: number; h: number };
@@ -32,6 +35,8 @@ export type ProductView = {
   price: string;
   was: string;
   save: string;
+  /** when the price goes back (ms), 0 = no end */
+  endsAt: number;
   badge: string;
   hot: boolean;
   soldOut: boolean;
@@ -163,23 +168,14 @@ export function ProductPage({
           </div>
         )}
         <div className="pd-tags">
-          {p.soldOut ? <b className="pc-tag is-out">{t("نفدت الكمية")}</b> : null}
-          {!p.soldOut && p.hot && (
-            <b className="pc-tag is-hot">
-              <FlameIcon size={12} />{" "}{t("الأكثر طلباً")}
-            </b>
-          )}
-          {!p.soldOut && p.isNew && <b className="pc-tag is-new">{t("جديد")}</b>}
-          {!p.soldOut && p.badge && <b className="pc-tag is-soft">{p.badge}</b>}
+          <StateTag m={{ ...p, save: "" }} />
+          <PromoTags m={{ ...p, endsAt: 0 }} />
         </div>
         <h1 id={`pd-${p.key}`}>{p.name}</h1>
         <div className="pd-price">
           {p.price ? (
             <>
-              <strong>
-                <PriceDrop text={p.price} was={p.was} />
-              </strong>
-              {p.was && <s aria-label={t("السعر قبل الخصم {0}", p.was)}>{p.was}</s>}
+              <Price text={p.price} was={p.was} />
               {p.was && <em>{t("وفّر {0}", p.save)}</em>}
               <small>{t("شامل التوصيل")}</small>
             </>
@@ -187,6 +183,12 @@ export function ProductPage({
             <span className="pd-soon">{t("السعر يُعلن قريباً")}</span>
           )}
         </div>
+        {p.endsAt > 0 && !p.soldOut && (
+          <div className="pd-ends">
+            <span>{t("ينتهي العرض خلال")}</span>
+            <Countdown to={p.endsAt} />
+          </div>
+        )}
         {p.intro && <p className="pd-intro">{p.intro}</p>}
         {p.facts.length > 0 && (
           <ul className="pd-facts" aria-label={t("أهم الأرقام")}>
@@ -287,9 +289,10 @@ export function ProductPage({
                 <span className="po-text">
                   <b>{o.title}</b>
                   <small>{o.quantity === 1 ? t("قطعة واحدة") : t("{0} قطع", o.quantity)}</small>
+                  {o.endsAt > 0 && <Countdown to={o.endsAt} line />}
                 </span>
                 <span className="po-price">
-                  <b>{money(o.priceCents, currency)}</b>
+                  <Price text={money(o.priceCents, currency)} was={o.wasCents ? money(o.wasCents, currency) : ""} />
                   <small>{t("اطلب العرض")}</small>
                 </span>
               </button>
@@ -310,9 +313,10 @@ export function ProductPage({
                 <span className="po-text">
                   <b>{p.bundle.title}</b>
                   <small>{t("القطعتان معاً")}</small>
+                  {p.bundle.endsAt > 0 && <Countdown to={p.bundle.endsAt} line />}
                 </span>
                 <span className="po-price">
-                  <b>{money(p.bundle.priceCents, currency)}</b>
+                  <Price text={money(p.bundle.priceCents, currency)} was={p.bundle.wasCents ? money(p.bundle.wasCents, currency) : ""} />
                   <small>{t("اطلب العرض")}</small>
                 </span>
               </button>

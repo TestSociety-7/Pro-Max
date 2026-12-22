@@ -1,12 +1,13 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 // «عروض اليوم»: every offer and every discounted product as a coupon, in one row (person 2026-12-22).
-import { useEffect, useState } from "react";
-import { openProduct, orderNow, type CatalogItem } from "./catalog";
+import { orderNow, type CatalogItem } from "./catalog";
 import { openCheckout } from "./checkout";
+import { Countdown } from "./Countdown";
 import { t } from "./lang";
 import { chooseOffer } from "./offers";
-import { chooseItem } from "./shop";
+import { chooseItem, openProduct } from "./open";
+import { Price } from "./Price";
 
 /** An offer or the bundle, shown next to the discounted products. */
 export type DealView = {
@@ -15,29 +16,17 @@ export type DealView = {
   title: string;
   price: string;
   was: string;
+  save: string;
   badge: string;
   imgs: { src: string; w: number; h: number }[];
   endsAt: number;
 };
 
-function Ends({ to }: { to: number }) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  if (now === null || to <= now) return null;
-  const d = Math.floor((to - now) / 86_400_000);
-  const h = Math.floor(((to - now) / 3_600_000) % 24);
-  return <small className="tk-ends">{d > 0 ? t("ينتهي خلال {0} يوم و {1} ساعة", d, h) : t("ينتهي خلال {0} ساعة", h)}</small>;
-}
-
-type Coupon = { key: string; name: string; price: string; was: string; tag: string; imgs: DealView["imgs"]; endsAt: number; cut: boolean; open: (img: Element | null) => void; order: (() => void) | null };
+type Coupon = { key: string; name: string; price: string; was: string; save: string; tag: string; imgs: DealView["imgs"]; endsAt: number; cut: boolean; open: (img: Element | null) => void; order: (() => void) | null };
 
 export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealView[] }) {
   // products with an old price; when none has one, the limited-time products are shown
-  const off = items.filter((i) => i.was && i.price && !i.soldOut).sort((a, b) => (b.off ?? 0) - (a.off ?? 0));
+  const off = items.filter((i) => i.was && i.price && !i.soldOut && !i.direct).sort((a, b) => Number(!!b.endsAt) - Number(!!a.endsAt) || (b.off ?? 0) - (a.off ?? 0));
   const cards = off.length ? off : items.filter((i) => i.badge && i.price && !i.soldOut);
   const list: Coupon[] = [
     ...deals.map((d) => {
@@ -46,16 +35,17 @@ export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealV
         if (d.kind === "offer") chooseOffer(d.key);
         openCheckout();
       };
-      return { key: `d-${d.key}`, name: d.title, price: d.price, was: d.was, tag: d.badge, imgs: d.imgs, endsAt: d.endsAt, cut: false, open: order, order };
+      return { key: `d-${d.key}`, name: d.title, price: d.price, was: d.was, save: d.save, tag: d.badge, imgs: d.imgs, endsAt: d.endsAt, cut: false, open: order, order };
     }),
     ...cards.map((i) => ({
       key: i.key,
       name: i.name,
       price: i.price,
       was: i.was ?? "",
-      tag: i.off ? t("خصم {0}%", i.off) : i.badge,
+      save: "",
+      tag: !i.off || !i.save ? i.badge : i.off >= 10 ? t("خصم {0}%", i.off) : t("وفّر {0}", i.save),
       imgs: [{ src: i.img, w: i.imageSize[0], h: i.imageSize[1] }],
-      endsAt: 0,
+      endsAt: i.endsAt ?? 0,
       cut: i.cut,
       open: (img: Element | null) => openProduct(i.key, img),
       order: i.open ? () => orderNow(i.key) : null,
@@ -80,10 +70,10 @@ export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealV
               {c.tag && <span className="tk-tag">{c.tag}</span>}
               <h3>{c.name}</h3>
               <p>
-                <b>{c.price}</b>
-                {c.was && <s>{c.was}</s>}
+                <Price text={c.price} was={c.was} />
+                {c.save && <em>{t("وفّر {0}", c.save)}</em>}
               </p>
-              {c.endsAt > 0 && <Ends to={c.endsAt} />}
+              {c.endsAt > 0 && <Countdown to={c.endsAt} />}
               <button type="button" className="tk-go" onClick={(e) => (c.order ? c.order() : c.open(e.currentTarget.closest("li")!.querySelector("img")))}>
                 {c.order ? t("اطلب العرض") : t("التفاصيل")}
               </button>

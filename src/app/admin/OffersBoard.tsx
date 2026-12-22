@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { MAX_OFFERS, offerEndMs, type BundleContent, type Offer } from "@/lib/content";
+import { MAX_OFFERS, offerEndMs, oldPrice, percentOff, type BundleContent, type Offer } from "@/lib/content";
 import { updateBundle, updateOffers, type FormState } from "./actions";
+import { SHOP_TZ } from "@/lib/shoptime";
+import { leftText } from "./fmt";
 import { IcCheck, IcGift, IcPlus, IcTrash } from "./icons";
 
 type Status = "live" | "off" | "expired" | "draft";
@@ -20,10 +22,12 @@ const blank = (): Offer => ({
   active: false,
   theme: "standard",
   endsAt: "",
+  endsTime: "",
+  was: 0,
 });
 
-function statusOf(x: { active: boolean; title: string; price: number; endsAt: string }, now: number): Status {
-  if (x.endsAt && now >= offerEndMs(x.endsAt)) return "expired";
+function statusOf(x: { active: boolean; title: string; price: number; endsAt: string; endsTime: string }, now: number): Status {
+  if (now >= offerEndMs(x)) return "expired";
   if (!x.active) return "off";
   if (!x.title.trim() || x.price <= 0) return "draft";
   return "live";
@@ -31,15 +35,17 @@ function statusOf(x: { active: boolean; title: string; price: number; endsAt: st
 
 const STATUS_LABEL: Record<Status, string> = { live: "فعّال الآن", off: "متوقف", expired: "منتهي", draft: "ناقص" };
 
-function endText(endsAt: string, now: number): string {
+function endText(x: { endsAt: string; endsTime: string }, now: number): string {
+  const { endsAt, endsTime } = x;
   if (!endsAt) return "بدون تاريخ انتهاء";
   const [y, m, d] = endsAt.split("-");
-  const end = offerEndMs(endsAt);
-  if (now >= end) return `انتهى في ${d}/${m}/${y}`;
+  const end = offerEndMs(x);
+  const at = endsTime ? ` الساعة ${endsTime}` : "";
+  if (now >= end) return `انتهى في ${d}/${m}/${y}${at}`;
   const days = Math.ceil((end - now) / DAY);
-  if (days <= 1) return "ينتهي اليوم";
-  if (days === 2) return "ينتهي غداً";
-  return `باقي ${days} ${days <= 10 ? "أيام" : "يوماً"} · حتى ${d}/${m}`;
+  if (days <= 1) return endsTime ? `باقي ${leftText(end - now)}` : "ينتهي اليوم";
+  if (days === 2 && !endsTime) return "ينتهي غداً";
+  return `باقي ${days === 2 ? "يومان" : `${days} ${days <= 10 ? "أيام" : "يوماً"}`} · حتى ${d}/${m}${at}`;
 }
 
 const SALAD_IMG = "/product/cut-black-700.webp";
@@ -70,11 +76,13 @@ export function OffersBoard({
   initialOffers,
   initialBundle,
   unitPrice,
+  bundlePrice,
   serverNow,
 }: {
   initialOffers: Offer[];
   initialBundle: BundleContent;
   unitPrice: number;
+  bundlePrice: number;
   serverNow: number;
 }) {
   const [offers, setOffers] = useState<Offer[]>(initialOffers);
@@ -126,6 +134,8 @@ export function OffersBoard({
       fd.set("price", next.price ? String(next.price) : "");
       fd.set("badge", next.badge);
       fd.set("endsAt", next.endsAt);
+      fd.set("endsTime", next.endsTime);
+      fd.set("was", next.was ? String(next.was) : "");
       const r = await updateBundle({}, fd);
       say(r.errors ? { ok: false, message: Object.values(r.errors)[0] ?? r.message } : r.ok && okText ? { ok: true, message: okText } : r);
       if (r.ok) {
@@ -186,8 +196,9 @@ export function OffersBoard({
 
   const titleOf = (r: Row) => (r.kind === "bundle" ? bundle.title || "باقة المنشر + ماكنة السلطة" : r.o.title || `عرض ${r.index + 1} (بدون اسم)`);
   const priceOf = (r: Row) => (r.kind === "bundle" ? bundle.price : r.o.price);
+  const wasOf = (r: Row) => oldPrice(r.kind === "bundle" ? bundle.was : r.o.was, priceOf(r));
   const deliveryOf = (r: Row) => (r.kind === "bundle" ? bundle.includesDelivery : r.o.includesDelivery);
-  const endsOf = (r: Row) => (r.kind === "bundle" ? bundle.endsAt : r.o.endsAt);
+  const endsOf = (r: Row) => (r.kind === "bundle" ? bundle : r.o);
 
   return (
     <div className="ob">
@@ -327,6 +338,7 @@ export function OffersBoard({
                 </h3>
                 <div className="ob-meta">
                   <span className="ob-price">
+                    {wasOf(r) > 0 && <s>{wasOf(r)} ₪</s>}
                     {priceOf(r) > 0 ? `${priceOf(r)} ₪` : "بدون سعر"}
                     <small>{deliveryOf(r) ? "شامل التوصيل" : "+ التوصيل"}</small>
                   </span>
@@ -374,7 +386,7 @@ export function OffersBoard({
               )}
               {open && editing?.kind === "bundle" && (
                 <>
-                  <BundleFields draft={editing.draft} onChange={(d) => setEditing({ kind: "bundle", draft: d })} />
+                  <BundleFields draft={editing.draft} normalPrice={bundlePrice} onChange={(d) => setEditing({ kind: "bundle", draft: d })} />
                   <EditActions busy={busy} label="حفظ التعديلات" onCancel={() => setEditing(null)} onSave={() => saveBundle(editing.draft, () => setEditing(null), "تم حفظ التعديلات.")} />
                 </>
               )}
@@ -446,12 +458,9 @@ function OfferFields({ draft: o, unitPrice, onChange }: { draft: Offer; unitPric
             </label>
           </div>
         </div>
-        <label className="a-field">
-          <span className="a-label">ينتهي في (اختياري)</span>
-          <input type="date" value={o.endsAt} onChange={(e) => set({ endsAt: e.target.value })} dir="ltr" />
-          <span className="a-hint">يظهر عدّاد تنازلي، ويختفي العرض تلقائياً بعد هذا اليوم.</span>
-        </label>
+        <WasField price={o.price} was={o.was} hint={unitPrice * o.quantity} onChange={(was) => set({ was })} />
       </div>
+      <EndField endsAt={o.endsAt} endsTime={o.endsTime} onChange={set} />
       <div className="ob-toggles">
         <label className="switch">
           <input type="checkbox" checked={o.includesDelivery} onChange={(e) => set({ includesDelivery: e.target.checked })} />
@@ -473,7 +482,7 @@ function OfferFields({ draft: o, unitPrice, onChange }: { draft: Offer; unitPric
   );
 }
 
-function BundleFields({ draft: b, onChange }: { draft: BundleContent; onChange: (b: BundleContent) => void }) {
+function BundleFields({ draft: b, normalPrice, onChange }: { draft: BundleContent; /** the two products at their own prices */ normalPrice: number; onChange: (b: BundleContent) => void }) {
   const set = (p: Partial<BundleContent>) => onChange({ ...b, ...p });
   return (
     <div className="ob-form admin-form">
@@ -493,12 +502,9 @@ function BundleFields({ draft: b, onChange }: { draft: BundleContent; onChange: 
           <input value={b.badge} onChange={(e) => set({ badge: e.target.value })} dir="auto" maxLength={30} />
           <span className="a-hint">مثال: Black Friday. اتركه فارغاً لإخفائها.</span>
         </label>
-        <label className="a-field">
-          <span className="a-label">ينتهي في (اختياري)</span>
-          <input type="date" value={b.endsAt} onChange={(e) => set({ endsAt: e.target.value })} dir="ltr" />
-          <span className="a-hint">اتركه فارغاً ليبقى العرض بدون عدّاد.</span>
-        </label>
+        <WasField price={b.price} was={b.was} hint={normalPrice} onChange={(was) => set({ was })} />
       </div>
+      <EndField endsAt={b.endsAt} endsTime={b.endsTime} onChange={set} />
       <div className="ob-toggles">
         <label className="switch">
           <input type="checkbox" checked={b.includesDelivery} onChange={(e) => set({ includesDelivery: e.target.checked })} />
@@ -512,5 +518,74 @@ function BundleFields({ draft: b, onChange }: { draft: BundleContent; onChange: 
         </label>
       </div>
     </div>
+  );
+}
+
+const money = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\d.]/g, "")) || 0;
+
+/** The price before the offer: struck through on the store, with what the customer saves. */
+function WasField({ price, was, hint, onChange }: { price: number; was: number; hint: number; onChange: (n: number) => void }) {
+  const ok = oldPrice(was, price);
+  return (
+    <label className="a-field">
+      <span className="a-label">السعر قبل العرض، يظهر مشطوباً (اختياري)</span>
+      <input inputMode="decimal" value={was || ""} placeholder={hint > price ? String(hint) : "0"} onChange={(e) => onChange(money(e.target.value))} />
+      <span className="a-hint">
+        {ok ? (
+          <>
+            يراه الزبون هكذا: <s>{ok} ₪</s> <b>{price} ₪</b>، يوفّر {Math.round((ok - price) * 100) / 100} ₪ ({percentOff(ok, price)}%)
+          </>
+        ) : was && price ? (
+          "اكتب رقماً أعلى من سعر العرض ليظهر مشطوباً."
+        ) : hint > price && price > 0 ? (
+          `بدون العرض يدفع الزبون ${hint} ₪. اكتبه هنا ليظهر مشطوباً.`
+        ) : (
+          "اتركه فارغاً لإخفائه."
+        )}
+      </span>
+    </label>
+  );
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** When the offer ends: one tap for the usual lengths, or any day and hour. */
+function EndField({ endsAt, endsTime, onChange }: { endsAt: string; endsTime: string; onChange: (p: { endsAt: string; endsTime: string }) => void }) {
+  const soon = (hours: number) => {
+    const p = new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(Date.now() + hours * 3_600_000));
+    const v = (k: string) => pad(Number(p.find((x) => x.type === k)?.value));
+    onChange({ endsAt: `${p.find((x) => x.type === "year")?.value}-${v("month")}-${v("day")}`, endsTime: `${v("hour")}:${v("minute")}` });
+  };
+  return (
+    <fieldset className="a-field ob-endf">
+      <legend className="a-label">متى ينتهي العرض؟</legend>
+      <div className="ob-quick">
+        {(
+          [
+            [24, "يوم"],
+            [72, "3 أيام"],
+            [168, "أسبوع"],
+          ] as const
+        ).map(([h, label]) => (
+          <button key={h} type="button" onClick={() => soon(h)}>
+            {label}
+          </button>
+        ))}
+        <button type="button" aria-pressed={!endsAt} onClick={() => onChange({ endsAt: "", endsTime: "" })}>
+          بدون نهاية
+        </button>
+      </div>
+      <div className="ob-when">
+        <label>
+          <span>اليوم</span>
+          <input type="date" value={endsAt} onChange={(e) => onChange({ endsAt: e.target.value, endsTime: e.target.value ? endsTime : "" })} dir="ltr" />
+        </label>
+        <label>
+          <span>الساعة</span>
+          <input type="time" value={endsTime} disabled={!endsAt} onChange={(e) => onChange({ endsAt, endsTime: e.target.value })} dir="ltr" />
+        </label>
+      </div>
+      <span className="a-hint">{endsAt ? "يرى الزبون عدّاداً ينزل بالثواني، ويختفي العرض وحده عند انتهاء الوقت." : "العرض يبقى حتى توقفه أنت، وبدون عدّاد."}</span>
+    </fieldset>
   );
 }

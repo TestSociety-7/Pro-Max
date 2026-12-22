@@ -16,6 +16,7 @@ import { ConfirmDelete } from "../../../ConfirmDelete";
 import { ContactLink, SendDetails } from "../../../ContactLink";
 import { WaMarkBar } from "../../../WaMarkBar";
 import { WaNotice } from "../../../WaTeams";
+import { OrderNote } from "../../../OrderNote";
 import { IcArrow, IcPhone } from "../../../icons";
 import { fmtDate } from "../../../fmt";
 
@@ -79,6 +80,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <WaMarkBar id={o.id} name={o.customerName} mark={o.waReceived} />
         <WaNotice />
       </div>
+      <OrderNote id={o.id} note={o.adminNote} />
 
       <div className="detail-grid">
         <section className="card">
@@ -257,9 +259,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               </Field>
               <Field name="customerMessage" label="رسالة للزبون (اختياري)" hint="تظهر للزبون في صفحة تتبّع الطلب مع الإشعار.">
                 <input {...f("customerMessage")} dir="auto" maxLength={400} placeholder="مثال: سيصلك الطلب غداً صباحاً" />
-              </Field>
-              <Field name="adminNote" label="ملاحظة داخلية" hint="تظهر للفريق فقط، ولا يراها العميل.">
-                <textarea {...f("adminNote")} rows={3} defaultValue={o.adminNote} maxLength={1000} dir="auto" />
               </Field>
             </AdminForm>
             <p className="a-hint">آخر تحديث: {fmtDate(o.statusUpdatedAt, true)}</p>

@@ -7,7 +7,7 @@ import { vapidPublicKey } from "@/lib/push";
 import { TrackLive } from "./TrackLive";
 import { InstallCard, NotifyConsent } from "../../CustomerApp";
 import { OrderStage } from "../../OrderStage";
-import { LangSwitch } from "../../lang";
+import { SubPage } from "../../StoreTop";
 import { getI18n } from "@/lib/i18n/server";
 import { orderPics } from "@/lib/stock";
 
@@ -23,13 +23,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   const o = await orderByToken(token).catch(() => null);
   if (!o) {
     return (
-      <main className="track-page">
-        <div className="track-top">
-        <a href="/" className="track-brand">
-          <span className="track-logo">PRO MAX</span>
-        </a>
-        <LangSwitch />
-        </div>
+      <SubPage on="track">
         <section className="track-card">
           <h1>{t("لم نجد هذا الطلب")}</h1>
           <p className="track-muted">{t("الرابط غير صحيح أو انتهت صلاحيته. يمكنك البحث برقم الهاتف الذي طلبت به.")}</p>
@@ -37,7 +31,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
             {t("البحث عن طلبي")}
           </a>
         </section>
-      </main>
+      </SubPage>
     );
   }
   const [events, version, key, short, pics] = await Promise.all([
@@ -52,13 +46,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   const updates = [...events].reverse();
 
   return (
-    <main className="track-page">
-      <div className="track-top">
-      <a href="/" className="track-brand" aria-label={t("العودة للمتجر")}>
-        <span className="track-logo">PRO MAX</span>
-      </a>
-      <LangSwitch />
-      </div>
+    <SubPage on="track">
 
       <section className={`track-card track-hero st-${o.status}`}>
         <OrderStage pics={pics} size="lg" live={!["delivered", "cancelled", "failed"].includes(o.status)} />
@@ -136,7 +124,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
           <dt>{t("الكمية")}</dt>
           <dd>{o.quantity}</dd>
           <dt>{t("العنوان")}</dt>
-          <dd dir="auto">{[o.area, o.address].filter(Boolean).join(" · ")}</dd>
+          <dd dir="auto">{[...o.area.split(" · ").map((x) => t(x)), o.address].filter(Boolean).join(" · ")}</dd>
           <dt>{t("الدفع")}</dt>
           <dd>{t("نقداً عند الاستلام")}</dd>
           <dt>{t("المبلغ")}</dt>
@@ -163,6 +151,6 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
       <a href="/" className="btn btn-ghost track-back">
         {t("العودة للمتجر")}
       </a>
-    </main>
+    </SubPage>
   );
 }

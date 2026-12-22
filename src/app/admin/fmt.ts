@@ -38,3 +38,16 @@ export function keepFromIso(days: number, now = new Date()) {
   const utc = new Date(new Date(guess).toLocaleString("en-US", { timeZone: "UTC" }));
   return new Date(guess - (local.getTime() - utc.getTime())).toISOString();
 }
+
+/** «3 أيام و 4 ساعات»: how long is left, in the two biggest units. */
+export function leftText(ms: number): string {
+  const min = Math.max(1, Math.ceil(ms / 60_000));
+  const d = Math.floor(min / 1440);
+  const h = Math.floor(min / 60) % 24;
+  const say = (n: number, one: string, two: string, few: string, many: string) => (n === 1 ? one : n === 2 ? two : `${n} ${n <= 10 ? few : many}`);
+  const days = say(d, "يوم", "يومان", "أيام", "يوماً");
+  const hours = say(h, "ساعة", "ساعتان", "ساعات", "ساعة");
+  if (d) return h ? `${days} و${/^\d/.test(hours) ? " " : ""}${hours}` : days;
+  if (h) return hours;
+  return say(min, "دقيقة", "دقيقتان", "دقائق", "دقيقة");
+}

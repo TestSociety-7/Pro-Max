@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IcBell, IcBox, IcChart, IcGear, IcGift, IcGrid, IcOrders, IcStore, IcTruck, IcUsers, IcKey } from "./icons";
+import { IcBell, IcBox, IcChart, IcGear, IcGift, IcGrid, IcOrders, IcStore, IcSun, IcTruck, IcUsers, IcKey } from "./icons";
 
-export type NavKey = "orders" | "driver" | "warehouse" | "delivery" | "customers" | "product" | "offers" | "accounts" | "reports" | "notify" | "settings" | "more";
+export type NavKey = "today" | "orders" | "driver" | "warehouse" | "delivery" | "customers" | "product" | "offers" | "accounts" | "reports" | "notify" | "settings" | "more";
 
 const ALL: Record<NavKey, { href: string; label: string; Icon: () => React.JSX.Element; match: (p: string) => boolean }> = {
-  orders: { href: "/admin", label: "الطلبات", Icon: IcOrders, match: (p) => p === "/admin" || p.startsWith("/admin/orders") },
+  today: { href: "/admin/today", label: "اليوم", Icon: IcSun, match: (p) => p.startsWith("/admin/today") },
+  orders: { href: "/admin", label: "الطلبات", Icon: IcOrders, match: (p) => p === "/admin" || p.startsWith("/admin/orders") || p.startsWith("/admin/next") },
   driver: { href: "/admin/driver", label: "توصيلاتي", Icon: IcTruck, match: (p) => p.startsWith("/admin/driver") },
   warehouse: { href: "/admin/warehouse", label: "المخزن", Icon: IcBox, match: (p) => p.startsWith("/admin/warehouse") },
   delivery: { href: "/admin/delivery", label: "التوصيل", Icon: IcTruck, match: (p) => p.startsWith("/admin/delivery") },

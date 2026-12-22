@@ -38,8 +38,8 @@ export const EMPLOYEE_PERMS = [
   { key: "customers.remind", label: "إرسال تذكير للزبون" },
   { key: "customers.contact", label: "مراسلة الزبون بخصوص المنتجات" },
 ] as const;
-/** Switched on for a new employee (person 2026-12-22: orders with call and WhatsApp). */
-export const EMPLOYEE_DEFAULT_PERMS = ["orders.view", "customers.call", "customers.whatsapp"] as const;
+/** Switched on for a new employee (person 2026-12-22: orders with search, call and WhatsApp). */
+export const EMPLOYEE_DEFAULT_PERMS = ["orders.view", "orders.search", "customers.call", "customers.whatsapp"] as const;
 export type EmployeePerm = (typeof EMPLOYEE_PERMS)[number]["key"];
 
 /** Things only the owner and the developer can do. */
@@ -96,6 +96,7 @@ export function homeFor(role: Role): string {
   if (role === "driver") return "/admin/driver";
   if (role === "supplier") return "/admin/warehouse";
   if (role === "delivery") return "/admin/delivery";
+  if (role === "owner") return "/admin/today";
   return "/admin";
 }
 

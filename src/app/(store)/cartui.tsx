@@ -5,8 +5,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cartTotals } from "@/lib/cart";
-import { ADDED, OPEN_CART, addToCart, openCart, removeLine, setLine, useCart } from "./cart";
-import { chooseItem } from "./shop";
+import { ADDED, OPEN_CART, addToCart, openCart, removeLine, setLine, useCart, useKeepSaved } from "./cart";
+import { chooseItem, openProduct, VIEW_EVENT } from "./open";
 import { openCheckout } from "./checkout";
 import { t, locale, pieces } from "./lang";
 
@@ -15,6 +15,9 @@ export type CartProduct = {
   img: string;
   cut: boolean;
   priceCents: number;
+  /** price before the discount ("" and 0 = none) */
+  was: string;
+  wasCents: number;
   incl: boolean;
   inclAll: boolean;
   max: number;
@@ -50,7 +53,9 @@ export function useCartLines(info: CartInfo) {
     info.zoneFeeCents,
     info.freeFromCents,
   );
-  return { list, lines, totals };
+  // what the discounts of these products save (old price minus today's)
+  const offCents = lines.reduce((n, l) => n + (l.p.wasCents ? l.p.wasCents - l.p.priceCents : 0) * l.e.q, 0);
+  return { list, lines, totals, offCents };
 }
 
 export function CartIcon({ size = 22 }: { size?: number }) {
@@ -120,7 +125,14 @@ export function CartLayer({ info }: { info: CartInfo }) {
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<{ name: string; img: string; n: number } | null>(null);
   const toastTimer = useRef<number>(0);
-  const { lines, totals } = useCartLines(info);
+  const { lines, totals, offCents } = useCartLines(info);
+  useKeepSaved();
+  const [atHome, setAtHome] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => setAtHome((e as CustomEvent).detail === "home");
+    window.addEventListener(VIEW_EVENT, on);
+    return () => window.removeEventListener(VIEW_EVENT, on);
+  }, []);
   const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -163,12 +175,31 @@ export function CartLayer({ info }: { info: CartInfo }) {
   };
   const shop = () => {
     setOpen(false);
-    window.dispatchEvent(new CustomEvent("promax:open-product", { detail: "home" }));
+    openProduct("home");
   };
 
   return (
     <>
-      {toast && (
+      {/* on the home page the card and this bar already show what was added */}
+      {atHome && lines.length > 0 && (
+        <div className="cart-bar" role="region" aria-label={t("سلتي")}>
+          <button type="button" className="cb-open" onClick={openCart} aria-label={t("عرض السلة")}>
+            <span className="cb-pics" aria-hidden>
+              {lines.slice(-3).map(({ e, p }) => (
+                <img key={`${e.k}:${e.c}`} src={p.img} alt="" className={p.cut ? "is-cut" : ""} />
+              ))}
+            </span>
+            <span className="cb-text">
+              <small>{pieces(totals.units)}</small>
+              <b key={totals.totalCents}>{money(totals.totalCents, info.currency)}</b>
+            </span>
+          </button>
+          <button type="button" className="btn btn-primary cb-go" onClick={checkout}>
+            {t("إتمام الطلب")}
+          </button>
+        </div>
+      )}
+      {toast && !atHome && (
         <div className="cart-toast" role="status" key={toast.n}>
           <span className="ct-pic">
             <img src={toast.img} alt="" />
@@ -237,7 +268,10 @@ export function CartLayer({ info }: { info: CartInfo }) {
                               +
                             </button>
                           </div>
-                          <span className="cs-price">{money(p.priceCents * e.q, info.currency)}</span>
+                          <span className="cs-price">
+                            {p.wasCents > 0 && <s>{money(p.wasCents * e.q, info.currency)}</s>}
+                            {money(p.priceCents * e.q, info.currency)}
+                          </span>
                         </div>
                       </div>
                       <button type="button" className="cs-remove" onClick={() => removeLine(i)} aria-label={t("حذف {0}", p.name)}>
@@ -253,6 +287,12 @@ export function CartLayer({ info }: { info: CartInfo }) {
                     <span>{t("المنتجات")}</span>
                     <span>{money(totals.fullCents, info.currency)}</span>
                   </div>
+                  {offCents > 0 && (
+                    <div className="cs-save">
+                      <span>{t("وفّرت من الخصومات")}</span>
+                      <span>{money(offCents, info.currency)}</span>
+                    </div>
+                  )}
                   {totals.savedCents > 0 && (
                     <div className="cs-save">
                       <span>{t("توفير: توصيل واحد لكل الطلب")}</span>

@@ -8,8 +8,8 @@ export async function GET(req: Request) {
   // the order tracking page asks for its own start page, so the home-screen icon opens that order
   const start = new URL(req.url).searchParams.get("start") ?? "";
   const startUrl = /^\/track\/[A-Za-z0-9_-]{32}$/.test(start) ? start : "/";
-  const { lang, dir } = await getI18n();
-  let name = "Pro Max";
+  const { t, lang, dir } = await getI18n();
+  let name = "برو ماكس";
   try {
     name = (await getSettings()).storeName || name;
   } catch {
@@ -17,8 +17,8 @@ export async function GET(req: Request) {
   }
   return manifestResponse({
     id: "/",
-    name,
-    short_name: name.slice(0, 12),
+    name: t(name),
+    short_name: t(name).slice(0, 12),
     lang,
     dir,
     start_url: startUrl,

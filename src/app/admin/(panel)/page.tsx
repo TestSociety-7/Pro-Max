@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ordersVisibleSince, seesSales } from "@/lib/roles";
 import { can, greetName, requirePerm } from "@/lib/auth";
 import { listStaff } from "@/lib/ops";
-import { IcPlus, IcTrash } from "../icons";
+import { canConfirm } from "@/lib/queue";
+import { IcPhone, IcPlus, IcTrash } from "../icons";
 import { countOrdersBefore, countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats, waMarkCounts } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import { BULK_SHIP_FROM, ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, orderWhatsappText } from "@/lib/content";
@@ -155,6 +156,19 @@ export default async function OrdersPage({
           </Link>
         )}
       </div>
+
+      {canConfirm(me) && newCount > 0 && (
+        <Link href="/admin/next" className="cq-door">
+          <span className="td-ic">
+            <IcPhone />
+          </span>
+          <span className="td-t">
+            <b>دورك الآن</b>
+            <small>أكّد الطلبات الجديدة واحداً بعد واحد</small>
+          </span>
+          <span className="td-go">ابدأ · {newCount}</span>
+        </Link>
+      )}
 
       {manager && orderingClosed && (
         <Link href="/admin/product" className="nudge">

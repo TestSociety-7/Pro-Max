@@ -3,7 +3,9 @@
 // The big banner (person 2026-12-22: no 3D): every product as a full photo with a few words, so
 // whatever the admin uploads is ready for it. Swipes by hand; moves by itself until it is touched.
 import { useEffect, useRef, useState } from "react";
-import { openProduct, orderNow, type CatalogItem } from "./catalog";
+import { orderNow, type CatalogItem } from "./catalog";
+import { openProduct } from "./open";
+import { Price } from "./Price";
 import { HelloName } from "./CustomerApp";
 import { t } from "./lang";
 
@@ -72,8 +74,7 @@ export function Banner({ items }: { items: CatalogItem[] }) {
               {i === 0 ? <h1>{it.phrase}</h1> : <h2>{it.phrase}</h2>}
               <p>
                 {it.phrase !== it.name && <span>{it.name}</span>}
-                {it.price && <b>{it.price}</b>}
-                {it.price && it.was && <s>{it.was}</s>}
+                {it.price && <Price text={it.price} was={it.was} />}
               </p>
               <div className="bn-act">
                 {it.open && (

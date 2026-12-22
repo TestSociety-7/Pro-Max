@@ -12,8 +12,8 @@ export type OfferView = {
   theme: "standard" | "blackfriday";
   /** epoch ms when the offer ends, 0 = no end */
   endsAt: number;
-  /** what the same items cost without the offer (units + cheapest delivery), for the strike-through */
-  normalCents: number;
+  /** old price typed by the admin, struck through; 0 = not shown */
+  wasCents: number;
 };
 
 export const OFFER_EVENT = "promax:offer";
@@ -40,6 +40,7 @@ export function money(cents: number, currency: string) {
 export type BundleView = {
   title: string;
   priceCents: number;
+  wasCents: number;
   includesDelivery: boolean;
   badge: string;
   endsAt: number;

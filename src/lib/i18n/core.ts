@@ -57,15 +57,21 @@ function look(d: Record<string, string>, s: string): string {
   return s;
 }
 
+/** The store's name in the customer's language, also inside product names (person 2026-12-22). Shown text only: saved orders and the WhatsApp message keep the names as typed. */
+const BRAND = "برو ماكس";
+const brand = (d: Dict, s: string) => (/pro ?max/i.test(s) ? s.replace(/\b(?:Pro ?Max|PRO ?MAX)\b/g, () => (d ? (d[BRAND] ?? BRAND) : BRAND)) : s);
+
 export function translate(d: Dict, s: string, args: unknown[] = []): string {
+  return brand(d, words(d, s, args));
+}
+function words(d: Dict, s: string, args: unknown[]): string {
   if (!d) return args.length ? fill(s, args) : s;
   return args.length ? fill(Object.hasOwn(d, s) ? d[s] : s, args.map((a) => (typeof a === "string" ? look(d, a) : a))) : look(d, s);
 }
 
 /** Every text inside an object (product cards, offers…), translated; ids and addresses have no Arabic in them. */
 export function translateDeep<T>(d: Dict, v: T): T {
-  if (!d) return v;
-  if (typeof v === "string") return look(d, v) as T;
+  if (typeof v === "string") return translate(d, v) as T;
   if (Array.isArray(v)) return v.map((x) => translateDeep(d, x)) as T;
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, translateDeep(d, x)])) as T;
   return v;

@@ -6,9 +6,9 @@ import { cartTotals, parseCartEntries } from "@/lib/cart";
 import {
   bundleLive, customOrderable, customSubtotalCents, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers,
   orderingOpen, rackOrderable, rackSubtotalCents, storefrontCheckoutSettings, toCents, whatsappOrderLines, zoneFee,
-  type CustomProduct, type RackContent, type StoreSettings,
+  type CustomProduct, type ProductContent, type RackContent, type StoreSettings,
 } from "@/lib/content";
-import { createOrder, getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings, type CartLine } from "@/lib/db";
+import { createOrder, getBundle, getOffers, getSettings, getStoreProducts, type CartLine } from "@/lib/db";
 import { getI18n } from "@/lib/i18n/server";
 import { ipKey } from "@/lib/ip";
 import { rateLimited } from "@/lib/ops";
@@ -159,15 +159,14 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
     quantity: Number(normalizeDigits(values.quantity)),
   };
 
-  let product, settings, offers, rack, bundle, extras;
+  let store, settings, offers, bundle;
   try {
-    [product, settings, offers, rack, bundle, extras] = await Promise.all([
-      getProduct(), getSettings().then(storefrontCheckoutSettings), getOffers(), getRack(), getBundle(), getCustomProducts(),
-    ]);
+    [store, settings, offers, bundle] = await Promise.all([getStoreProducts(10 * 60_000), getSettings().then(storefrontCheckoutSettings), getOffers(), getBundle()]);
   } catch (err) {
     console.error("placeOrder: load failed", err);
     return fail(DOWN, values);
   }
+  const { product, rack, extras } = store;
   const ctx: Ctx = { input, values, idempotencyKey, settings };
   const item = str(fd, "item");
 
@@ -269,7 +268,7 @@ async function placeSingleOrder(
 }
 
 /** «سلتي»: several products in one order, delivery charged once (person 2026-12-06). */
-async function placeCartOrder(ctx: Ctx, cart: string, product: Awaited<ReturnType<typeof getProduct>>, rack: RackContent, extras: CustomProduct[]): Promise<OrderState> {
+async function placeCartOrder(ctx: Ctx, cart: string, product: ProductContent, rack: RackContent, extras: CustomProduct[]): Promise<OrderState> {
   const { input, values, settings } = ctx;
   const entries = parseCartEntries(cart);
   if (!entries) return fail("السلة فارغة أو غير صالحة. أضف المنتجات من جديد.", values);

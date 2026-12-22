@@ -157,7 +157,7 @@ export function InstallCard({ compact = false, home = false, prompt = false }: {
         <img src="/icon-192.png" alt="" width={44} height={44} />
       </span>
       <div className="ic-text">
-        <strong>{home || prompt ? t("ثبّت برو ماكس على هاتفك") : t("ثبّت Pro Max كتطبيق")}</strong>
+        <strong>{home || prompt ? t("ثبّت برو ماكس على هاتفك") : t("ثبّت برو ماكس كتطبيق")}</strong>
         <span>{home || prompt ? t("أضفه إلى الشاشة الرئيسية لتفتحه بسرعة وتتابع طلبك.") : t("افتح طلباتك بلمسة، وتصلك إشعارات طلبك على الهاتف.")}</span>
       </div>
       <div className="ic-actions">

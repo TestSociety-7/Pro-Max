@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { actorOf, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
-import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings, listOrders, setWaReceived } from "@/lib/db";
+import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings, listOrders, setCallResult, setWaReceived } from "@/lib/db";
 import {
   acceptAssignment,
   addOrderEvent,
@@ -19,19 +19,21 @@ import {
   listStaff,
   MAIN_USERNAME,
   rateLimited,
+  setAdminNote,
   setDeliveryNote,
   updateCustomerInfo,
   updateOrderItems,
   updateStaff,
   USERNAME_RE,
 } from "@/lib/ops";
+import { canConfirm } from "@/lib/queue";
 import { assignDelivery, changeStatus, markReady, messageCustomer, pushNote } from "@/lib/orderflow";
 import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, isWaMark, toCents } from "@/lib/content";
 import { cleanPhone } from "@/lib/validation";
 import { EMPLOYEE_DEFAULT_PERMS, EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, ordersVisibleSince, type Role } from "@/lib/roles";
 import { deleteUserSessions } from "@/lib/db";
 import type { FormState } from "./actions";
-import { isKeepDays, keepFromIso } from "./fmt";
+import { isKeepDays, keepFromIso, leftText } from "./fmt";
 
 const s = (fd: FormData, k: string, max = 2000) => {
   const v = fd.get(k);
@@ -63,6 +65,53 @@ export async function driverPulse(): Promise<string> {
   if (me.role === "delivery") return pulseFingerprint({ companyId: me.id });
   if (me.role === "supplier") return pulseFingerprint({ warehouse: true });
   return "";
+}
+
+/* ----------------------------- «دورك الآن» ------------------------------ */
+
+const CALL_AGAIN = [30, 60, 180]; // minutes
+
+/**
+ * The result of a call to confirm a new order. «أكّد» is the only status an employee can set, and
+ * only on a new order; the other two just say when to call again (person 2026-12-22).
+ */
+export async function callResult(id: number, result: "confirm" | "no_answer" | "later", minutes = 30): Promise<{ ok: boolean; message: string }> {
+  const me = await requireStaff();
+  if (!canConfirm(me)) return { ok: false, message: "هذا الحساب لا يؤكّد الطلبات." };
+  const o = await getOrder(Number.isInteger(id) ? id : 0);
+  const since = ordersVisibleSince(me.role);
+  if (!o || (since && o.createdAt < since)) return { ok: false, message: "هذا الطلب لم يعد في القائمة." };
+  if (o.status !== "new") return { ok: true, message: `الطلب صار «${STATUS_LABEL[o.status]}» قبل قليل.` };
+  const actor = await actorOf(me);
+  if (result === "confirm") {
+    const { phones } = await changeStatus(o, "confirmed", actor);
+    refresh(o.id);
+    return { ok: true, message: `تأكّد طلب ${o.customerName}. ${pushNote(phones)}` };
+  }
+  if (result !== "no_answer" && result !== "later") return { ok: false, message: "إجراء غير صالح." };
+  const wait = result === "no_answer" ? 30 : CALL_AGAIN.includes(minutes) ? minutes : 60;
+  await setCallResult(o.id, result, new Date(Date.now() + wait * 60_000).toISOString());
+  const text = `${result === "no_answer" ? "لم يرد الزبون" : "تأجّل الاتصال"}، يعود بعد ${leftText(wait * 60_000)}`;
+  await addOrderEvent(o.id, { kind: "note", actor, detail: text });
+  await audit(actor, "order.call", o.ref, text);
+  refresh(o.id);
+  return { ok: true, message: `${text}.` };
+}
+
+/** The team's own note on an order; the customer never sees it. */
+export async function saveOrderNote(id: number, note: string): Promise<{ ok: boolean; message: string }> {
+  const me = await requirePerm("orders.view");
+  const o = await getOrder(Number.isInteger(id) ? id : 0);
+  const since = ordersVisibleSince(me.role);
+  if (!o || typeof note !== "string" || (since && o.createdAt < since)) return { ok: false, message: "هذا الطلب لم يعد موجوداً." };
+  const text = note.trim().slice(0, 1000);
+  if (text === o.adminNote) return { ok: true, message: "الملاحظة محفوظة." };
+  await setAdminNote(o.id, text);
+  const actor = await actorOf(me);
+  await addOrderEvent(o.id, { kind: "note", actor, detail: text ? `ملاحظة داخلية: ${text}` : "مُسحت الملاحظة الداخلية" });
+  await audit(actor, "order.note", o.ref, text.slice(0, 200));
+  refresh(o.id);
+  return { ok: true, message: text ? "حُفظت الملاحظة، ويراها الفريق فقط." : "مُسحت الملاحظة." };
 }
 
 /* ------------------------------ warehouse ------------------------------- */

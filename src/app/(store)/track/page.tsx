@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LookupForm, SavedOrders } from "./TrackLookup";
 import { InstallCard } from "../CustomerApp";
-import { LangSwitch } from "../lang";
+import { SubPage } from "../StoreTop";
 import { getI18n } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,13 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TrackLookupPage() {
   const { t } = await getI18n();
   return (
-    <main className="track-page">
-      <div className="track-top">
-      <a href="/" className="track-brand" aria-label={t("العودة للمتجر")}>
-        <span className="track-logo">PRO MAX</span>
-      </a>
-      <LangSwitch />
-      </div>
+    <SubPage on="track">
       <SavedOrders />
       <section className="track-card">
         <p className="track-eyebrow">{t("بدون حساب وبدون كلمة مرور")}</p>
@@ -29,6 +23,6 @@ export default async function TrackLookupPage() {
       <a href="/" className="btn btn-ghost track-back">
         {t("العودة للمتجر")}
       </a>
-    </main>
+    </SubPage>
   );
 }

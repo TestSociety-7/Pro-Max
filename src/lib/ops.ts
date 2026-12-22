@@ -2,6 +2,7 @@ import { SHOP_TZ } from "@/lib/shoptime";
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { db, getOrder, makeShortCode, type Order } from "./db";
+import { normalizeDigits } from "./validation";
 import type { OrderStatus } from "./content";
 import { isRole, type Role } from "./roles";
 
@@ -344,9 +345,8 @@ export async function orderByToken(token: string): Promise<Order | null> {
   return rows.length ? getOrder(Number(rows[0].id)) : null;
 }
 
-const digits = (p: string) => p.replace(/\D/g, "").replace(/^(972|970)/, "0").replace(/^0+/, "");
+const digits = (p: string) => normalizeDigits(p).replace(/\D/g, "").replace(/^(00)?(972|970)/, "0").replace(/^0+/, "");
 
-/** Phone only (the person's choice, 2026-12-06) → every order placed with that phone, newest first. */
 /** First name on the newest order with this phone (to greet the customer on this phone). */
 export async function nameForPhone(phone: string): Promise<string> {
   const want = digits(phone);
@@ -356,6 +356,7 @@ export async function nameForPhone(phone: string): Promise<string> {
   return r ? String(r.customer_name ?? "").trim().split(/\s+/)[0].slice(0, 40) : "";
 }
 
+/** Phone only (the person's choice, 2026-12-06) → every order placed with that phone, newest first. */
 export async function tokensForPhone(phone: string): Promise<{ t: string; ref: string }[]> {
   const want = digits(phone);
   if (want.length < 8) return [];
@@ -577,6 +578,15 @@ export async function listSiteMessages(limit = 30): Promise<SiteMessageStat[]> {
 }
 
 /** A phone opened the store as an installed app (from the home-screen icon). Counted once per phone. */
+/** The cart and favourites kept for one customer's phone. */
+export async function getSaved(id: string): Promise<string> {
+  const [r] = await (await db()).query(`SELECT data FROM saved_carts WHERE id = ?`, [id]);
+  return r ? String(r.data) : "";
+}
+export async function putSaved(id: string, data: string) {
+  await (await db()).query(`INSERT INTO saved_carts (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`, [id, data, new Date().toISOString()]);
+}
+
 export async function recordAppInstall(device: string, platform: "ios" | "android" | "other") {
   await (await db()).query("INSERT INTO app_installs (device, platform, created_at) VALUES (?, ?, ?) ON CONFLICT (device) DO NOTHING", [device, platform, new Date().toISOString()]);
 }

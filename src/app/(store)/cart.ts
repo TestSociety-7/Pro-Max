@@ -10,6 +10,7 @@ const CHANGE = "promax:cart";
 const FAV_CHANGE = "promax:favs";
 export const OPEN_CART = "promax:open-cart";
 export const ADDED = "promax:added";
+const SYNCED = "pm_saved";
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -64,6 +65,15 @@ export function removeLine(index: number) {
   save(list);
 }
 
+/** One more or one less of a product, from its card on the home page (its last line when it has two colours). */
+export function stepCart(k: string, d: 1 | -1, max: number) {
+  const list = cartEntries();
+  const i = list.findLastIndex((e) => e.k === k);
+  if (i < 0) return;
+  if (list[i].q + d < 1) removeLine(i);
+  else setLine(i, { q: Math.min(max, list[i].q + d) });
+}
+
 export function clearCart() {
   save([]);
 }
@@ -105,4 +115,52 @@ export function useFavs(): [string[], (k: string) => void] {
     window.dispatchEvent(new Event(FAV_CHANGE));
   };
   return [favs, toggle];
+}
+
+/**
+ * The cart and the favourites are also kept by the store for this phone (person 2026-12-22): browsers
+ * clear what a site keeps on the phone after some days, and then they come back from here.
+ */
+export function useKeepSaved() {
+  useEffect(() => {
+    let timer = 0;
+    let dirty = false;
+    const send = () => {
+      if (!dirty) return;
+      dirty = false;
+      clearTimeout(timer);
+      fetch("/api/saved", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ cart: cartEntries(), favs: read<string[]>(FAV_KEY, []) }) }).catch(() => {});
+    };
+    const later = () => {
+      dirty = true;
+      clearTimeout(timer);
+      timer = window.setTimeout(send, 1500);
+    };
+    const start = async () => {
+      try {
+        if (localStorage.getItem(SYNCED)) return;
+        const r = await fetch("/api/saved", { cache: "no-store" });
+        if (!r.ok) return;
+        const d = (await r.json()) as { cart?: CartEntry[]; favs?: string[] };
+        // only what this phone no longer has: a cart the customer emptied stays empty
+        for (const [key, v, ev] of [[CART_KEY, d.cart, CHANGE], [FAV_KEY, d.favs, FAV_CHANGE]] as const) {
+          if (localStorage.getItem(key) !== null || !v?.length) continue;
+          localStorage.setItem(key, JSON.stringify(v));
+          window.dispatchEvent(new Event(ev));
+        }
+        localStorage.setItem(SYNCED, "1");
+        if (cartEntries().length || read<string[]>(FAV_KEY, []).length) later();
+      } catch {}
+    };
+    start();
+    window.addEventListener(CHANGE, later);
+    window.addEventListener(FAV_CHANGE, later);
+    window.addEventListener("pagehide", send);
+    return () => {
+      send();
+      window.removeEventListener(CHANGE, later);
+      window.removeEventListener(FAV_CHANGE, later);
+      window.removeEventListener("pagehide", send);
+    };
+  }, []);
 }

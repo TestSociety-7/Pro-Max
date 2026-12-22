@@ -3,6 +3,7 @@ import { countAdminSessions, getSettings } from "@/lib/db";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "@/app/admin/AdminForm";
 import { logoutEverywhere, updateSettings } from "@/app/admin/actions";
+import { SettingsTabs } from "@/app/admin/SettingsTabs";
 import { TestPush } from "@/app/admin/TestPush";
 
 export default async function SettingsPage() {
@@ -18,7 +19,16 @@ export default async function SettingsPage() {
         تظهر هذه البيانات في كل أنحاء المتجر: أعلى الصفحة وقسم التوصيل والدعم ونموذج الطلب. الحفظ يحدّث المتجر فوراً.
       </p>
 
-      <AdminForm action={updateSettings} submitLabel="حفظ الإعدادات" className="admin-form wide">
+      <AdminForm action={updateSettings} submitLabel="حفظ الإعدادات" className="admin-form wide set-form">
+        <SettingsTabs
+          names={[
+            { title: "المتجر", line: "الاسم والإعلان واللون" },
+            { title: "التواصل", line: "الهاتف وواتساب الطلبات" },
+            { title: "السعر الظاهر", line: "فوق صفحة قطاعة السلطات" },
+            { title: "التوصيل", line: "المناطق والمدة والعملة" },
+            { title: "السياسات", line: "الكفالة والإرجاع والخصوصية" },
+          ]}
+        >
         <fieldset className="card">
           <legend>هوية المتجر</legend>
           <div className="grid-2">
@@ -111,6 +121,7 @@ export default async function SettingsPage() {
             <textarea {...f("returnsPolicy")} rows={3} defaultValue={s.returnsPolicy} dir="auto" />
           </Field>
         </fieldset>
+        </SettingsTabs>
       </AdminForm>
 
       <section className="card security-card">

@@ -3,23 +3,11 @@
 import { copyText } from "@/lib/copy";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { onOpenProduct } from "./catalog";
 import { closeCheckout, openCheckout } from "./checkout";
 import { StickyOrder } from "./client";
 import { t, flow } from "./lang";
+import { chooseItem, onOpenProduct, VIEW_EVENT } from "./open";
 import { ProductPage, type ProductView } from "./product";
-
-/** Tells the app bar which page is on screen ("home" or a product). */
-export const VIEW_EVENT = "promax:view";
-
-/** Tells the order form which product the customer wants. */
-export const ITEM_EVENT = "promax:item";
-/** "salad", "rack", "bundle", or the id of a product added from the admin. */
-export function chooseItem(item: string) {
-  // on the home page the order form stays hidden until the customer starts an order
-  document.documentElement.dataset.checkout = "1";
-  window.dispatchEvent(new CustomEvent(ITEM_EVENT, { detail: item }));
-}
 
 /** Pages change by hand here: the browser must not jump to an old scroll position first. */
 const manualScroll = () => {

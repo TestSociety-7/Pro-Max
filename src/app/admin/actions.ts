@@ -48,7 +48,9 @@ import {
   deleteMedia,
 } from "@/lib/db";
 import {
+  cleanEnd,
   cleanOffers,
+  oldPrice,
   isStatus,
   isValidCurrency,
   type Availability,
@@ -147,7 +149,6 @@ export async function setOrderStatus(_prev: FormState, fd: FormData): Promise<Fo
   const o = await getOrder(id);
   if (!o) return { message: "هذا الطلب لم يعد موجوداً." };
   const actor = await actorOf(me);
-  const note = s(fd, "adminNote", 1000);
   const message = s(fd, "customerMessage", 400);
   const failReason = s(fd, "failReason", 400);
   if (status === "failed" && !failReason) return { message: "اكتب سبب فشل التوصيل.", errors: { failReason: "اكتب السبب." } };
@@ -155,12 +156,6 @@ export async function setOrderStatus(_prev: FormState, fd: FormData): Promise<Fo
   if (status !== o.status || message) {
     const { phones } = await changeStatus(o, status, actor, { message, failReason });
     if (status !== "new" || message) told = " " + pushNote(phones);
-  }
-  if (note !== o.adminNote) {
-    const { setAdminNote, addOrderEvent } = await import("@/lib/ops");
-    await setAdminNote(id, note);
-    await addOrderEvent(id, { kind: "note", actor, detail: "ملاحظة داخلية: " + note });
-    await audit(actor, "order.note", o.ref, note);
   }
   revalidatePath("/admin");
   revalidatePath(`/admin/orders/${id}`);
@@ -537,15 +532,16 @@ export async function liveNow(): Promise<{ total: number; ordering: number }> {
 export async function updateBundle(_prev: FormState, fd: FormData): Promise<FormState> {
   const me = await requirePerm("products.manage");
   const errors: Record<string, string> = {};
-  const endsAt = s(fd, "endsAt", 10);
   const next: BundleContent = {
     active: fd.get("active") === "on",
     title: s(fd, "title", 80),
     price: num(fd, "price", errors),
     includesDelivery: fd.get("includesDelivery") === "on",
     badge: s(fd, "badge", 30),
-    endsAt: /^\d{4}-\d{2}-\d{2}$/.test(endsAt) ? endsAt : "",
+    ...cleanEnd(s(fd, "endsAt", 10), s(fd, "endsTime", 5)),
+    was: 0,
   };
+  next.was = oldPrice(s(fd, "was", 12), next.price);
   if (next.active && !next.title) errors.title = "اكتب اسم العرض.";
   if (next.active && next.price <= 0) errors.price = "اكتب سعر العرض.";
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };

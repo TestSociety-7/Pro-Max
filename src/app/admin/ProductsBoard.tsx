@@ -19,6 +19,8 @@ export type BoardRow = {
   price: number;
   /** an offer sets the price customers see (salad maker) */
   offer: number;
+  /** price while a quick discount runs, 0 = none */
+  sale: number;
   shown: boolean;
   out: boolean;
   cat: string;
@@ -138,6 +140,11 @@ export function ProductsBoard({ rows: initial, cats: initialCats }: { rows: Boar
                     </Link>
                   ) : (
                     <Price r={r} onSave={(price) => patch(r, { price }, { price }, `السعر الآن ${price} ₪`)} />
+                  )}
+                  {!r.offer && r.sale > 0 && r.sale < r.price && (
+                    <Link href="/admin/offers" className="bd-sale">
+                      الآن {r.sale} ₪ بالتخفيض
+                    </Link>
                   )}
                   <small className="bd-cat">{cats.find((c) => c.id === r.cat)?.name ?? "بدون قسم"}</small>
                 </div>

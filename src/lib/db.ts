@@ -15,7 +15,7 @@ import {
   DEFAULT_BUNDLE,
   type BundleContent,
   cleanCustomProducts,
-  withBuiltins, cleanImages, cleanShelf, type Shelf,
+  cleanDiscounts, discounted, type Discounts, withBuiltins, cleanImages, cleanShelf, type Shelf,
   type CustomProduct,
   MEDIA_ID,
   type WaMark,
@@ -290,6 +290,12 @@ async function migrate(s: Store) {
       phone_key TEXT PRIMARY KEY,
       at TEXT NOT NULL
     )`,
+    // cart and favourites of each customer's phone, by a random id (person 2026-12-22)
+    `CREATE TABLE IF NOT EXISTS saved_carts (
+      id TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS app_installs (
       device TEXT PRIMARY KEY,
       platform TEXT NOT NULL,
@@ -325,6 +331,10 @@ async function migrate(s: Store) {
     ["cart_items", "TEXT NOT NULL DEFAULT ''"],
     // «وصلت» / «ما وصلت»: the admin's own mark for the WhatsApp message (person 2026-12-22)
     ["wa_received", "TEXT NOT NULL DEFAULT ''"],
+    // «دورك الآن»: the last call to confirm the order, and when to call again (person 2026-12-22)
+    ["call_result", "TEXT NOT NULL DEFAULT ''"],
+    ["call_again_at", "TEXT NOT NULL DEFAULT ''"],
+    ["call_count", "INTEGER NOT NULL DEFAULT 0"],
   ];
   await addColumns(s, "orders", added);
   // which account a sign-in / a phone with notifications belongs to ('' = the main developer login)
@@ -504,6 +514,24 @@ export async function deleteMedia(ids: string[]) {
   await (await db()).query(`DELETE FROM media WHERE id IN (${clean.map(() => "?").join(",")})`, clean);
 }
 
+/** Discounts that run for a while (Admin → العروض → «تخفيض سريع»). */
+export async function getDiscounts(): Promise<Discounts> {
+  return cleanDiscounts(await readContent("discounts"));
+}
+export async function saveDiscounts(d: Discounts) {
+  await writeContent("discounts", cleanDiscounts(d));
+}
+
+/**
+ * Every product at the price customers pay now. `graceMs` keeps a discount that has just ended,
+ * so an order sent in the last minutes costs what the customer saw.
+ */
+export async function getStoreProducts(graceMs = 0) {
+  const [product, rack, extras, sale] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getDiscounts()]);
+  const at = Date.now() - graceMs;
+  return { product: discounted(product, sale.salad, at), rack: discounted(rack, sale.rack, at), extras: extras.map((x) => discounted(x, sale[x.id], at)) };
+}
+
 export async function getBundle(): Promise<BundleContent> {
   return withDefaults(DEFAULT_BUNDLE, await readContent("bundle"));
 }
@@ -538,6 +566,10 @@ export type Order = {
   waStatus: "opened" | "not_opened" | "unknown";
   /** the admin's mark: did the WhatsApp message arrive? */
   waReceived: WaMark;
+  /** the last call to confirm it: no answer or postponed, when to call again, and how many calls */
+  callResult: "" | "no_answer" | "later";
+  callAgainAt: string;
+  callCount: number;
   /** secret part of the customer's tracking link ("" until first needed for old orders) */
   trackToken: string;
   /** assigned driver account (0 = none) */
@@ -596,6 +628,9 @@ function rowToOrder(r: Record<string, unknown>): Order {
     waText: String(r.wa_text ?? ""),
     waStatus: r.wa_opened_at ? "opened" : Number(r.wa_track) === 1 ? "not_opened" : "unknown",
     waReceived: r.wa_received === "yes" || r.wa_received === "no" ? r.wa_received : "",
+    callResult: r.call_result === "no_answer" || r.call_result === "later" ? r.call_result : "",
+    callAgainAt: String(r.call_again_at ?? ""),
+    callCount: Number(r.call_count ?? 0) || 0,
     trackToken: String(r.track_token ?? ""),
     driverId: Number(r.driver_id ?? 0) || 0,
     driverAcceptedAt: String(r.driver_accepted_at ?? ""),
@@ -626,7 +661,7 @@ function makeRef(): string {
   return `PM-${s}`;
 }
 
-type ServerFields = "waReceived" | "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod" | "companyId" | "readyAt" | "shortCode" | "cartItems";
+type ServerFields = "waReceived" | "callResult" | "callAgainAt" | "callCount" | "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod" | "companyId" | "readyAt" | "shortCode" | "cartItems";
 export type NewOrder = Omit<Order, "id" | "ref" | "createdAt" | "status" | "statusUpdatedAt" | "adminNote" | "waText" | "waStatus" | ServerFields> & {
   waText?: string;
   /** WhatsApp checkout is on, so whether it opens is recorded */
@@ -775,6 +810,11 @@ export async function listOrders(opts: OrderFilter & { limit?: number }) {
 /** The admin's mark: the order's WhatsApp message arrived, did not arrive, or "" to clear it. */
 export async function setWaReceived(orderId: number, mark: WaMark) {
   await (await db()).query("UPDATE orders SET wa_received = ? WHERE id = ?", [mark, orderId]);
+}
+
+/** «دورك الآن»: the customer did not answer, or asked to be called later. */
+export async function setCallResult(orderId: number, result: "no_answer" | "later", againAt: string) {
+  await (await db()).query("UPDATE orders SET call_result = ?, call_again_at = ?, call_count = call_count + 1 WHERE id = ?", [result, againAt, orderId]);
 }
 
 /** How many orders carry each mark, per status (same filters as the list, so numbers and list always agree). */

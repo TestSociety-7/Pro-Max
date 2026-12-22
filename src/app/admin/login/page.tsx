@@ -34,7 +34,7 @@ export default async function LoginPage() {
         </div>
 
         <div className="login-card">
-          <p className="login-eyebrow">Pro Max</p>
+          <p className="login-eyebrow">برو ماكس</p>
           <h1>لوحة التحكم</h1>
           <p className="login-sub">أدخل كلمة المرور للدخول.</p>
           {ready ? (

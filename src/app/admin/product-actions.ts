@@ -6,8 +6,9 @@ import { revalidatePath } from "next/cache";
 import { actorOf, requirePerm } from "@/lib/auth";
 import { builtIn, getAdminTexts } from "@/lib/i18n/server";
 import { audit } from "@/lib/ops";
-import { deleteMedia, getCustomProducts, getProduct, getRack, getShelf, saveCustomProducts, saveProduct, saveRack, saveShelf, writeContent } from "@/lib/db";
-import { cleanShelf, oldPrice, type Category, type Promo } from "@/lib/content";
+import { deleteMedia, getCustomProducts, getDiscounts, getProduct, getRack, getShelf, saveCustomProducts, saveDiscounts, saveProduct, saveRack, saveShelf, writeContent } from "@/lib/db";
+import { cleanShelf, oldPrice, salePrice, type Category, type Discounts, type Promo } from "@/lib/content";
+import { leftText } from "./fmt";
 
 export type ProductPatch = { shown?: boolean; available?: boolean; price?: number; cat?: string; banner?: boolean };
 export type BoardResult = { ok: boolean; message?: string };
@@ -71,6 +72,49 @@ export async function patchProduct(key: string, patch: ProductPatch): Promise<Bo
     return { ok: true };
   } catch (err) {
     console.error("patchProduct", err);
+    return FAIL;
+  }
+}
+
+const MAX_SALE_HOURS = 24 * 60;
+
+/** «تخفيض سريع»: the chosen products cost `percent` less for `hours`; then the normal price is back by itself. */
+export async function startDiscount(keys: string[], percent: number, hours: number): Promise<BoardResult & { sales?: Discounts }> {
+  const me = await requirePerm("products.manage");
+  try {
+    if (!Array.isArray(keys) || !keys.length) return { ok: false, message: "اختر منتجاً واحداً على الأقل." };
+    if (!Number.isInteger(percent) || percent < 1 || percent > 90) return { ok: false, message: "اكتب نسبة من 1 إلى 90." };
+    if (!Number.isInteger(hours) || hours < 1 || hours > MAX_SALE_HOURS) return { ok: false, message: "اختر مدة من ساعة حتى 60 يوماً." };
+    const [salad, rack, extras, saved] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getDiscounts()]);
+    const all = new Map<string, { name: string; price: number }>([["salad", salad], ["rack", rack], ...extras.map((x) => [x.id, x] as const)]);
+    const chosen = [...new Set(keys)].flatMap((k) => (all.get(k)?.price ? [{ key: k, ...all.get(k)! }] : []));
+    if (!chosen.length) return { ok: false, message: "المنتجات المختارة بدون سعر." };
+    const now = Date.now();
+    const next = Object.fromEntries(Object.entries(saved).filter(([, d]) => d.endsAt > now)); // finished ones are dropped here
+    for (const p of chosen) next[p.key] = { price: salePrice(p.price, percent), endsAt: now + hours * 3_600_000 };
+    await saveDiscounts(next);
+    await audit(await actorOf(me), "discount.start", chosen.map((p) => p.name).join("، ").slice(0, 120), `${percent}% · ${leftText(hours * 3_600_000)}`);
+    revalidatePath("/", "layout");
+    return { ok: true, sales: next };
+  } catch (err) {
+    console.error("startDiscount", err);
+    return FAIL;
+  }
+}
+
+/** Ends a discount now: the normal price is back at once. */
+export async function stopDiscount(key: string): Promise<BoardResult & { sales?: Discounts }> {
+  const me = await requirePerm("products.manage");
+  try {
+    const next = await getDiscounts();
+    if (typeof key !== "string" || !Object.hasOwn(next, key)) return { ok: true, sales: next };
+    delete next[key];
+    await saveDiscounts(next);
+    await audit(await actorOf(me), "discount.stop", key);
+    revalidatePath("/", "layout");
+    return { ok: true, sales: next };
+  } catch (err) {
+    console.error("stopDiscount", err);
     return FAIL;
   }
 }

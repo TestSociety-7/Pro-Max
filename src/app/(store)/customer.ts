@@ -53,19 +53,26 @@ export function myOrderStatuses(): Promise<MineStatus[]> {
 
 export const isFinished = (status: string) => ["delivered", "cancelled", "failed"].includes(status);
 
-export function rememberName(name: string) {
+/** Where the last order went, so the next one needs no typing (kept on this phone only). */
+export type Customer = { name: string; phone: string; area: string; address: string; zone: string };
+const CUSTOMER_FIELDS = ["name", "phone", "area", "address", "zone"] as const;
+
+export function rememberCustomer(more: Partial<Customer>) {
   try {
-    localStorage.setItem("pm_customer", JSON.stringify({ name: name.trim().slice(0, 80) }));
+    const c = { ...savedCustomer(), ...more };
+    localStorage.setItem("pm_customer", JSON.stringify(Object.fromEntries(CUSTOMER_FIELDS.map((k) => [k, c[k].trim().slice(0, 300)]))));
   } catch {}
 }
 
-export function customerName(): string {
+export function savedCustomer(): Customer {
+  let v: Partial<Customer> | null = null;
   try {
-    return String(JSON.parse(localStorage.getItem("pm_customer") || "{}").name ?? "");
-  } catch {
-    return "";
-  }
+    v = JSON.parse(localStorage.getItem("pm_customer") || "{}");
+  } catch {}
+  return Object.fromEntries(CUSTOMER_FIELDS.map((k) => [k, typeof v?.[k] === "string" ? v[k] : ""])) as Customer;
 }
+
+export const customerName = () => savedCustomer().name;
 
 function b64ToBytes(b64: string) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);

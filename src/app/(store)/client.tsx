@@ -2,6 +2,7 @@
 
 import { t } from "./lang";
 import { useEffect, useState } from "react";
+import { Price } from "./Price";
 import { ParcelIcon, useOrderCount } from "./CustomerApp";
 
 const COLOR_EVENT = "promax:color";
@@ -79,8 +80,7 @@ export function StickyOrder({ price, open, name = "", img = "", was = "" }: { pr
       <div className="sticky-price">
         {name ? <span className="sb-name">{name}</span> : <span className="sticky-label">{t("الدفع عند الاستلام")}</span>}
         <strong>
-          {was && <s className="sb-was">{was}</s>}
-          {price}
+          <Price text={price} was={was} />
         </strong>
         {name && <span className="sticky-label">{t("الدفع عند الاستلام")}</span>}
       </div>

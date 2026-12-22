@@ -14,11 +14,11 @@ export function navFor(s: Staff): { side: NavKey[]; tabs: NavKey[] } {
   const side: NavKey[] =
     s.role === "developer"
       ? ["orders", "customers", "product", "offers", "accounts", "reports", "notify", "settings"]
-      : ["orders", "customers", "product", "offers", "settings"]; // accounts + reports: developer only (2026-12-09)
+      : ["today", "orders", "customers", "product", "offers", "settings"]; // accounts + reports: developer only (2026-12-09)
   // person 2026-12-07: «المخزن» and «التوصيل» are not in the main panel's menu (the supplier and
   // delivery-company accounts still open their own pages)
   if (s.role === "developer") return { side, tabs: ["orders", "product", "offers", "notify", "more"] }; // person 2026-12-18: «إرسال إشعار» instead of «التقارير» (still in «المزيد»)
   // person 2026-12-09: «التقارير» is developer only
-  // person 2026-12-22: «الزبائن» in front of the manager (nothing else in the bar changed)
-  return { side, tabs: ["orders", "customers", "product", "offers", "settings", "more"] };
+  // person 2026-12-22: «الزبائن» in front of the manager; «اليوم» first, and «الإعدادات» moved into «المزيد» to fit
+  return { side, tabs: ["today", "orders", "customers", "product", "offers", "more"] };
 }

@@ -14,7 +14,6 @@ const ACTION_LABEL: Record<string, string> = {
   "order.status": "تغيير حالة طلب",
   "order.waReceived": "رسالة واتساب",
   "order.assign": "إسناد التوصيل",
-  "order.note": "ملاحظة داخلية",
   "order.edit": "تعديل معلومات الزبون",
   "order.editItems": "تعديل تفاصيل الطلب",
   "order.create": "إنشاء طلب",
@@ -37,6 +36,10 @@ const ACTION_LABEL: Record<string, string> = {
   "product.add": "إضافة منتج",
   "product.delete": "حذف منتج",
   "offers.save": "حفظ العروض",
+  "discount.start": "بدأ تخفيضاً",
+  "discount.stop": "أوقف تخفيضاً",
+  "order.call": "نتيجة الاتصال",
+  "order.note": "ملاحظة داخلية",
   "settings.save": "حفظ الإعدادات",
   "order.shipAll": "تحويل كل الطلبات إلى في الطريق",
   "order.deleteAll": "حذف كل الطلبات",
@@ -54,6 +57,8 @@ const ACTION_LABEL: Record<string, string> = {
 
 const PAGES: [RegExp, string][] = [
   [/^\/admin$/, "صفحة الطلبات"],
+  [/^\/admin\/today$/, "اليوم"],
+  [/^\/admin\/next$/, "دورك الآن"],
   [/^\/admin\/orders\/new$/, "طلب جديد"],
   [/^\/admin\/orders\/duplicates$/, "الطلبات المكررة"],
   [/^\/admin\/(orders|driver)\/\d+$/, "طلب محذوف"],

@@ -1,12 +1,14 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { noEmojiDeep } from "@/lib/noemoji";
-import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings, getShelf } from "@/lib/db";
+import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings, getShelf, getStoreProducts } from "@/lib/db";
 import { COOKER_ID, MINCER_ID, HOB_ID, FRYER_ID, JUICER_ID, VACUUM_ID, RACK_PHOTOS, SALAD_PHOTOS, customExtraUnitCents, customOrderable, isNewProduct, mediaUrl, photoPic, productPic, shelfCat, shelfSort, type CustomProduct, type ProductImage, type Shelf, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, DEFAULT_SHELF, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney as money, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { bestSellerKey } from "@/lib/stock";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
-import { AppBar, Catalog, type CatalogItem, type PromoView } from "./catalog";
+import { Wordmark } from "./StoreTop";
+import { AppBar } from "./appbar";
+import { Catalog, type CatalogItem, type PromoView } from "./catalog";
 import type { DealView } from "./deals";
 import { CartLayer, TopCart, type CartInfo } from "./cartui";
 import { OrderForm } from "./OrderForm";
@@ -57,7 +59,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Query }
   const text = (...parts: string[]) => parts.filter(Boolean).map((x) => t(x)).join(" ");
   try {
     const [settings, shelf] = await Promise.all([getSettings(), getShelf()]);
-    const store = settings.storeName;
+    const store = t(settings.storeName);
     const video = typeof p === "string" && typeof v === "string" ? SHARE_VIDEOS[`${p}-${v}`] : undefined;
     // a shared video link shows that video's picture and title, not the product's
     if (video) return { ...make(`${t(video.title)} | ${store}`, `${t("شاهد الفيديو على الموقع.")} ${cash}`, `/?p=${p}`, [{ url: `/share/video-${p}-${v}.jpg`, width: 1200, height: 630, alt: t(video.title) }]) };
@@ -78,9 +80,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Query }
     const home = [{ url: "/og-home.jpg", width: 1200, height: 630, alt: t("برو ماكس") }];
     if (c) return make(`${t(c.name)} | ${t("برو ماكس")}`, `${t("كل منتجات {0} من برو ماكس.", c.name)} ${cash}`, `/?cat=${c.id}`, home);
     // the home link shows the store logo, not one product
-    return make(`${t("برو ماكس")} Pro Max | ${t("أجهزة المطبخ والبيت")}`, `${t("أجهزة للمطبخ والتنظيف والغسيل، مع توصيل للداخل والضفة.")} ${cash}`, "/", home);
+    return make(`${t("برو ماكس")} | ${t("أجهزة المطبخ والبيت")}`, `${t("أجهزة للمطبخ والتنظيف والغسيل، مع توصيل للداخل والضفة.")} ${cash}`, "/", home);
   } catch {
-    return { title: `${t("برو ماكس")} Pro Max` };
+    return { title: t("برو ماكس") };
   }
 }
 
@@ -117,16 +119,16 @@ function factsOf(lines: string[]) {
 export default async function Home({ searchParams }: { searchParams: Query }) {
   const [{ p: requestedProduct, cat: requestedCat }, vapidKey, { t, td, lang, locale }] = await Promise.all([searchParams, vapidPublicKey().catch(() => ""), getI18n()]);
   const formatMoney = (cents: number, currency: string) => money(cents, currency, locale);
-  let product = DEFAULT_PRODUCT;
+  let product = { ...DEFAULT_PRODUCT, saleEnds: 0 };
   let settings = DEFAULT_SETTINGS;
   let offers: Offer[] = [];
-  let rack = DEFAULT_RACK;
+  let rack = { ...DEFAULT_RACK, saleEnds: 0 };
   let bundle = DEFAULT_BUNDLE;
-  let extras: CustomProduct[] = [];
+  let extras: (CustomProduct & { saleEnds: number })[] = [];
   let shelf: Shelf = DEFAULT_SHELF;
   let dbError = false;
   try {
-    [product, settings, offers, rack, bundle, extras, shelf] = await Promise.all([getProduct(), getSettings().then(storefrontCheckoutSettings), getOffers(), getRack(), getBundle(), getCustomProducts().catch(() => []), getShelf().catch(() => DEFAULT_SHELF)]);
+    [{ product, rack, extras }, settings, offers, bundle, shelf] = await Promise.all([getStoreProducts(), getSettings().then(storefrontCheckoutSettings), getOffers(), getBundle(), getShelf().catch(() => DEFAULT_SHELF)]);
     // product texts without emojis; features get line icons instead (person 2026-12-09)
     [product, offers, rack, bundle, extras] = [noEmojiDeep(product), noEmojiDeep(offers), noEmojiDeep(rack), noEmojiDeep(bundle), noEmojiDeep(extras)];
   } catch (err) {
@@ -141,7 +143,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   // the salad maker's photo in each colour; the first colour is its main photo
   const colorPic = (key: string) => (key === product.colors[0]?.key ? { src: SALAD_PIC.full, w: SALAD_PIC.w, h: SALAD_PIC.h } : { src: `/product/${key}-1122.webp`, w: 1122, h: 1402 });
 
-  // «الأكثر طلباً»: the product with the most real orders this week (person 2026-12-17)
+  // «الأكثر مبيعاً»: the product with the most real orders this week (person 2026-12-17)
   const hot = dbError ? "" : await bestSellerKey().catch(() => "");
   const saladOpen = !dbError && orderingOpen(product, settings);
   const rackOpen = !dbError && rackOrderable(rack, settings);
@@ -154,6 +156,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
       ? { was: formatMoney(toCents(old), settings.currencyCode), save: formatMoney(toCents(old) - toCents(now), settings.currencyCode), off: percentOff(old, now) }
       : { was: "", save: "", off: 0 };
   };
+  const endMs = (o: { endsAt: string; endsTime: string }) => (o.endsAt ? offerEndMs(o) : 0);
   // products added from the admin that are shown on the store (need a name and a photo)
   const shownExtras = dbError ? [] : extras.filter((x) => x.enabled && x.name.trim() && (x.images.length || x.cut));
   const extraViews = shownExtras.map((x) => ({
@@ -173,8 +176,9 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
           title: bundle.title.replace("ماكنة السلطة", "قطاعة السلطات"),
           priceCents: toCents(bundle.price),
           includesDelivery: true,
+          wasCents: toCents(oldPrice(bundle.was, bundle.price)),
           badge: bundle.badge,
-          endsAt: bundle.endsAt ? offerEndMs(bundle.endsAt) : 0,
+          endsAt: endMs(bundle),
           imgs: [RACK_PIC.src, SALAD_PIC.src],
         }
       : null;
@@ -182,7 +186,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   const rackOff = discount(rack.compareAtPrice, rack.price);
   const priceSet = product.price > 0 && settings.currencyCode;
   // the admin can show a different "regular" price in the hero (e.g. price incl. delivery)
-  const shownPrice = settings.displayPrice > 0 ? settings.displayPrice : product.price;
+  const shownPrice = settings.displayPrice > 0 && !product.saleEnds ? settings.displayPrice : product.price;
   let price = priceSet ? formatMoney(toCents(shownPrice), settings.currencyCode) : "";
   let compare =
     priceSet && product.compareAtPrice > shownPrice
@@ -198,14 +202,8 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
         includesDelivery: true,
         badge: o.badge,
         theme: o.theme,
-        endsAt: o.endsAt ? offerEndMs(o.endsAt) : 0,
-        // what the same devices cost at the regular price, delivery inside included
-        normalCents: !settings.showOfferDiscount
-          ? 0
-          : settings.displayPrice > 0
-            ? toCents(settings.displayPrice) * o.quantity
-            : toCents(product.price) * o.quantity +
-              (o.includesDelivery && !settings.priceIncludesDelivery ? toCents(settings.deliveryFee) : 0),
+        endsAt: endMs(o),
+        wasCents: toCents(oldPrice(o.was, o.price)),
       }))
     : [];
   // when an offer is on, the salad maker hero shows the offer price only
@@ -214,8 +212,10 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
     price = formatMoney(heroOffer.priceCents, settings.currencyCode);
     compare = "";
   }
-  // the salad maker's old price (Admin → المنتج), hidden while an offer is on
-  const saladOff = compare ? discount(product.compareAtPrice, shownPrice) : { was: "", save: "", off: 0 };
+  // the salad maker's old price: the offer's own while one is on, else the product's
+  const saladOff = heroOffer ? discount(heroOffer.wasCents / 100, heroOffer.priceCents / 100) : compare ? discount(product.compareAtPrice, shownPrice) : { was: "", save: "", off: 0 };
+
+  const saladEnds = heroOffer ? heroOffer.endsAt : product.saleEnds;
 
   const phone = settings.supportPhone.trim();
   const whatsapp = settings.whatsappNumber.replace(/[^\d]/g, "");
@@ -239,9 +239,9 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
     [
       ...(dbError || !showSalad
         ? []
-        : [{ ...card("salad", { name: product.name, line: product.subheadline }, SALAD_PIC), price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, badge: LIMITED_OFFER, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off }]),
-      ...(showRack ? [{ ...card("rack", { name: rack.name, line: rack.intro }, RACK_PIC), price: rackPrice, amount: rack.price, badge: rack.badge, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off }] : []),
-      ...extraViews.map((v) => ({ ...card(v.x.id, { name: v.x.name, line: v.x.intro }, v.pic), price: v.price, amount: v.x.price, badge: v.x.badge, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off, isNew: isNewProduct(v.x, now) })),
+        : [{ ...card("salad", { name: product.name, line: product.subheadline }, SALAD_PIC), price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, badge: LIMITED_OFFER, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off, save: saladOff.save, endsAt: saladEnds }]),
+      ...(showRack ? [{ ...card("rack", { name: rack.name, line: rack.intro }, RACK_PIC), price: rackPrice, amount: rack.price, badge: rack.badge, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off, save: rackOff.save, endsAt: rack.saleEnds }] : []),
+      ...extraViews.map((v) => ({ ...card(v.x.id, { name: v.x.name, line: v.x.intro }, v.pic), price: v.price, amount: v.x.price, badge: v.x.badge, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off, save: v.save, endsAt: v.x.saleEnds, isNew: isNewProduct(v.x, now) })),
     ],
     shelf,
   );
@@ -254,7 +254,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
       [
         ...(showSalad
           ? [{
-              key: "salad", name: product.name, tab: t("قطاعة السلطات"), intro: product.keyBenefit || product.subheadline, price, was: saladOff.was, save: saladOff.save, badge: LIMITED_OFFER, hot: hot === "salad", isNew: false, soldOut: product.availability === "sold_out", open: saladOpen && !heroOffer, max: product.maxPerOrder,
+              key: "salad", name: product.name, tab: t("قطاعة السلطات"), intro: product.keyBenefit || product.subheadline, price, was: saladOff.was, save: saladOff.save, endsAt: saladEnds, badge: LIMITED_OFFER, hot: hot === "salad", isNew: false, soldOut: product.availability === "sold_out", open: saladOpen && !heroOffer, max: product.maxPerOrder,
               pic: SALAD_PIC, photos: photosOf(saladPhotos), videos: VIDEOS.salad, features: feats(product.benefits), facts: factsOf([...product.benefits, product.headline]), warranty: product.warranty,
               colors: product.colors.map((c) => ({ key: c.key, label: c.label, available: c.available, ...colorPic(c.key) })),
               offers: offerViews, bundle: bundleView, faqs: product.faqs,
@@ -262,13 +262,13 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
           : []),
         ...(showRack
           ? [{
-              key: "rack", name: rack.name, tab: t("منشر الغسيل"), intro: rack.intro, price: rackPrice, was: rackOff.was, save: rackOff.save, badge: rack.badge || LIMITED_OFFER, hot: hot === "rack", isNew: false, soldOut: rack.availability === "sold_out", open: rackOpen, max: rack.maxPerOrder,
+              key: "rack", name: rack.name, tab: t("منشر الغسيل"), intro: rack.intro, price: rackPrice, was: rackOff.was, save: rackOff.save, endsAt: rack.saleEnds, badge: rack.badge || LIMITED_OFFER, hot: hot === "rack", isNew: false, soldOut: rack.availability === "sold_out", open: rackOpen, max: rack.maxPerOrder,
               pic: RACK_PIC, photos: photosOf(rackPhotos), videos: VIDEOS.rack, features: feats(rack.features), facts: factsOf([...rack.features, rack.intro]), warranty: rack.warranty,
               colors: [], offers: [], bundle: bundleView, faqs: [],
             }]
           : []),
         ...extraViews.map((v) => ({
-          key: v.x.id, name: v.x.name, tab: TAB_LABEL[v.x.id] ?? v.x.name, intro: v.x.intro, price: v.price, was: v.was, save: v.save, badge: v.x.badge || LIMITED_OFFER, hot: hot === v.x.id, isNew: isNewProduct(v.x, now), soldOut: v.x.availability === "sold_out", open: v.open, max: v.x.maxPerOrder,
+          key: v.x.id, name: v.x.name, tab: TAB_LABEL[v.x.id] ?? v.x.name, intro: v.x.intro, price: v.price, was: v.was, save: v.save, endsAt: v.x.saleEnds, badge: v.x.badge || LIMITED_OFFER, hot: hot === v.x.id, isNew: isNewProduct(v.x, now), soldOut: v.x.availability === "sold_out", open: v.open, max: v.x.maxPerOrder,
           pic: v.pic, photos: photosOf(v.x.images), videos: VIDEOS[v.x.id] ?? [], features: feats(v.x.features), facts: factsOf([...v.x.features, v.x.intro, v.x.name]), warranty: v.x.warranty ?? "",
           colors: [], offers: [], bundle: null, faqs: [],
         })),
@@ -278,11 +278,15 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   );
   // «عروض اليوم» on the home page: the salad maker offers and the rack + salad bundle
   const saladPics = product.colors.map((c) => colorPic(c.key));
+  const offerOff = (o: { priceCents: number; wasCents: number }) => {
+    const { was, save } = discount(o.wasCents / 100, o.priceCents / 100);
+    return { was, save };
+  };
   const deals: DealView[] = td([
     ...(bundleView
-      ? [{ key: "bundle", kind: "bundle" as const, title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), was: "", badge: bundleView.badge, imgs: [RACK_PIC, SALAD_PIC].map(({ src, w, h }) => ({ src, w, h })), endsAt: bundleView.endsAt }]
+      ? [{ key: "bundle", kind: "bundle" as const, title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), ...offerOff(bundleView), badge: bundleView.badge, imgs: [RACK_PIC, SALAD_PIC].map(({ src, w, h }) => ({ src, w, h })), endsAt: bundleView.endsAt }]
       : []),
-    ...offerViews.map((o) => ({ key: o.id, kind: "offer" as const, title: o.title, price: formatMoney(o.priceCents, settings.currencyCode), was: o.normalCents > o.priceCents ? formatMoney(o.normalCents, settings.currencyCode) : "", badge: o.badge, imgs: saladPics.slice(0, Math.min(Math.max(o.quantity, 1), 2)), endsAt: o.endsAt })),
+    ...offerViews.map((o) => ({ key: o.id, kind: "offer" as const, title: o.title, price: formatMoney(o.priceCents, settings.currencyCode), ...offerOff(o), badge: o.badge, imgs: saladPics.slice(0, Math.min(Math.max(o.quantity, 1), 2)), endsAt: o.endsAt })),
   ]);
   const cats = td(shelf.cats);
   const openCat = typeof requestedCat === "string" && catalogItems.some((i) => i.cat === requestedCat) ? requestedCat : "";
@@ -291,6 +295,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   const requestedView = typeof requestedProduct === "string" ? requestedProduct : "";
   const validProductViews = new Set(productViews.map((v) => v.key));
   const initialView = validProductViews.has(requestedView) ? requestedView : catalogItems.length ? "home" : (productViews[0]?.key ?? "");
+  const saladOwn = discount(product.compareAtPrice, product.price);
   // «سلتي»: what the cart needs to price each product on the phone (same rule as the server)
   const cartInfo: CartInfo = td({
     currency: settings.currencyCode,
@@ -298,9 +303,9 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
     zoneFeeCents: zones[0]?.feeCents ?? 0,
     freeFromCents: toCents(settings.freeDeliveryFrom),
     products: {
-      ...(showRack ? { rack: { name: rack.name, img: RACK_PIC.src, cut: false, priceCents: toCents(rack.price), incl: true, inclAll: true, max: rack.maxPerOrder, orderable: rackOpen, colors: [] } } : {}),
-      ...(dbError || !showSalad ? {} : { salad: { name: product.name, img: SALAD_PIC.src, cut: false, priceCents: toCents(product.price), incl: true, inclAll: true, max: product.maxPerOrder, orderable: saladOpen, colors: product.colors.filter((c) => c.available).map((c) => ({ key: c.key, label: c.label })) } }),
-      ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: v.pic.src, cut: v.pic.cut, priceCents: toCents(v.x.price), incl: true, inclAll: true, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
+      ...(showRack ? { rack: { name: rack.name, img: RACK_PIC.src, cut: false, priceCents: toCents(rack.price), was: rackOff.was, wasCents: toCents(rackOff.was ? rack.compareAtPrice : 0), incl: true, inclAll: true, max: rack.maxPerOrder, orderable: rackOpen, colors: [] } } : {}),
+      ...(dbError || !showSalad ? {} : { salad: { name: product.name, img: SALAD_PIC.src, cut: false, priceCents: toCents(product.price), was: saladOwn.was, wasCents: toCents(saladOwn.was ? product.compareAtPrice : 0), incl: true, inclAll: true, max: product.maxPerOrder, orderable: saladOpen, colors: product.colors.filter((c) => c.available).map((c) => ({ key: c.key, label: c.label })) } }),
+      ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: v.pic.src, cut: v.pic.cut, priceCents: toCents(v.x.price), was: v.was, wasCents: toCents(v.was ? (v.x.compareAtPrice ?? 0) : 0), incl: true, inclAll: true, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
     },
   });
 
@@ -324,7 +329,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
           name: shownItem.name,
           description: [shownView.intro, ...shownView.features.map((f) => f.text)].filter(Boolean).join(". "),
           image: [shownView.pic.full, ...shownView.photos.map((x) => x.full)].filter((x, i, all) => x && all.indexOf(x) === i).map(abs),
-          brand: { "@type": "Brand", name: "Pro Max" },
+          brand: { "@type": "Brand", name: t("برو ماكس") },
           ...(shownItem.amount ? { offers: offerLd(shownItem) } : {}),
         },
         {
@@ -338,8 +343,8 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
         },
       ]
     : [
-        { "@context": "https://schema.org", "@type": "OnlineStore", name: settings.storeName, alternateName: ["برو ماكس", "פרו מקס", "Pro Max"], url: SITE_URL, logo: `${SITE_URL}/icon-512.png`, image: `${SITE_URL}/og-home.jpg`, sameAs: ["https://www.instagram.com/p.max.co00/"], ...(phone ? { telephone: phone } : {}) },
-        { "@context": "https://schema.org", "@type": "WebSite", name: settings.storeName, url: SITE_URL },
+        { "@context": "https://schema.org", "@type": "OnlineStore", name: t(settings.storeName), alternateName: ["برو ماكس", "פרו מקס", "Pro Max"], url: SITE_URL, logo: `${SITE_URL}/icon-512.png`, image: `${SITE_URL}/og-home.jpg`, sameAs: ["https://www.instagram.com/p.max.co00/"], ...(phone ? { telephone: phone } : {}) },
+        { "@context": "https://schema.org", "@type": "WebSite", name: t(settings.storeName), url: SITE_URL },
         { "@context": "https://schema.org", "@type": "ItemList", itemListElement: catalogItems.map((i, k) => ({ "@type": "ListItem", position: k + 1, url: SITE_URL + langHref(`/?p=${i.key}`, lang), name: i.name })) },
       ];
 
@@ -363,12 +368,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
             </a>
           )}
         </div>
-        <a href="/" className="wordmark tb-center" aria-label={settings.storeName}>
-          <span className="wordmark-mark" aria-hidden>
-            P
-          </span>
-          <span className="wordmark-ar">{t("برو")}{" "}<span className="wm-max">{t("ماكس")}</span></span>
-        </a>
+        <Wordmark />
         <div className="tb-side tb-end">
           <LangSwitch />
           <TopCart />
@@ -426,7 +426,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
                 whatsappCheckout={settings.whatsappCheckout && whatsapp.length >= 8}
                 vapidKey={vapidKey}
                 cart={cartInfo}
-                bundle={bundleView ? { title: t(bundleView.title), priceCents: bundleView.priceCents, includesDelivery: bundleView.includesDelivery } : null}
+                bundle={bundleView ? { title: t(bundleView.title), priceCents: bundleView.priceCents, wasCents: bundleView.wasCents, includesDelivery: bundleView.includesDelivery } : null}
                 extras={extraViews.map((v) => ({
                   id: v.x.id,
                   name: t(v.x.name),
@@ -449,7 +449,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
         <div className="ft-brand">
           <img src="/icon-192.png" alt="" width={40} height={40} className="ft-logo" />
           <div>
-            <strong dir="ltr">{settings.storeName}</strong>
+            <strong>{t(settings.storeName)}</strong>
           </div>
         </div>
         <nav className="ft-links" aria-label={t("روابط")}>
@@ -477,7 +477,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
         </nav>
         <LangRow />
         <div className="ft-bottom" dir="ltr">
-          <span>© {new Date().getFullYear()} {settings.storeName}</span>
+          <span>© {new Date().getFullYear()} <bdi>{t(settings.storeName)}</bdi></span>
           <span aria-hidden="true">·</span>
           <span className="footer-credit">
             Built by{" "}

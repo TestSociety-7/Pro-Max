@@ -5,18 +5,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Banner } from "./Banner";
-import { addToCart, openCart, useFavs } from "./cart";
-import { CartCount, CartIcon } from "./cartui";
+import { useBarLink } from "./appbar";
+import { addToCart, stepCart, useCart, useFavs } from "./cart";
+import { CartIcon } from "./cartui";
 import { countText, HomeCategories } from "./categories";
 import { openCheckout } from "./checkout";
-import { InstallCard, useOrderCount } from "./CustomerApp";
+import { InstallCard } from "./CustomerApp";
 import { HomeDeals, type DealView } from "./deals";
-import { FlameIcon } from "./icons";
 import { InstallSection } from "./install";
 import { ServiceJourney } from "./journey";
 import { t } from "./lang";
-import { PriceDrop } from "./PriceDrop";
-import { chooseItem, VIEW_EVENT } from "./shop";
+import { chooseItem, FAV_VIEW, openProduct, toGrid } from "./open";
+import { Price } from "./Price";
+import { PromoTags, StateTag } from "./Tags";
 
 export type CatalogItem = {
   key: string;
@@ -40,10 +41,13 @@ export type CatalogItem = {
   max: number;
   /** an offer is on: the card orders the offer directly (offers are not in the cart) */
   direct?: boolean;
-  /** old price, struck through ("" = none), and the percent saved */
+  /** old price, struck through ("" = none), the percent and the money saved */
   was?: string;
   off?: number;
-  /** the product with the most real orders this week («الأكثر طلباً») */
+  save?: string;
+  /** when the price goes back (ms), 0 = no end */
+  endsAt?: number;
+  /** the product with the most real orders this week («الأكثر مبيعاً») */
   hot?: boolean;
   /** added in the last three weeks */
   isNew?: boolean;
@@ -58,27 +62,6 @@ export type CatalogItem = {
 
 export type CategoryView = { id: string; name: string; icon: string };
 export type PromoView = { img: string; w: number; h: number; title: string; line: string; to: string };
-
-const OPEN_EVENT = "promax:open-product";
-
-/**
- * Open a product page (handled by ProductPages). With `from` (the tapped photo), that photo grows
- * into the product page's big picture during the page change (person 2026-12-17).
- */
-export function openProduct(key: string, from?: Element | null) {
-  if (from instanceof HTMLElement && from.offsetParent) {
-    from.style.viewTransitionName = "pm-pic";
-    document.documentElement.dataset.morph = "1";
-  }
-  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: key }));
-}
-export function onOpenProduct(fn: (key: string) => void) {
-  const h = (e: Event) => fn(String((e as CustomEvent).detail));
-  window.addEventListener(OPEN_EVENT, h);
-  return () => window.removeEventListener(OPEN_EVENT, h);
-}
-
-const FAV_VIEW = "promax:fav-view";
 
 export function orderNow(key: string) {
   chooseItem(key);
@@ -96,64 +79,55 @@ const plain = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-function Tag({ it }: { it: CatalogItem }) {
-  // one tag per card, the most important one
-  if (it.soldOut) return <span className="pc-tag is-out">{t("نفدت الكمية")}</span>;
-  if (it.hot)
-    return (
-      <span className="pc-tag is-hot">
-        <FlameIcon size={12} /> {t("الأكثر طلباً")}
-      </span>
-    );
-  if (it.off) return <span className="pc-tag">{t("خصم {0}%", it.off)}</span>;
-  if (it.isNew) return <span className="pc-tag is-new">{t("جديد")}</span>;
-  return it.badge ? <span className="pc-tag is-soft">{it.badge}</span> : null;
-}
-
-/** One product: its photo, name and price, and one round button that puts it in the cart. */
-function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean; onFav: () => void }) {
-  const [added, setAdded] = useState(false);
+/** One product: photo, name, price, then «اطلب» at once or + into the cart, which becomes − n + on the card. */
+function Card({ it, i, fav, qty, onFav }: { it: CatalogItem; i: number; fav: boolean; /** how many are in the cart */ qty: number; onFav: () => void }) {
   return (
     <li className={`pc${it.soldOut ? " is-out" : ""}`} style={{ "--i": Math.min(i, 5) } as React.CSSProperties}>
-      <button type="button" className={`pc-pic${it.cut ? " is-cut" : ""}`} onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={t("تفاصيل {0}", it.name)}>
-        <img src={it.img} alt="" width={it.imageSize[0]} height={it.imageSize[1]} loading="lazy" decoding="async" />
-      </button>
-      <Tag it={it} />
-      <button type="button" className={`pc-heart${fav ? " on" : ""}`} onClick={onFav} aria-pressed={fav} aria-label={fav ? t("إزالة من المفضلة") : t("أضف إلى المفضلة")}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-        </svg>
-      </button>
+      <div className="pc-top">
+        <button type="button" className={`pc-pic${it.cut ? " is-cut" : ""}`} onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={t("تفاصيل {0}", it.name)}>
+          <img src={it.img} alt="" width={it.imageSize[0]} height={it.imageSize[1]} loading="lazy" decoding="async" />
+        </button>
+        <span className="pc-state"><StateTag m={it} /></span>
+        <span className="pc-promo"><PromoTags m={it} /></span>
+        <button type="button" className={`pc-heart${fav ? " on" : ""}`} onClick={onFav} aria-pressed={fav} aria-label={fav ? t("إزالة من المفضلة") : t("أضف إلى المفضلة")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+          </svg>
+        </button>
+      </div>
       <h3>
         <button type="button" onClick={(e) => openProduct(it.key, e.currentTarget.closest("li")?.querySelector(".pc-pic img"))}>
           {it.name}
         </button>
       </h3>
-      <div className="pc-foot">
-        <p>
-          {it.price ? <b><PriceDrop text={it.price} was={it.was} /></b> : <small>{t("السعر يُعلن قريباً")}</small>}
-          {it.was && it.price ? <s>{it.was}</s> : null}
-        </p>
-        {it.open && !it.soldOut && (
-          <button
-            type="button"
-            className={`pc-add${added ? " is-done" : ""}`}
-            aria-label={it.direct ? t("اطلب العرض") : t("أضف {0} إلى السلة", it.name)}
-            onClick={(e) => {
-              if (it.direct) return orderNow(it.key);
-              addToCart(it.key, it.color, 1, it.max, e.currentTarget.closest("li")!.querySelector(".pc-pic")!.getBoundingClientRect());
-              setAdded(true);
-              setTimeout(() => setAdded(false), 1400);
-            }}
-          >
-            {added ? (
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-            ) : (
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            )}
-          </button>
-        )}
-      </div>
+      <p className="pc-price">{it.price ? <Price text={it.price} was={it.was} /> : <small>{t("السعر يُعلن قريباً")}</small>}</p>
+      {it.open && !it.soldOut && (
+        <div className="pc-act">
+          {qty > 0 && !it.direct ? (
+            <div className="pc-qty" role="group" aria-label={t("الكمية")}>
+              <button type="button" onClick={() => stepCart(it.key, -1, it.max)} aria-label={t("أقل")}>−</button>
+              <b aria-live="polite" key={qty}>{qty}</b>
+              <button type="button" onClick={() => stepCart(it.key, 1, it.max)} disabled={qty >= it.max} aria-label={t("أكثر")}>+</button>
+            </div>
+          ) : (
+            <>
+              <button type="button" className="pc-buy" onClick={() => orderNow(it.key)}>
+                {it.direct ? t("اطلب العرض") : t("اطلب")}
+              </button>
+              {!it.direct && (
+                <button
+                  type="button"
+                  className="pc-add"
+                  aria-label={t("أضف {0} إلى السلة", it.name)}
+                  onClick={(e) => addToCart(it.key, it.color, 1, it.max, e.currentTarget.closest("li")!.querySelector(".pc-pic")!.getBoundingClientRect())}
+                >
+                  <CartIcon size={20} />
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -194,6 +168,8 @@ function Seen({ items }: { items: CatalogItem[] }) {
 export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { items: CatalogItem[]; deals?: DealView[]; cats?: CategoryView[]; promo?: PromoView | null; /** the category a link opened (?cat=) */ cat?: string }) {
   const [sort, setSort] = useState<"default" | "low" | "high">("default");
   const [favs, toggleFav] = useFavs();
+  const cart = useCart();
+  useBarLink();
   // "all", "offers", "fav" or a category id
   const [pick, setPick] = useState(cat || "all");
   const [q, setQ] = useState("");
@@ -201,7 +177,6 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
   const [max, setMax] = useState(0);
   const amounts = items.map((i) => i.amount).filter(Boolean);
   const [low, high] = [Math.min(...amounts), Math.max(...amounts)];
-  const toGrid = (smooth = true) => setTimeout(() => document.querySelector(".pl-head")?.scrollIntoView({ behavior: smooth ? "smooth" : "instant", block: "start" }), 60);
   /** The address follows the category, so it can be copied and sent. */
   const choose = (id: string) => {
     setPick(id);
@@ -315,7 +290,7 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
           {shown.length ? (
             <ul className="pl-grid" key={searching ? "q" : pick}>
               {shown.map((it, i) => (
-                <Card key={it.key} it={it} i={i} fav={favs.includes(it.key)} onFav={() => toggleFav(it.key)} />
+                <Card key={it.key} it={it} i={i} qty={cart.reduce((n, e) => (e.k === it.key ? n + e.q : n), 0)} fav={favs.includes(it.key)} onFav={() => toggleFav(it.key)} />
               ))}
             </ul>
           ) : searching ? (
@@ -340,67 +315,5 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
         )}
       </div>
     </div>
-  );
-}
-
-/** App-style bar at the bottom of the phone screen: home, favourites, cart, my orders, delivery. */
-export function AppBar() {
-  const [view, setView] = useState("home");
-  const n = useOrderCount();
-  useEffect(() => {
-    const h = (e: Event) => setView(String((e as CustomEvent).detail));
-    window.addEventListener(VIEW_EVENT, h);
-    return () => window.removeEventListener(VIEW_EVENT, h);
-  }, []);
-  const home = () => {
-    openProduct("home");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const favs = () => {
-    openProduct("home");
-    setTimeout(() => window.dispatchEvent(new Event(FAV_VIEW)), 30);
-  };
-  return (
-    <nav className="app-bar" aria-label={t("التنقل")}>
-      <button type="button" className={view === "home" ? "on" : ""} onClick={home} aria-current={view === "home" ? "page" : undefined}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1H15v-6h-6v6H4.5a1 1 0 0 1-1-1z" />
-        </svg>
-        <span>{t("الرئيسية")}</span>
-      </button>
-      <button type="button" onClick={favs}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-        </svg>
-        <span>{t("المفضلة")}</span>
-      </button>
-      <button type="button" className="ab-order" onClick={openCart}>
-        <span className="ab-fab" data-cart-target>
-          <CartIcon size={25} />
-          <CartCount className="ab-cart-count" />
-        </span>
-        <span>{t("سلتي")}</span>
-      </button>
-      <a href="/track">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M21 8.5 12 3 3 8.5v7L12 21l9-5.5z" />
-          <path d="M3 8.5 12 14l9-5.5M12 14v7" />
-        </svg>
-        <span>{n ? t("طلباتي") : t("تتبّع")}</span>
-        {n > 0 && <span className="mo-count ab-count">{n}</span>}
-      </a>
-      <button type="button" className={view !== "home" ? "on" : ""} onClick={() => {
-        openProduct("home");
-        setTimeout(() => document.querySelector(".pl-head")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-      }}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
-          <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
-          <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
-          <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
-        </svg>
-        <span>{t("المنتجات")}</span>
-      </button>
-    </nav>
   );
 }

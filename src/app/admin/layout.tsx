@@ -4,14 +4,15 @@ import { ICON_METADATA } from "@/lib/pwa";
 import "./admin.css";
 import "./products.css";
 import "./customers.css";
+import "./work.css";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "لوحة التحكم | Pro Max",
+  title: "لوحة التحكم | برو ماكس",
   robots: { index: false, follow: false },
   icons: ICON_METADATA,
-  appleWebApp: { capable: true, title: "PM Admin", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "إدارة برو ماكس", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

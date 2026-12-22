@@ -3,7 +3,7 @@
 import { locale, t } from "../lang";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { lookupOrder, type LookupState } from "./actions";
-import { customerName, forgetOrder, rememberName, rememberOrder, savedOrders } from "../customer";
+import { customerName, forgetOrder, rememberCustomer, rememberOrder, savedOrders } from "../customer";
 import { MiniProgress, OrderStage, type StagePic } from "../OrderStage";
 
 export function LookupForm() {
@@ -14,7 +14,7 @@ export function LookupForm() {
     if (!f?.length) return;
     [...f].reverse().forEach((o) => rememberOrder(o));
     // the customer is recognised on this phone from now on (greeting with their name)
-    if (state.name && !customerName()) rememberName(state.name);
+    if (state.name && !customerName()) rememberCustomer({ name: state.name });
     if (f.length === 1) window.location.href = `/track/${f[0].t}`;
     else {
       window.scrollTo({ top: 0 });

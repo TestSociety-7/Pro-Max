@@ -3,6 +3,8 @@
 // Business facts the owner has not given yet (price, currency, delivery, returns,
 // phone) start empty: the storefront hides them or shows "to be confirmed".
 
+import { SHOP_TZ } from "./shoptime";
+
 export type FaqItem = { q: string; a: string };
 
 export type StoreSettings = {
@@ -285,12 +287,14 @@ export type Offer = {
   active: boolean;
   theme: "standard" | "blackfriday";
   endsAt: string; // "" or YYYY-MM-DD: shows a countdown and hides the offer after that day
+  endsTime: string; // "" (the whole last day) or HH:MM, shop time
+  was: number; // old price shown struck through, typed by the admin; 0 = hidden
 };
 
 export const MAX_OFFERS = 6;
 
 export const DEFAULT_OFFERS: Offer[] = [
-  { id: "duo", title: "عرض القطعتين", quantity: 2, price: 270, includesDelivery: true, badge: "عرض خاص", active: true, theme: "standard", endsAt: "" },
+  { id: "duo", title: "عرض القطعتين", quantity: 2, price: 270, includesDelivery: true, badge: "عرض خاص", active: true, theme: "standard", endsAt: "", endsTime: "", was: 0 },
   {
     id: "black-friday",
     title: "عرض الجمعة السوداء",
@@ -301,8 +305,16 @@ export const DEFAULT_OFFERS: Offer[] = [
     active: false,
     theme: "blackfriday",
     endsAt: "2026-11-30",
+    endsTime: "",
+    was: 0,
   },
 ];
+
+/** The last day of an offer and, when the admin chose one, the hour it ends. */
+export function cleanEnd(day: unknown, time: unknown): { endsAt: string; endsTime: string } {
+  const endsAt = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "";
+  return { endsAt, endsTime: endsAt && typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : "" };
+}
 
 /** Clean whatever is stored (or posted) into a safe list of offers. */
 export function cleanOffers(raw: unknown): Offer[] {
@@ -326,7 +338,8 @@ export function cleanOffers(raw: unknown): Offer[] {
       badge: String(o.badge ?? "").trim().slice(0, 30),
       active: o.active === true,
       theme: o.theme === "blackfriday" ? "blackfriday" : "standard",
-      endsAt: typeof o.endsAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.endsAt) ? o.endsAt : "",
+      ...cleanEnd(o.endsAt, o.endsTime),
+      was: oldPrice(o.was, price),
     });
   }
   return out;
@@ -334,12 +347,55 @@ export function cleanOffers(raw: unknown): Offer[] {
 
 /** Offers a customer can actually pick. */
 export function liveOffers(offers: Offer[], now = Date.now()): Offer[] {
-  return offers.filter((o) => o.active && o.price > 0 && o.title && (!o.endsAt || now < offerEndMs(o.endsAt)));
+  return offers.filter((o) => o.active && o.price > 0 && o.title && !(offerEndMs(o) <= now));
 }
 
-/** End of the offer's last day, Palestine/Israel time (UTC+2/+3; +2 keeps it inclusive). */
-export function offerEndMs(endsAt: string): number {
-  return Date.parse(`${endsAt}T23:59:59+02:00`);
+/** When an offer ends (ms). Without an hour it is the end of its last day; Infinity = no end. */
+export function offerEndMs({ endsAt, endsTime }: { endsAt: string; endsTime?: string }): number {
+  if (!endsAt) return Infinity;
+  if (!endsTime) return Date.parse(`${endsAt}T23:59:59+02:00`);
+  return Date.parse(`${endsAt}T${endsTime}:00${shopOffset(new Date(`${endsAt}T12:00:00Z`))}`);
+}
+
+/** The shop's clock on a day: +02:00 in winter, +03:00 in summer. */
+function shopOffset(day: Date): string {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: SHOP_TZ, timeZoneName: "longOffset" }).formatToParts(day).find((x) => x.type === "timeZoneName")?.value ?? "";
+  return /[+-]\d{2}:\d{2}/.exec(name)?.[0] ?? "+02:00";
+}
+
+/* ---------------------------- quick discounts ---------------------------- */
+
+/**
+ * A lower price for a while (Admin → العروض → «تخفيض سريع», person 2026-12-22), kept beside the
+ * product and never written into it: when the time is up the normal price is simply back.
+ */
+export type Discount = { price: number; endsAt: number };
+export type Discounts = Record<string, Discount>;
+
+export function cleanDiscounts(raw: unknown): Discounts {
+  const out: Discounts = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [key, v] of Object.entries(raw).slice(0, MAX_CUSTOM_PRODUCTS + 2)) {
+    const d = v as Partial<Discount> | null;
+    const price = Math.round(Number(d?.price) * 100) / 100;
+    const endsAt = Math.round(Number(d?.endsAt));
+    if (/^[a-z0-9-]{1,40}$/i.test(key) && price > 0 && price <= 1_000_000 && endsAt > 0) out[key] = { price, endsAt };
+  }
+  return out;
+}
+
+/** A price after a percent off, in whole shekels. */
+export const salePrice = (price: number, percent: number) => Math.max(1, Math.round(price * (1 - percent / 100)));
+
+/** The discount running on a product now, or null. */
+export function liveDiscount(d: Discount | undefined, price: number, now = Date.now()): Discount | null {
+  return d && now < d.endsAt && d.price < price ? d : null;
+}
+
+/** The product as customers buy it: the discount price, with the normal price as the old one. */
+export function discounted<T extends { price: number; compareAtPrice?: number }>(p: T, d: Discount | undefined, now?: number): T & { saleEnds: number } {
+  const live = liveDiscount(d, p.price, now);
+  return live ? { ...p, price: live.price, compareAtPrice: Math.max(p.price, oldPrice(p.compareAtPrice, p.price)), saleEnds: live.endsAt } : { ...p, saleEnds: 0 };
 }
 
 /* --------------------------- second product ---------------------------- */
@@ -415,6 +471,8 @@ export type BundleContent = {
   includesDelivery: boolean;
   badge: string;
   endsAt: string; // "" or YYYY-MM-DD
+  endsTime: string; // "" or HH:MM
+  was: number; // old price shown struck through; 0 = hidden
 };
 
 export const DEFAULT_BUNDLE: BundleContent = {
@@ -424,10 +482,12 @@ export const DEFAULT_BUNDLE: BundleContent = {
   includesDelivery: true,
   badge: "Black Friday",
   endsAt: "",
+  endsTime: "",
+  was: 0,
 };
 
 export function bundleLive(b: BundleContent, now = Date.now()): boolean {
-  return b.active && b.price > 0 && !!b.title.trim() && (!b.endsAt || now < offerEndMs(b.endsAt));
+  return b.active && b.price > 0 && !!b.title.trim() && now < offerEndMs(b);
 }
 
 /* -------------------- products added from the admin --------------------- */

@@ -2,6 +2,7 @@ import { requireStaff } from "@/lib/auth";
 import { ROLE_SHORT } from "@/lib/roles";
 import { navFor } from "../nav";
 import { getSettings } from "@/lib/db";
+import { translate } from "@/lib/i18n/core";
 import { logout } from "../actions";
 import { LiveTools } from "../LiveTools";
 import { ActivityLog } from "../ActivityLog";
@@ -15,9 +16,9 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   // person 2026-12-09: an employee sees only the orders, with no menu at all
   const solo = me.role === "employee";
   const liveMode = me.role === "driver" || me.role === "supplier" || me.role === "delivery" ? "driver" : me.perms.includes("orders.view") ? "orders" : "none";
-  let storeName = "Pro Max";
+  let storeName = "برو ماكس";
   try {
-    storeName = (await getSettings()).storeName || storeName;
+    storeName = translate(null, (await getSettings()).storeName || storeName);
   } catch {
     /* the page below shows a friendly message */
   }

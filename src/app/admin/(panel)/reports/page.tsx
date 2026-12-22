@@ -34,6 +34,17 @@ export default async function ReportsPage() {
     for (const o of list) products.set(o.productName, (products.get(o.productName) ?? 0) + 1);
     return { count: list.length, cents: list.reduce((n, o) => n + o.totalCents, 0), products: [...products.entries()].sort((a, b) => b[1] - a[1]) };
   };
+  // this week so far next to the same days and hours of the week before (person 2026-12-22)
+  const lastWeekStart = shopWeekStart(new Date(Date.parse(weekStart) - 86_400_000));
+  const span = (from: string, to: string) => {
+    const list = recent.filter((o) => o.createdAt >= from && o.createdAt < to);
+    const kept = list.filter((o) => o.status !== "cancelled");
+    const cents = kept.reduce((n, o) => n + o.totalCents, 0);
+    return { orders: kept.length, cents, avg: kept.length ? Math.round(cents / kept.length) : 0, lost: list.filter((o) => o.status === "cancelled" || o.status === "failed").length };
+  };
+  const nowIso = new Date().toISOString();
+  const cmpNow = span(weekStart, nowIso);
+  const cmpOld = span(lastWeekStart, new Date(Date.parse(lastWeekStart) + Date.now() - Date.parse(weekStart)).toISOString());
   const today = period(dayStart);
   const week = period(weekStart);
   const cashDrivers = [...new Set([...cashDay, ...cashWeek].map((c) => c.driverId))];
@@ -123,6 +134,32 @@ export default async function ReportsPage() {
           </section>
         ))}
       </div>
+
+      <section className="card cmp" aria-labelledby="cmp-t">
+        <h2 id="cmp-t">هذا الأسبوع مقابل السابق</h2>
+        <p className="a-hint">من بداية الأسبوع حتى الآن، مقابل نفس الأيام والساعات من الأسبوع السابق.</p>
+        <ul>
+          {(
+            [
+              ["الطلبات", cmpNow.orders, cmpOld.orders, String, true],
+              ["قيمة الطلبات", cmpNow.cents, cmpOld.cents, money, true],
+              ["متوسط الطلب", cmpNow.avg, cmpOld.avg, money, true],
+              ["ملغي أو فشل", cmpNow.lost, cmpOld.lost, String, false],
+            ] as const
+          ).map(([label, a, b, show, upIsGood]) => {
+            const diff = b ? Math.round(((a - b) / b) * 100) : null;
+            const good = diff ? diff > 0 === upIsGood : null;
+            return (
+              <li key={label}>
+                <span>{label}</span>
+                <b>{show(a)}</b>
+                <small>كان {show(b)}</small>
+                <em className={good === null ? "" : good ? "is-good" : "is-bad"}>{diff === null ? (a ? "جديد" : "—") : diff === 0 ? "بدون تغيير" : `${diff > 0 ? "زاد" : "نزل"} ${Math.abs(diff)}%`}</em>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       <section className="stats" aria-label="ملخص">
         <Tilt className="stat stat-hot">

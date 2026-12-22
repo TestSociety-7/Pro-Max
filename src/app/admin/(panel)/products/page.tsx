@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
-import { getCustomProducts, getOffers, getProduct, getRack, getShelf } from "@/lib/db";
+import { getCustomProducts, getDiscounts, getOffers, getProduct, getRack, getShelf } from "@/lib/db";
 import { textGroups } from "@/lib/i18n/texts";
-import { liveOffers, MAX_CUSTOM_PRODUCTS, photoPic, productPic, RACK_PHOTOS, SALAD_PHOTOS, shelfCat, shelfSort } from "@/lib/content";
+import { type Discounts, liveOffers, MAX_CUSTOM_PRODUCTS, photoPic, productPic, RACK_PHOTOS, SALAD_PHOTOS, shelfCat, shelfSort } from "@/lib/content";
 import { ProductsBoard, type BoardRow } from "../../ProductsBoard";
 import { PromoEditor } from "../../PromoEditor";
 import { IcPlus } from "../../icons";
@@ -10,8 +10,9 @@ import { IcPlus } from "../../icons";
 /** All products on one screen: add a new one, open one to edit, or change it with one tap. */
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ added?: string }> }) {
   await requirePerm("products.manage");
-  const [salad, rack, extras, shelf, offers, sp, texts] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getShelf(), getOffers().catch(() => []), searchParams, textGroups().catch(() => [])]);
-  const place = (key: string) => ({ key, cat: shelfCat(shelf, key), banner: !shelf.noBanner.includes(key) });
+  const [salad, rack, extras, shelf, offers, sp, texts, sales] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getShelf(), getOffers().catch(() => []), searchParams, textGroups().catch(() => []), getDiscounts().catch(() => ({}) as Discounts)]);
+  const now = Date.now();
+  const place = (key: string) => ({ key, cat: shelfCat(shelf, key), banner: !shelf.noBanner.includes(key), sale: sales[key] && sales[key].endsAt > now ? sales[key].price : 0 });
   const rows = shelfSort<BoardRow>(
     [
       { ...place("salad"), name: salad.name || "ماكنة السلطة", img: photoPic(salad.images[0] ?? SALAD_PHOTOS[0]).src, cut: false, price: salad.price, offer: liveOffers(offers)[0]?.price ?? 0, shown: salad.enabled, out: salad.availability === "sold_out", edit: "/admin/product" },

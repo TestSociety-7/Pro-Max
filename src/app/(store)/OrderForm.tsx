@@ -2,8 +2,9 @@
 
 import { copyText } from "@/lib/copy";
 import { t, pieces } from "./lang";
+import { flushSync } from "react-dom";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { customerName, rememberName, rememberOrder } from "./customer";
+import { rememberCustomer, rememberOrder, savedCustomer, type Customer } from "./customer";
 import { InstallCard, NotifyConsent } from "./CustomerApp";
 import { placeOrder, type OrderState } from "./actions";
 import { useSelectedColor } from "./client";
@@ -11,7 +12,7 @@ import { validateOrder, type FieldErrors, type OrderInput } from "@/lib/validati
 import { CheckIcon, WhatsAppIcon } from "./icons";
 import { Celebration } from "./showcase";
 import { money, OFFER_EVENT, type OfferView } from "./offers";
-import { ITEM_EVENT } from "./shop";
+import { ITEM_EVENT } from "./open";
 import { cartTotals } from "@/lib/cart";
 import { useCartLines, type CartInfo } from "./cartui";
 import { cartEntries, clearCart, openCart } from "./cart";
@@ -46,7 +47,7 @@ type Props = {
   /** Web Push key, for the customer's yes / no notification question after ordering */
   vapidKey?: string;
   /** rack + salad maker together at one price, when it is on */
-  bundle: { title: string; priceCents: number; includesDelivery: boolean } | null;
+  bundle: { title: string; priceCents: number; wasCents: number; includesDelivery: boolean } | null;
   /** products added from the admin */
   extras?: { id: string; name: string; img: string; cut?: boolean; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean; was?: string }[];
   /** «سلتي»: prices of every product, to order the whole cart at once */
@@ -102,6 +103,7 @@ export function ShortLink({ code }: { code: string }) {
   );
 }
 
+const FIELD_NAME: Partial<Record<keyof OrderInput, string>> = { color: "اللون", quantity: "الكمية", zone: "منطقة التوصيل", name: "الاسم", phone: "الهاتف", area: "المدينة / البلدة", address: "العنوان" };
 const FIELD_ORDER: (keyof OrderInput)[] = ["color", "quantity", "zone", "name", "phone", "area", "address", "note"];
 
 export function OrderForm(p: Props) {
@@ -182,11 +184,23 @@ export function OrderForm(p: Props) {
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  // returning customer: their name from the last order on this phone is filled in
+  // returning customer: the delivery details of the last order on this phone are filled in, and
+  // shown as one short card instead of the fields (they stay in the form, «تعديل» opens them)
+  const [known, setKnown] = useState<Customer | null>(null);
+  const [left, setLeft] = useState<(keyof OrderInput)[] | null>(null);
+  const sent = useRef<Customer | null>(null);
   useEffect(() => {
-    const el = formRef.current?.querySelector<HTMLInputElement>('input[name="name"]');
-    const n = customerName();
-    if (el && n && !el.value) el.value = n;
+    const form = formRef.current;
+    if (!form) return;
+    const c = savedCustomer();
+    for (const k of ["name", "phone", "area", "address"] as const) {
+      const el = form.querySelector<HTMLInputElement>(`input[name="${k}"]`);
+      if (el && c[k] && !el.value) el.value = c[k];
+    }
+    const area = p.zones.length === 1 || p.zones.some((z) => z.key === c.zone);
+    if (area && p.zones.length > 1) setZone(c.zone);
+    if (area && c.name && c.phone && c.area && c.address) setKnown(c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const successRef = useRef<HTMLDivElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -215,7 +229,7 @@ export function OrderForm(p: Props) {
     if (state.status === "success" && item === "cart") clearCart();
     if (state.status === "success" && state.track) {
       rememberOrder({ ref: state.ref, t: state.track });
-      rememberName(state.name);
+      rememberCustomer(sent.current ?? { name: state.name });
     }
   }, [state]);
 
@@ -224,7 +238,7 @@ export function OrderForm(p: Props) {
     if (state.status === "error") {
       setDrive(0);
       const first = FIELD_ORDER.find((f) => state.fieldErrors?.[f]);
-      if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      if (first) goTo(first);
       else errorRef.current?.focus();
       setTouched(false);
     }
@@ -252,6 +266,11 @@ export function OrderForm(p: Props) {
   // prices that already include delivery: show the full price even before the zone is picked
   const cartFee = zone || ct.deliveryInPrice ? ct.deliveryCents : 0;
   if (isCart) total = ct.goodsCents + cartFee;
+
+  const one = extra ? extra.id : isRack ? "rack" : !offer && !isBundle ? "salad" : "";
+  const deal = isBundle ? p.bundle! : offer;
+  const oneInfo = p.cart?.products[one];
+  const offCents = isCart ? cartData.offCents : deal ? (deal.wasCents ? deal.wasCents - deal.priceCents : 0) : oneInfo?.wasCents ? (oneInfo.wasCents - oneInfo.priceCents) * qty : 0;
 
   const values = state.status === "error" ? state.values ?? {} : {};
 
@@ -284,6 +303,8 @@ export function OrderForm(p: Props) {
     const errs = validateOrder(readForm(e.currentTarget), opts);
     if (!Object.keys(errs).length) {
       setClientErrors({});
+      const v = readForm(e.currentTarget);
+      sent.current = { name: v.name, phone: v.phone, area: v.area, address: v.address, zone: v.zone };
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
         setDrive(1);
         setTimeout(() => setDrive(2), 1500);
@@ -295,8 +316,23 @@ export function OrderForm(p: Props) {
     setClientErrors(errs);
     setTouched(true);
     const first = FIELD_ORDER.find((f) => errs[f]);
-    if (first) e.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+    if (first) goTo(first);
   }
+
+  /** Opens the delivery fields when they are folded, then puts the cursor in one of them. */
+  function goTo(f: keyof OrderInput) {
+    flushSync(() => setKnown(null));
+    formRef.current?.querySelector<HTMLElement>(`[name="${f}"]`)?.focus();
+  }
+
+  // what is still missing, said above the button while the customer types
+  function check() {
+    if (!formRef.current) return;
+    const e = validateOrder(readForm(formRef.current), opts);
+    const next = FIELD_ORDER.filter((f) => e[f]);
+    setLeft((was) => (was && was.join() === next.join() ? was : next));
+  }
+  useEffect(check, [zone, item, color, known, opts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function onBlurValidate() {
     if (!touched || !formRef.current) return;
@@ -451,7 +487,7 @@ export function OrderForm(p: Props) {
   });
 
   return (
-    <form ref={formRef} action={action} onSubmit={onSubmit} noValidate className="order-form" aria-describedby="cod-note">
+    <form ref={formRef} action={action} onSubmit={onSubmit} onInput={check} noValidate className="order-form" aria-describedby="cod-note">
       <input type="hidden" name="idempotencyKey" value={key} />
       <div className="hp" aria-hidden>
         <label>
@@ -504,7 +540,7 @@ export function OrderForm(p: Props) {
                     <img src={p.cart?.products.salad?.img} alt="" width={64} height={64} className="item-photo" />
                     <span>{p.cart?.products.salad?.name}</span>
                     <small className="item-price">
-                      {!p.offers[0] && p.saladWas ? <s className="item-was">{p.saladWas}</s> : null}
+                      {p.saladWas ? <s className="item-was">{p.saladWas}</s> : null}
                       {p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}
                     </small>
                   </label>
@@ -528,7 +564,7 @@ export function OrderForm(p: Props) {
             {p.bundle && (
               <label className="item-option item-bundle">
                 <input type="radio" name="item_pick" value="bundle" checked={isBundle} onChange={() => pickItem("bundle")} />
-                <span className="pack-tag">Black Friday</span>
+                <span className="pack-tag">{t("الجمعة السوداء")}</span>
                 {/* both products of the offer, side by side */}
                 <span className="bundle-pics" aria-hidden>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -538,7 +574,10 @@ export function OrderForm(p: Props) {
                   <img src={p.cart?.products.salad?.img} alt="" className="item-photo" />
                 </span>
                 <span>{p.bundle.title}</span>
-                <small className="item-price">{`${money(p.bundle.priceCents, p.currency)}${p.bundle.includesDelivery ? t(" مع التوصيل") : ""}`}</small>
+                <small className="item-price">
+                  {p.bundle.wasCents > 0 && <s className="item-was">{money(p.bundle.wasCents, p.currency)}</s>}
+                  {`${money(p.bundle.priceCents, p.currency)}${p.bundle.includesDelivery ? t(" مع التوصيل") : ""}`}
+                </small>
               </label>
             )}
           </div>
@@ -667,10 +706,29 @@ export function OrderForm(p: Props) {
         </div>
       )}
 
+      {known && (
+        <div className="field deliver-to">
+          <span className="dt-pin" aria-hidden>
+            <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.4" /></svg>
+          </span>
+          <div>
+            <small>{t("نوصّل إلى")}</small>
+            <b dir="auto">{known.name}</b>
+            <span dir="auto">{[known.area, known.address].join(" · ")}</span>
+            <span>
+              {p.zones.length > 1 && <>{p.zones.find((z) => z.key === zone)?.label} · </>}
+              <bdi dir="ltr">{known.phone}</bdi>
+            </span>
+          </div>
+          <button type="button" onClick={() => goTo("name")}>
+            {t("تعديل")}
+          </button>
+        </div>
+      )}
       {p.zones.length === 1 ? (
         <input type="hidden" name="zone" value={p.zones[0].key} />
       ) : (
-        <fieldset className="field">
+        <fieldset className="field" hidden={!!known}>
           <legend>{t("منطقة التوصيل")}</legend>
           <div className="zone-options">
             {p.zones.map((z) => (
@@ -695,12 +753,12 @@ export function OrderForm(p: Props) {
         </fieldset>
       )}
 
-      <fieldset className="field contact-box">
+      <fieldset className="field contact-box" hidden={!!known}>
       <legend>{t("معلومات التوصيل")}</legend>
       <div className="field-row">
         <div className="field">
           <label htmlFor="name">{t("الاسم")}</label>
-          <input id="name" name="name" autoComplete="name" placeholder={t("الاسم الكامل")} defaultValue={values.name} onBlur={onBlurValidate} maxLength={80} enterKeyHint="next" {...a11y("name")} />
+          <input id="name" name="name" required minLength={2} autoComplete="name" placeholder={t("الاسم الكامل")} defaultValue={values.name} onBlur={onBlurValidate} maxLength={80} enterKeyHint="next" {...a11y("name")} />
           {err("name")}
         </div>
 
@@ -708,6 +766,8 @@ export function OrderForm(p: Props) {
           <label htmlFor="phone">{t("الهاتف")}</label>
           <input
             id="phone"
+            required
+            pattern="[+0-9٠-٩ \(\)\-]{9,24}"
             name="phone"
             type="tel"
             inputMode="tel"
@@ -729,6 +789,8 @@ export function OrderForm(p: Props) {
           <label htmlFor="area">{t("المدينة / البلدة")}</label>
           <input
             id="area"
+            required
+            minLength={2}
             name="area"
             autoComplete="address-level2"
             placeholder={t("اسم مدينتك أو بلدتك")}
@@ -745,6 +807,8 @@ export function OrderForm(p: Props) {
           <label htmlFor="address">{t("العنوان")}</label>
           <input
             id="address"
+            required
+            minLength={2}
             name="address"
             autoComplete="street-address"
             defaultValue={values.address}
@@ -761,6 +825,7 @@ export function OrderForm(p: Props) {
       <input type="hidden" name="note" value="" />
 
       <div className="summary" aria-live="polite">
+        <strong className="summary-title">{t("ملخّص الطلب")}</strong>
         <div>
           <span>{isCart ? `${t("المنتجات")} (${pieces(ct.units)})` : extra ? `${extra.name} × ${qty}` : isBundle ? p.bundle!.title : offer ? offer.title : isRack ? `${p.rack!.name} × ${qty}` : t("السعر × {0}", qty)}</span>
           <span>{money(isCart ? ct.fullCents : subtotal, p.currency)}</span>
@@ -773,6 +838,12 @@ export function OrderForm(p: Props) {
           <div className="cs-save">
             <span>{t("توفير: توصيل واحد لكل الطلب")}</span>
             <span>−{money(ct.savedCents, p.currency)}</span>
+          </div>
+        )}
+        {offCents > 0 && (
+          <div className="cs-save">
+            <span>{t("وفّرت من الخصومات")}</span>
+            <span>{money(offCents, p.currency)}</span>
           </div>
         )}
         <div className="summary-total">
@@ -794,6 +865,25 @@ export function OrderForm(p: Props) {
       {state.status === "error" && (
         <p className="form-error" role="alert" ref={errorRef} tabIndex={-1}>
           {t(state.message)}
+        </p>
+      )}
+
+      {left && (
+        <p className={`form-left${left.length ? "" : " is-ready"}`}>
+          {left.length ? (
+            <>
+              {t("باقي:")}{" "}
+              {left.map((f) => (
+                <button key={f} type="button" onClick={() => goTo(f)}>
+                  {t(FIELD_NAME[f] ?? "")}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              <CheckIcon /> {t("كل شيء جاهز")}
+            </>
+          )}
         </p>
       )}
 
