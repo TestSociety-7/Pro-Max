@@ -1,5 +1,8 @@
 import { requirePerm } from "@/lib/auth";
-import { getRack } from "@/lib/db";
+import { getRack, getShelf } from "@/lib/db";
+import { RACK_PHOTOS } from "@/lib/content";
+import { ImagePicker } from "@/app/admin/ImagePicker";
+import { ShelfFields } from "@/app/admin/ShelfFields";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "@/app/admin/AdminForm";
 import { updateRack } from "@/app/admin/actions";
@@ -7,12 +10,12 @@ import { ProductSwitch } from "../ProductSwitch";
 
 export default async function RackPage() {
   await requirePerm("products.manage");
-  const r = await getRack();
+  const [r, shelf] = await Promise.all([getRack(), getShelf()]);
 
   return (
     <>
       <div className="page-head">
-        <div><p className="eyebrow">المحتوى</p><h1>المنتج</h1></div>
+        <div><p className="eyebrow">المحتوى</p><h1>{r.name}</h1></div>
       </div>
       <ProductSwitch current="rack" />
       <p className="lead">منشر الغسيل الكهربائي. كل ما تكتبه هنا يظهر في صفحة المتجر فور الحفظ.</p>
@@ -63,21 +66,25 @@ export default async function RackPage() {
         </fieldset>
 
         <fieldset className="card">
+          <legend>الصور</legend>
+          <ImagePicker initial={r.images.length ? r.images : RACK_PHOTOS} />
+        </fieldset>
+
+        <fieldset className="card">
+          <legend>مكانه في المتجر</legend>
+          <ShelfFields shelf={shelf} k="rack" />
+        </fieldset>
+
+        <fieldset className="card">
           <legend>النص في صفحة المتجر</legend>
-          <Field name="headline" label="العنوان">
-            <input {...f("headline")} defaultValue={r.headline} dir="auto" />
-          </Field>
+          <input type="hidden" name="headline" value={r.headline} />
+          <input type="hidden" name="featuresTitle" value={r.featuresTitle} />
+          <input type="hidden" name="outro" value={r.outro} />
           <Field name="intro" label="الفقرة">
             <textarea {...f("intro")} rows={3} defaultValue={r.intro} dir="auto" />
           </Field>
-          <Field name="featuresTitle" label="عنوان المميزات">
-            <input {...f("featuresTitle")} defaultValue={r.featuresTitle} dir="auto" />
-          </Field>
           <Field name="features" label="المميزات" hint="ميزة في كل سطر.">
             <textarea {...f("features")} rows={7} defaultValue={r.features.join("\n")} dir="auto" />
-          </Field>
-          <Field name="outro" label="السطر الأخير">
-            <input {...f("outro")} defaultValue={r.outro} dir="auto" />
           </Field>
         </fieldset>
       </AdminForm>

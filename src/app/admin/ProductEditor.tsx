@@ -3,11 +3,16 @@ import { AdminForm, Field } from "./AdminForm";
 import { saveCustomProduct } from "./actions";
 import { ImagePicker } from "./ImagePicker";
 import { ProductPreview } from "./ProductPreview";
-import { mediaUrl, type CustomProduct } from "@/lib/content";
+import { CutPicker } from "./CutPicker";
+import { ShelfFields } from "./ShelfFields";
+import { isBuiltin, productPic, type CustomProduct, type Shelf } from "@/lib/content";
 
 /** The form for a product added by the owner: three short steps, a live preview, everything else folded away. */
-export function ProductEditor({ p }: { p: CustomProduct }) {
+export function ProductEditor({ p, shelf }: { p: CustomProduct; shelf: Shelf }) {
   const isNew = !p.id;
+  const pic = productPic(p);
+  // a main product already has its own background-free photo
+  const shipped = isBuiltin(p.id) ? productPic({ ...p, cut: null }) : undefined;
   return (
     <AdminForm action={saveCustomProduct} submitLabel={isNew ? "إضافة المنتج إلى المتجر" : "حفظ التغييرات"} className="admin-form wide pe-form">
       <input type="hidden" name="id" value={p.id} />
@@ -18,6 +23,7 @@ export function ProductEditor({ p }: { p: CustomProduct }) {
               <span className="pe-n">1</span> الصور
             </legend>
             <ImagePicker initial={p.images} />
+            <CutPicker initial={p.cut ?? null} first={p.images[0] ?? null} shipped={shipped} />
           </fieldset>
 
           <fieldset className="card pe-step">
@@ -57,12 +63,19 @@ export function ProductEditor({ p }: { p: CustomProduct }) {
             <legend>
               <span className="pe-n">3</span> الوصف <small>(اختياري)</small>
             </legend>
-            <Field name="intro" label="وصف قصير" hint="جملة أو جملتان تظهران تحت اسم المنتج.">
+            <Field name="intro" label="وصف قصير" hint="جملة أو جملتان: ما هو، ولماذا يحتاجه الزبون.">
               <textarea {...f("intro")} rows={3} defaultValue={p.intro} dir="auto" />
             </Field>
-            <Field name="features" label="المميزات" hint="ميزة في كل سطر. يمكنك البدء بإيموجي مثل ⚡ أو ✅.">
+            <Field name="features" label="المميزات" hint="ميزة في كل سطر. الأرقام مثل «2500 واط» تظهر كبيرة في صفحة المنتج.">
               <textarea {...f("features")} rows={4} defaultValue={p.features.join("\n")} dir="auto" />
             </Field>
+          </fieldset>
+
+          <fieldset className="card pe-step">
+            <legend>
+              <span className="pe-n">4</span> مكانه في المتجر
+            </legend>
+            <ShelfFields shelf={shelf} k={p.id} />
           </fieldset>
 
           <details className="more-opts">
@@ -81,18 +94,16 @@ export function ProductEditor({ p }: { p: CustomProduct }) {
                 </select>
               </Field>
             </div>
-            <div className="grid-2">
+            <div>
+              <input type="hidden" name="featuresTitle" value={p.featuresTitle} />
               <Field name="whatsappTitle" label="السطر الأول في رسالة واتساب" hint="اتركه فارغاً ليكون اسم المنتج.">
                 <input {...f("whatsappTitle")} defaultValue={p.whatsappTitle} dir="auto" />
-              </Field>
-              <Field name="featuresTitle" label="عنوان المميزات">
-                <input {...f("featuresTitle")} defaultValue={p.featuresTitle} dir="auto" />
               </Field>
             </div>
           </details>
         </div>
         <aside className="pe-side">
-          <ProductPreview initial={{ name: p.name, price: p.price, incl: p.includesDelivery, img: p.images[0] ? mediaUrl(p.images[0].thumb) : "" }} />
+          <ProductPreview initial={{ name: p.name, price: p.price, was: p.compareAtPrice ?? 0, incl: p.includesDelivery, badge: p.badge, img: pic.src, cut: pic.cut }} />
         </aside>
       </div>
     </AdminForm>

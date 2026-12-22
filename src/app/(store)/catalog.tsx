@@ -5,15 +5,18 @@
 // straight to the order form with that product chosen.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { chooseItem, VIEW_EVENT } from "./rack";
+import { chooseItem, VIEW_EVENT } from "./shop";
 import { openCheckout } from "./checkout";
 import { InstallCard, useOrderCount } from "./CustomerApp";
+import { HomeCategories } from "./categories";
+import { InstallSection } from "./install";
+import { ServiceJourney } from "./journey";
 import { useTilt } from "./offers";
 import { addToCart, openCart, useFavs } from "./cart";
 import { CartCount, CartIcon } from "./cartui";
 import { HomeHeader } from "./HomeHeader";
 import { HomeDeals, type DealView } from "./deals";
-import { FlameIcon } from "./icons";
+import { CategoryIcon, FlameIcon } from "./icons";
 import { PriceDrop } from "./PriceDrop";
 
 export type CatalogItem = {
@@ -43,7 +46,14 @@ export type CatalogItem = {
   off?: number;
   /** the product with the most real orders this week («الأكثر طلباً») */
   hot?: boolean;
+  /** category id chosen in the admin ("" = none) */
+  cat: string;
+  /** shown in the big banner, and the short words it gets there */
+  banner: boolean;
+  phrase: string;
 };
+
+export type CategoryView = { id: string; name: string; icon: string };
 
 
 const OPEN_EVENT = "promax:open-product";
@@ -101,20 +111,26 @@ function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean;
       <button type="button" className="cc-open" onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={`تفاصيل ${it.name}`}>
         <Stage item={it} />
       </button>
-      {(it.badge || it.soldOut) && <span className={`cc-badge${it.soldOut ? " is-out" : ""}`}>{it.soldOut ? "نفدت الكمية" : it.badge}</span>}
-      {!it.soldOut && !!it.off && <span className="cc-off">-{it.off}%</span>}
-      {!it.soldOut && it.hot && (
-        <span className="cc-hot">
+      {/* one clear tag per card, never cut off (person 2026-12-22: tidier cards) */}
+      {it.soldOut ? (
+        <span className="cc-badge is-out">نفدت الكمية</span>
+      ) : it.hot ? (
+        <span className="cc-badge is-hot">
           <FlameIcon size={12} /> الأكثر طلباً
         </span>
-      )}
+      ) : it.off ? (
+        <span className="cc-badge">
+          خصم <bdi dir="ltr">{it.off}%</bdi>
+        </span>
+      ) : it.badge ? (
+        <span className="cc-badge">{it.badge}</span>
+      ) : null}
       <button type="button" className={`cc-heart${fav ? " on" : ""}`} onClick={onFav} aria-pressed={fav} aria-label={fav ? "إزالة من المفضلة" : "أضف إلى المفضلة"}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
         </svg>
       </button>
       <div className="cc-body">
-        {it.note && it.price && <span className="cc-note">{it.note}</span>}
         <h3>
           <button type="button" onClick={(e) => openProduct(it.key, e.currentTarget.closest("li")?.querySelector(".cc-open img"))}>
             {it.name}
@@ -124,6 +140,7 @@ function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean;
           {it.price ? <PriceDrop text={it.price} was={it.was} /> : "السعر يُعلن قريباً"}
           {it.was && it.price ? <s className="cc-was">{it.was}</s> : null}
         </strong>
+        {it.note && it.price && <span className="cc-note">{it.note}</span>}
         {canBuy && it.direct ? (
           <button type="button" className="btn btn-primary cc-buy" onClick={() => orderNow(it.key)}>
             اطلب العرض
@@ -151,53 +168,60 @@ function Card({ it, i, fav, onFav }: { it: CatalogItem; i: number; fav: boolean;
   );
 }
 
-export function Catalog({ items, deals = [] }: { items: CatalogItem[]; deals?: DealView[] }) {
-  const q = "";
+export function Catalog({ items, deals = [], cats = [] }: { items: CatalogItem[]; deals?: DealView[]; cats?: CategoryView[] }) {
   const [sort, setSort] = useState<"default" | "low" | "high">("default");
   const [favs, toggleFav] = useFavs();
-  const [onlyFav, setOnlyFav] = useState(false);
+  // "all", "fav" or a category id
+  const [pick, setPick] = useState("all");
+  const toGrid = () => setTimeout(() => document.querySelector(".cat-head")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   useEffect(() => {
     const on = () => {
-      setOnlyFav(true);
-      setTimeout(() => document.querySelector(".cat-head")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      setPick("fav");
+      toGrid();
     };
     window.addEventListener(FAV_VIEW, on);
     return () => window.removeEventListener(FAV_VIEW, on);
   }, []);
+  // categories without a visible product are not shown
+  const used = useMemo(() => cats.filter((c) => items.some((i) => i.cat === c.id)), [cats, items]);
   const shown = useMemo(() => {
-    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const list = items.filter((it) => (!onlyFav || favs.includes(it.key)) && words.every((w) => `${it.name} ${it.line} ${it.badge}`.toLowerCase().includes(w)));
+    const list = items.filter((it) => (pick === "all" ? true : pick === "fav" ? favs.includes(it.key) : it.cat === pick));
     if (sort === "default") return list;
     return [...list].sort((a, b) => {
       // products without a price go last
       if (!a.amount !== !b.amount) return a.amount ? -1 : 1;
       return sort === "low" ? a.amount - b.amount : b.amount - a.amount;
     });
-  }, [items, q, sort, onlyFav, favs]);
+  }, [items, sort, pick, favs]);
+  const title = pick === "all" ? "كل المنتجات" : pick === "fav" ? "المفضلة" : (used.find((c) => c.id === pick)?.name ?? "كل المنتجات");
+  const chip = (id: string, label: React.ReactNode) => (
+    <button key={id} type="button" role="tab" aria-selected={pick === id} onClick={() => setPick(id)}>
+      {label}
+    </button>
+  );
 
   return (
     <div className="catalog">
       {/* the home header (person 2026-12-07); it shows the «أهلاً» line itself */}
-      {!q && <HomeHeader items={items} />}
-      {/* offers right under the header (person 2026-12-17) */}
-      {!q && <HomeDeals items={items} deals={deals} />}
+      <HomeHeader items={items} />
+      {/* offers right under the header (person 2026-12-17), then the categories (2026-12-22) */}
+      <HomeDeals items={items} deals={deals} />
+      <HomeCategories
+        cats={used}
+        items={items}
+        onPick={(id) => {
+          setPick(id);
+          toGrid();
+        }}
+      />
 
       <div className="cat-head">
         <div>
-          <h2>{q ? "نتائج البحث" : onlyFav ? "المفضلة" : "كل المنتجات"}</h2>
+          <h2>{title}</h2>
           <small>
             {shown.length} {shown.length === 1 ? "منتج" : shown.length === 2 ? "منتجان" : shown.length <= 10 ? "منتجات" : "منتجاً"}
           </small>
         </div>
-        <div className="cat-tools">
-          <div className="cat-filter" role="tablist" aria-label="عرض">
-            <button type="button" role="tab" aria-selected={!onlyFav} onClick={() => setOnlyFav(false)}>
-              الكل
-            </button>
-            <button type="button" role="tab" aria-selected={onlyFav} onClick={() => setOnlyFav(true)}>
-              ♥ المفضلة{favs.length ? ` ${favs.length}` : ""}
-            </button>
-          </div>
         <label className="cat-sort">
           <span className="sr-only">الترتيب</span>
           <select name="catalog-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
@@ -206,21 +230,33 @@ export function Catalog({ items, deals = [] }: { items: CatalogItem[]; deals?: D
             <option value="high">السعر: الأعلى أولاً</option>
           </select>
         </label>
-        </div>
+      </div>
+      <div className="cat-pills" role="tablist" aria-label="تصفية المنتجات">
+        {chip("all", "الكل")}
+        {used.map((c) =>
+          chip(
+            c.id,
+            <>
+              <CategoryIcon name={c.icon} size={17} /> {c.name}
+            </>,
+          ),
+        )}
+        {chip("fav", <>♥ المفضلة{favs.length ? ` ${favs.length}` : ""}</>)}
       </div>
 
       {shown.length ? (
-        <ul className="cat-grid">
+        <ul className="cat-grid" key={pick}>
           {shown.map((it, i) => (
             <Card key={it.key} it={it} i={i} fav={favs.includes(it.key)} onFav={() => toggleFav(it.key)} />
           ))}
         </ul>
       ) : (
-        <p className="cat-empty">{onlyFav ? "لم تضف أي منتج إلى المفضلة بعد. اضغط ♡ على أي منتج." : "لا يوجد منتج بهذا الاسم. جرّب كلمة أخرى."}</p>
+        <p className="cat-empty">{pick === "fav" ? "لم تضف أي منتج إلى المفضلة بعد. اضغط ♡ على أي منتج." : "لا توجد منتجات في هذا القسم الآن."}</p>
       )}
 
+      <ServiceJourney />
+      <InstallSection />
       <InstallCard prompt />
-
     </div>
   );
 }

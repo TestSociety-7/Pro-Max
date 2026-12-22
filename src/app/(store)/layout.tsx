@@ -6,7 +6,9 @@ import { SITE_URL } from "@/lib/site";
 import { Analytics } from "@vercel/analytics/next";
 import { Presence } from "./Presence";
 import { EntryNotifyAsk } from "./CustomerApp";
+import { InstallGuide } from "./install";
 import "./store.css";
+import "./shop.css";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +35,8 @@ const IMG_RETRY = `(function(){function r(i){if(i.dataset.r)return;var s=i.curre
 
 // Splash on the first customer visit and the first launch from the home-screen icon; ?splash=1 forces it.
 // direction of page-to-page slides (back = the other way).
-const APP_BOOT = `(function(){try{var d=document.documentElement,s=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,first=!localStorage.getItem("pm_splash_seen"),launch=s&&!sessionStorage.getItem("pm_splash"),force=/[?&]splash=1/.test(location.search);if(first||launch||force){d.classList.add("pm-splash");localStorage.setItem("pm_splash_seen","1");sessionStorage.setItem("pm_splash","1");setTimeout(function(){d.classList.remove("pm-splash")},2200)}addEventListener("pagereveal",function(e){var a=window.navigation&&navigation.activation;d.dataset.nav=a&&a.navigationType==="traverse"?"back":"fwd"})}catch(e){}})();`;
+// Android's one-tap install offer can come before the page wakes up: it is kept for install.tsx.
+const APP_BOOT = `addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__pmInstall=e;dispatchEvent(new Event("promax:install-ready"))});(function(){try{var d=document.documentElement,s=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,first=!localStorage.getItem("pm_splash_seen"),launch=s&&!sessionStorage.getItem("pm_splash"),force=/[?&]splash=1/.test(location.search);if(first||launch||force){d.classList.add("pm-splash");localStorage.setItem("pm_splash_seen","1");sessionStorage.setItem("pm_splash","1");setTimeout(function(){d.classList.remove("pm-splash")},2200)}addEventListener("pagereveal",function(e){var a=window.navigation&&navigation.activation;d.dataset.nav=a&&a.navigationType==="traverse"?"back":"fwd"})}catch(e){}})();`;
 
 export const viewport: Viewport = {
   themeColor: "#060505",
@@ -64,6 +67,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         {children}
         <Presence />
         <EntryNotifyAsk />
+        <InstallGuide />
         {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>

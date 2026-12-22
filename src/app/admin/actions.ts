@@ -16,7 +16,7 @@ import {
 } from "@/lib/auth";
 import { audit, createSiteMessage, deletePushStats, deleteSiteMessages, endSiteMessage, extendSiteMessage, savePushStat } from "@/lib/ops";
 import { DELAY_SECS, MAX_VIEWS, SHOW_SECS, SITE_MINUTES, TTL_HOURS, minutesLabel } from "@/lib/notify-options";
-import { changeStatus } from "@/lib/orderflow";
+import { changeStatus, pushNote } from "@/lib/orderflow";
 import { homeFor } from "@/lib/roles";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import {
@@ -41,6 +41,8 @@ import {
   saveBundle,
   getCustomProducts,
   saveCustomProducts,
+  getShelf,
+  saveShelf,
   saveMedia,
   deleteMedia,
 } from "@/lib/db";
@@ -57,8 +59,8 @@ import {
   type BundleContent,
   type CustomProduct,
   type ProductImage,
-  cleanCustomProducts,
-  newCustomProduct,
+  cleanImages,
+  isBuiltin,
   MAX_CUSTOM_PRODUCTS,
   MAX_PRODUCT_IMAGES,
 } from "@/lib/content";
@@ -148,7 +150,11 @@ export async function setOrderStatus(_prev: FormState, fd: FormData): Promise<Fo
   const message = s(fd, "customerMessage", 400);
   const failReason = s(fd, "failReason", 400);
   if (status === "failed" && !failReason) return { message: "اكتب سبب فشل التوصيل.", errors: { failReason: "اكتب السبب." } };
-  if (status !== o.status || message) await changeStatus(o, status, actor, { message, failReason });
+  let told = "";
+  if (status !== o.status || message) {
+    const { phones } = await changeStatus(o, status, actor, { message, failReason });
+    if (status !== "new" || message) told = " " + pushNote(phones);
+  }
   if (note !== o.adminNote) {
     const { setAdminNote, addOrderEvent } = await import("@/lib/ops");
     await setAdminNote(id, note);
@@ -157,7 +163,7 @@ export async function setOrderStatus(_prev: FormState, fd: FormData): Promise<Fo
   }
   revalidatePath("/admin");
   revalidatePath(`/admin/orders/${id}`);
-  return { ok: true, message: "تم تحديث الطلب." };
+  return { ok: true, message: "تم تحديث الطلب." + told };
 }
 
 /** Delete the extra copies of duplicate orders (keeps the first order of each group). */
@@ -212,6 +218,8 @@ export async function updateProduct(_prev: FormState, fd: FormData): Promise<For
     uses: lines(s(fd, "uses", 2000)),
     included: lines(s(fd, "included", 4000)),
     faqs,
+    enabled: fd.get("enabled") === "on",
+    images: postedImages(fd) ?? current.images,
   };
   if (next.compareAtPrice && next.compareAtPrice <= next.price) {
     errors.compareAtPrice = "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي، أو اتركه فارغاً.";
@@ -219,6 +227,8 @@ export async function updateProduct(_prev: FormState, fd: FormData): Promise<For
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
 
   await saveProduct(next);
+  await saveShelfFields("salad", fd);
+  await dropPhotos(current.images, next.images);
   await audit(await actorOf(me), "product.save", "ماكنة السلطة", `السعر ${next.price} · ${next.availability}`);
   revalidatePath("/", "layout");
   return { ok: true, message: "تم حفظ المنتج وتحديث صفحة المتجر." };
@@ -244,10 +254,13 @@ export async function updateRack(_prev: FormState, fd: FormData): Promise<FormSt
     featuresTitle: s(fd, "featuresTitle", 80),
     features: lines(s(fd, "features", 3000)),
     outro: s(fd, "outro", 300),
+    images: postedImages(fd) ?? current.images,
   };
   if (next.compareAtPrice && next.compareAtPrice <= next.price) errors.compareAtPrice = "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي، أو اتركه فارغاً.";
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
   await saveRack(next);
+  await saveShelfFields("rack", fd);
+  await dropPhotos(current.images, next.images);
   await audit(await actorOf(me), "product.save", next.name, `السعر ${next.price} · ${next.availability}`);
   revalidatePath("/", "layout");
   return { ok: true, message: "تم حفظ المنشر وتحديث صفحة المتجر." };
@@ -534,6 +547,37 @@ export async function updateBundle(_prev: FormState, fd: FormData): Promise<Form
 
 /* ------------------------- products added by the owner ------------------------- */
 
+/** Photos posted by the image picker; null when the form has none (keeps what is saved). */
+function postedImages(fd: FormData, field = "images"): ProductImage[] | null {
+  const raw = s(fd, field, 20000);
+  if (!raw) return null;
+  try {
+    return cleanImages(JSON.parse(raw)).slice(0, MAX_PRODUCT_IMAGES);
+  } catch {
+    return null;
+  }
+}
+
+/** Photos taken off a product are deleted from the database. */
+async function dropPhotos(before: ProductImage[], after: ProductImage[]) {
+  const keep = new Set(after.flatMap((i) => [i.full, i.thumb]));
+  const gone = before.flatMap((i) => [i.full, i.thumb]).filter((x) => !keep.has(x));
+  if (gone.length) await deleteMedia(gone).catch(() => {});
+}
+
+/** Category, banner words and banner switch, sent by every product form. */
+async function saveShelfFields(key: string, fd: FormData) {
+  if (!fd.has("cat")) return;
+  const shelf = await getShelf();
+  shelf.cat[key] = s(fd, "cat", 24);
+  const phrase = s(fd, "phrase", 24);
+  if (phrase) shelf.phrase[key] = phrase;
+  else delete shelf.phrase[key];
+  shelf.noBanner = shelf.noBanner.filter((k) => k !== key);
+  if (fd.get("banner") !== "on") shelf.noBanner.push(key);
+  await saveShelf(shelf);
+}
+
 const IMAGE_TYPES: Record<string, (b: Buffer) => boolean> = {
   "image/webp": (b) => b.subarray(0, 4).toString("ascii") === "RIFF" && b.subarray(8, 12).toString("ascii") === "WEBP",
   "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8,
@@ -548,6 +592,17 @@ async function storeImage(f: FormDataEntryValue | null, maxBytes: number): Promi
   const buf = Buffer.from(await f.arrayBuffer());
   if (!check || !check(buf)) return null;
   const id = newId();
+  // iPhones can only send background-free photos as heavy PNG: stored as light WebP instead
+  if (f.type === "image/png") {
+    try {
+      const { default: sharp } = await import("sharp");
+      const webp = await sharp(buf).webp({ quality: 88, alphaQuality: 92, effort: 4 }).toBuffer();
+      await saveMedia(id, "image/webp", webp.toString("base64"));
+      return id;
+    } catch (err) {
+      console.warn("png not converted, stored as it is", (err as Error)?.message);
+    }
+  }
   await saveMedia(id, f.type, buf.toString("base64"));
   return id;
 }
@@ -577,12 +632,8 @@ export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise
   if (id && !existing) return { message: "هذا المنتج لم يعد موجوداً. حدّث الصفحة." };
   if (!existing && list.length >= MAX_CUSTOM_PRODUCTS) return { message: `يمكن إضافة ${MAX_CUSTOM_PRODUCTS} منتجات كحد أقصى.` };
 
-  let images: ProductImage[] = [];
-  try {
-    images = cleanCustomProducts([{ ...newCustomProduct(), id: "tmp", images: JSON.parse(s(fd, "images", 20000) || "[]") }])[0]?.images ?? [];
-  } catch {
-    images = existing?.images ?? [];
-  }
+  const images = postedImages(fd) ?? existing?.images ?? [];
+  const cut = postedImages(fd, "cut")?.[0] ?? null;
   const availability = s(fd, "availability") as Availability;
   const next: CustomProduct = {
     id: existing?.id ?? `p${newId(3)}`,
@@ -598,7 +649,9 @@ export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise
     intro: s(fd, "intro", 1200),
     featuresTitle: s(fd, "featuresTitle", 80),
     features: lines(s(fd, "features", 3000)),
-    images: images.slice(0, MAX_PRODUCT_IMAGES),
+    images,
+    cut,
+    rev: 2,
   };
   if (!next.name) errors.name = "اكتب اسم المنتج.";
   if (next.price <= 0 && !errors.price) errors.price = "اكتب سعر المنتج.";
@@ -609,16 +662,12 @@ export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise
   const saved = existing ? list.map((p) => (p.id === existing.id ? next : p)) : [...list, next];
   try {
     await saveCustomProducts(saved);
+    await saveShelfFields(next.id, fd);
     await audit(await actorOf(me), existing ? "product.save" : "product.add", next.name, `السعر ${next.price} · ${next.availability}`);
   } catch {
     return { ok: false, message: "تعذّر الحفظ الآن. حاول مرة أخرى بعد قليل." };
   }
-  // photos taken off this product are deleted from the database
-  if (existing) {
-    const keep = new Set(next.images.flatMap((i) => [i.full, i.thumb]));
-    const gone = existing.images.flatMap((i) => [i.full, i.thumb]).filter((x) => !keep.has(x));
-    if (gone.length) await deleteMedia(gone).catch(() => {});
-  }
+  if (existing) await dropPhotos([...existing.images, ...(existing.cut ? [existing.cut] : [])], [...next.images, ...(next.cut ? [next.cut] : [])]);
   revalidatePath("/", "layout");
   if (!existing) redirect(`/admin/products?added=${next.id}`);
   return { ok: true, message: next.enabled ? "تم الحفظ، والمنتج يظهر الآن في المتجر." : "تم الحفظ. المنتج مخفي عن المتجر." };
@@ -629,26 +678,13 @@ export async function deleteCustomProduct(fd: FormData) {
   const id = String(fd.get("id") ?? "");
   const list = await getCustomProducts();
   const p = list.find((x) => x.id === id);
-  if (p) {
+  // built-in products would come back by themselves: they are hidden instead
+  if (p && !isBuiltin(id)) {
     await saveCustomProducts(list.filter((x) => x.id !== id));
     await audit(await actorOf(me), "product.delete", p.name);
-    await deleteMedia(p.images.flatMap((i) => [i.full, i.thumb])).catch(() => {});
+    await dropPhotos([...p.images, ...(p.cut ? [p.cut] : [])], []);
     revalidatePath("/", "layout");
   }
   redirect("/admin/products");
 }
 
-/** One tap on the products list: show / hide an added product, or mark it sold out / in stock. */
-export async function quickProduct(fd: FormData) {
-  const me = await requirePerm("products.manage");
-  const id = String(fd.get("id") ?? "");
-  const op = String(fd.get("op") ?? "");
-  const list = await getCustomProducts();
-  const p = list.find((x) => x.id === id);
-  if (!p || !["show", "hide", "in", "out"].includes(op)) return;
-  const next: CustomProduct =
-    op === "show" || op === "hide" ? { ...p, enabled: op === "show" } : { ...p, availability: op === "out" ? "sold_out" : "in_stock" };
-  await saveCustomProducts(list.map((x) => (x.id === id ? next : x)));
-  await audit(await actorOf(me), "product.save", p.name, op === "show" ? "إظهار" : op === "hide" ? "إخفاء" : op === "out" ? "نفد" : "متوفر");
-  revalidatePath("/", "layout");
-}

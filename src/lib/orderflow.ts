@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { type Order } from "./db";
 import { STATUS_CUSTOMER_TEXT, STATUS_LABEL, type OrderStatus } from "./content";
-import { addOrderEvent, assignCompany, assignDriver, audit, getStaff, setReady, setStatus, type Actor } from "./ops";
+import { addOrderEvent, assignCompany, assignDriver, audit, getStaff, listCustomerSubs, setReady, setStatus, type Actor } from "./ops";
 import { notifyCustomer, notifyRole, notifyUser } from "./push";
 import { moveStockFor } from "./stock";
 
@@ -11,11 +11,22 @@ import { moveStockFor } from "./stock";
 
 const trackUrl = (o: Order) => (o.trackToken ? `/track/${o.trackToken}` : "/track");
 
-function pushCustomer(o: Order, body: string) {
+/** What the customer reads first on the lock screen. */
+const PUSH_TITLE: Partial<Record<OrderStatus, string>> = {
+  confirmed: "طلبك مؤكَّد",
+  preparing: "طلبك قيد التجهيز",
+  shipped: "طلبك في الطريق",
+  delayed: "طلبك سيتأخر قليلاً",
+  delivered: "تم توصيل طلبك",
+  failed: "لم نتمكن من توصيل طلبك",
+  cancelled: "أُلغي طلبك",
+};
+
+function pushCustomer(o: Order, body: string, status?: OrderStatus) {
   if (!o.trackToken) return;
   after(() =>
     notifyCustomer(o.id, {
-      title: `طلبك ${o.ref}`,
+      title: status && PUSH_TITLE[status] ? `${PUSH_TITLE[status]} · ${o.ref}` : `طلبك ${o.ref}`,
       body,
       url: trackUrl(o),
       tag: `order-${o.ref}`,
@@ -28,7 +39,7 @@ export async function changeStatus(
   status: OrderStatus,
   actor: Actor,
   extra: { message?: string; failReason?: string } = {},
-): Promise<void> {
+): Promise<{ phones: number }> {
   const message = (extra.message ?? "").trim().slice(0, 400);
   const failReason = (extra.failReason ?? "").trim().slice(0, 400);
   await setStatus(o.id, status, { failReason });
@@ -43,7 +54,7 @@ export async function changeStatus(
     detail: [`${STATUS_LABEL[o.status] ?? o.status} ← ${STATUS_LABEL[status]}`, failReason && `سبب الفشل: ${failReason}`].filter(Boolean).join(" · "),
   });
   await audit(actor, "order.status", o.ref, `${o.status} → ${status}${failReason ? ` (${failReason})` : ""}${message ? ` · رسالة: ${message}` : ""}`);
-  if (publicText) pushCustomer(o, publicText);
+  if (publicText) pushCustomer(o, publicText, status);
   // the warehouse hears about every confirmed order it has to prepare
   if (status === "confirmed" && o.status !== "confirmed") {
     after(() =>
@@ -55,7 +66,12 @@ export async function changeStatus(
       }),
     );
   }
+  if (!publicText || !o.trackToken) return { phones: 0 };
+  return { phones: await listCustomerSubs(o.id).then((l) => l.length, () => 0) };
 }
+
+/** One line for whoever changed the status: did the customer's phone get it? */
+export const pushNote = (phones: number) => (phones ? "أُرسل إشعار إلى هاتف الزبون." : "الزبون لم يفعّل الإشعارات، فلن يصله إشعار.");
 
 /** Warehouse: the order is packed and waiting for the delivery company. */
 export async function markReady(o: Order, ready: boolean, actor: Actor) {

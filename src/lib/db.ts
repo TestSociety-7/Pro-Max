@@ -15,7 +15,7 @@ import {
   DEFAULT_BUNDLE,
   type BundleContent,
   cleanCustomProducts,
-  withBuiltins,
+  withBuiltins, cleanImages, cleanShelf, type Shelf,
   type CustomProduct,
   MEDIA_ID,
   type WaMark,
@@ -237,6 +237,16 @@ async function migrate(s: Store) {
       created_at TEXT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS idx_customer_push ON customer_push_subs(order_id)`,
+    // which orders each phone follows. customer_push_subs keeps one row per phone, so a customer
+    // with two orders only heard about one of them; this table holds every (phone, order) pair
+    `CREATE TABLE IF NOT EXISTS order_push (
+      endpoint TEXT NOT NULL,
+      order_id INTEGER NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (endpoint, order_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_order_push ON order_push(order_id)`,
     // phones that turned on notifications from the question on entering the store (person 2026-12-18);
     // kept apart from orders so cleaning orders never removes them
     `CREATE TABLE IF NOT EXISTS visitor_push (
@@ -446,13 +456,21 @@ export async function saveOffers(offers: Offer[]) {
   await writeContent("offers", cleanOffers(offers));
 }
 export async function getProduct(): Promise<ProductContent> {
-  return withDefaults(DEFAULT_PRODUCT, await readContent("product"));
+  const p = withDefaults(DEFAULT_PRODUCT, await readContent("product"));
+  return { ...p, images: cleanImages(p.images) };
 }
 export async function saveProduct(p: ProductContent) {
   await writeContent("product", p);
 }
 export async function getRack(): Promise<RackContent> {
-  return withDefaults(DEFAULT_RACK, await readContent("rack"));
+  const r = withDefaults(DEFAULT_RACK, await readContent("rack"));
+  return { ...r, images: cleanImages(r.images) };
+}
+export async function getShelf(): Promise<Shelf> {
+  return cleanShelf(await readContent("shelf"));
+}
+export async function saveShelf(s: Shelf) {
+  await writeContent("shelf", cleanShelf(s));
 }
 export async function saveRack(r: RackContent) {
   await writeContent("rack", r);
@@ -801,6 +819,7 @@ export async function deleteOrders(ids: number[]) {
   // the phone stays on the store's notifications list for offers (person 2026-12-18: «0 من 0» after cleaning orders)
   await c.query(`INSERT INTO visitor_push (endpoint, data, created_at) SELECT endpoint, data, created_at FROM customer_push_subs WHERE order_id IN (${marks}) ON CONFLICT (endpoint) DO NOTHING`, clean);
   await c.query(`DELETE FROM customer_push_subs WHERE order_id IN (${marks})`, clean);
+  await c.query(`DELETE FROM order_push WHERE order_id IN (${marks})`, clean);
 }
 
 /** Developer only: wipe every order with its timeline and customer push links. Returns how many orders were removed. */
@@ -811,6 +830,7 @@ export async function deleteAllOrders(): Promise<number> {
   // the phone stays on the store's notifications list for offers (person 2026-12-18: «0 من 0» after cleaning orders)
   await c.query(`INSERT INTO visitor_push (endpoint, data, created_at) SELECT endpoint, data, created_at FROM customer_push_subs WHERE 1 = 1 ON CONFLICT (endpoint) DO NOTHING`);
   await c.query("DELETE FROM customer_push_subs");
+  await c.query("DELETE FROM order_push");
   await c.query("DELETE FROM orders");
   return Number(n[0]?.n ?? 0);
 }
@@ -829,6 +849,7 @@ export async function deleteOrdersBefore(iso: string): Promise<number> {
   // the phone stays on the store's notifications list for offers (person 2026-12-18: «0 من 0» after cleaning orders)
   await c.query(`INSERT INTO visitor_push (endpoint, data, created_at) SELECT endpoint, data, created_at FROM customer_push_subs WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?) ON CONFLICT (endpoint) DO NOTHING`, [iso]);
   await c.query("DELETE FROM customer_push_subs WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)", [iso]);
+  await c.query("DELETE FROM order_push WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)", [iso]);
   await c.query("DELETE FROM orders WHERE created_at < ?", [iso]);
   return n;
 }

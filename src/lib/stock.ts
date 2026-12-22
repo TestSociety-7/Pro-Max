@@ -1,5 +1,5 @@
 import "server-only";
-import { CUT_PHOTOS } from "./content";
+import { productPic } from "./content";
 import { db, getCustomProducts, getProduct, getRack, readContent, writeContent, type CartLine, type Order } from "./db";
 
 // Warehouse stock per product (and per colour for the salad maker). Kept in the
@@ -91,10 +91,9 @@ function picsFor(o: Pick<Order, "productName" | "color" | "quantity"> & { cartIt
     } else if (it.key === "rack") out.push({ src: "/product/rack/cut-open-700.webp", cut: true });
     else {
       const x = cat.extras.find((e) => `x:${e.id}` === it.key);
-      const img = x?.images[0];
-      // the vacuum and the air fryer have a cut-out photo like the salad maker and the rack
-      if (x && CUT_PHOTOS[x.id]) out.push({ src: CUT_PHOTOS[x.id], cut: true });
-      else if (img) out.push({ src: img.thumb || img.full, cut: false });
+      // background-free photo when the product has one, like the salad maker and the rack
+      const pic = x ? productPic(x) : null;
+      if (pic?.src) out.push({ src: pic.src, cut: pic.cut });
     }
   }
   if (!out.length) out.push({ src: "/product/cut-black-700.webp", cut: true });

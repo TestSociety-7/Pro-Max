@@ -84,7 +84,7 @@ export async function subscribeAllOrders(sub: PushSubscription, extraToken?: str
   if (extraToken) tokens.add(extraToken);
   await Promise.all(
     [...tokens].map((t) => ({ t })).map((o) =>
-      fetch(`/api/track/${o.t}/push`, { method: "POST", headers: { "content-type": "application/json" }, body }).catch(() => null),
+      fetch(`/api/track/${o.t}/push`, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body }).catch(() => null),
     ),
   );
 }

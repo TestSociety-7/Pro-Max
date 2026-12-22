@@ -20,6 +20,9 @@ const csp = [
   ...(onHttps ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
+// the admin's background removal is WebAssembly from this same site
+const cspCut = csp.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -46,6 +49,15 @@ const nextConfig = {
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "Cache-Control", value: "no-store" },
+          { key: "Content-Security-Policy", value: cspCut },
+        ],
+      },
+      {
+        // background removal for product photos: big files, admin only, kept on the device
+        source: "/cutout/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+          { key: "Content-Security-Policy", value: cspCut },
         ],
       },
     ];

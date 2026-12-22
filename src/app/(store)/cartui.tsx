@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cartTotals } from "@/lib/cart";
 import { ADDED, OPEN_CART, addToCart, openCart, removeLine, setLine, useCart } from "./cart";
-import { chooseItem } from "./rack";
+import { chooseItem } from "./shop";
 import { openCheckout } from "./checkout";
 import { useSelectedColor } from "./client";
 
@@ -101,7 +101,7 @@ export function AddToCart({ k, color = "", max = 10, label = "أضف للسلة"
       onClick={(e) => {
         // the salad maker's page passes its chosen colour through data-color
         // on a product page the product itself lifts off the 3D stage and flies to the cart
-        const stage = e.currentTarget.closest(".hero")?.querySelector(".hero-stage");
+        const stage = e.currentTarget.closest(".px")?.querySelector(".px-stage");
         const sr = stage?.getBoundingClientRect();
         const from = sr && sr.bottom > 80 ? new DOMRect(sr.left + sr.width * 0.3, Math.max(70, sr.top + sr.height * 0.3), sr.width * 0.4, sr.height * 0.4) : e.currentTarget.getBoundingClientRect();
         addToCart(k, color, 1, max, from);

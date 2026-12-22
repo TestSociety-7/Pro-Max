@@ -388,24 +388,35 @@ export async function trackVersion(orderId: number): Promise<string> {
 
 export async function saveCustomerSub(orderId: number, endpoint: string, data: string): Promise<boolean> {
   const c = await db();
-  const n = await c.query("SELECT COUNT(*) AS n FROM customer_push_subs WHERE order_id = ?", [orderId]);
-  const exists = await c.query("SELECT 1 FROM customer_push_subs WHERE endpoint = ?", [endpoint]);
+  const n = await c.query("SELECT COUNT(*) AS n FROM order_push WHERE order_id = ?", [orderId]);
+  const exists = await c.query("SELECT 1 FROM order_push WHERE endpoint = ? AND order_id = ?", [endpoint, orderId]);
   if (!exists.length && Number(n[0]?.n ?? 0) >= 5) return false; // a few devices per order at most
   await c.query(
     `INSERT INTO customer_push_subs (endpoint, order_id, data, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT (endpoint) DO UPDATE SET order_id = excluded.order_id, data = excluded.data`,
     [endpoint, orderId, data, nowIso()],
   );
+  await c.query(
+    `INSERT INTO order_push (endpoint, order_id, data, created_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (endpoint, order_id) DO UPDATE SET data = excluded.data`,
+    [endpoint, orderId, data, nowIso()],
+  );
   return true;
 }
 
-export async function deleteCustomerSub(endpoint: string, orderId: number) {
-  await (await db()).query("DELETE FROM customer_push_subs WHERE endpoint = ? AND order_id = ?", [endpoint, orderId]);
+/** The phone turned its notifications off: it stops following every order, not just this one. */
+export async function deleteCustomerSub(endpoint: string) {
+  await removeCustomerSubByEndpoint(endpoint);
 }
 
 export async function listCustomerSubs(orderId: number): Promise<{ endpoint: string; data: string }[]> {
-  const rows = await (await db()).query("SELECT endpoint, data FROM customer_push_subs WHERE order_id = ?", [orderId]);
-  return rows.map((r) => ({ endpoint: String(r.endpoint), data: String(r.data) }));
+  const c = await db();
+  const [a, b] = await Promise.all([
+    c.query("SELECT endpoint, data FROM order_push WHERE order_id = ?", [orderId]),
+    c.query("SELECT endpoint, data FROM customer_push_subs WHERE order_id = ?", [orderId]),
+  ]);
+  const byPhone = new Map([...b, ...a].map((r) => [String(r.endpoint), String(r.data)]));
+  return [...byPhone].map(([endpoint, data]) => ({ endpoint, data }));
 }
 
 /**
@@ -582,6 +593,7 @@ export async function countAppInstalls(): Promise<{ total: number; ios: number; 
 
 export async function removeCustomerSubByEndpoint(endpoint: string) {
   await (await db()).query("DELETE FROM customer_push_subs WHERE endpoint = ?", [endpoint]);
+  await (await db()).query("DELETE FROM order_push WHERE endpoint = ?", [endpoint]);
   await (await db()).query("DELETE FROM visitor_push WHERE endpoint = ?", [endpoint]);
 }
 

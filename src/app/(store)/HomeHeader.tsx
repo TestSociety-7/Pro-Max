@@ -13,13 +13,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { CatalogItem } from "./catalog";
 import { openProduct } from "./catalog";
-import { chooseItem } from "./rack";
+import { chooseItem } from "./shop";
 import { openCheckout } from "./checkout";
 import { HelloName } from "./CustomerApp";
 
-type Beat = { key: string; word: string; ink: [number, number, number] };
+type Beat = { key: string; word: string; ink: [number, number, number]; own: boolean };
 
-const BEATS: Beat[] = [
+// products with their own background and effects; every other product (added from the admin) gets the
+// shared stage by itself, with the words typed in the admin or its name (person 2026-12-22)
+const BEATS: Omit<Beat, "own">[] = [
   // the salad maker comes first when a customer opens the store (person 2026-12-17)
   { key: "salad", word: "سلطة أطيب.", ink: [255, 255, 255] },
   { key: "vacuum", word: "بيت أنظف.", ink: [255, 255, 255] },
@@ -63,7 +65,12 @@ const SLICE = [
 ];
 
 export function HomeHeader({ items }: { items: CatalogItem[] }) {
-  const beats = BEATS.filter((b) => items.some((i) => i.key === b.key && !i.soldOut));
+  const beats: Beat[] = items
+    .filter((i) => i.banner && !i.soldOut && i.img)
+    .map((i) => {
+      const b = BEATS.find((x) => x.key === i.key);
+      return { key: i.key, word: i.phrase || b?.word || i.name, ink: b?.ink ?? [255, 255, 255], own: !!b };
+    });
   const n = beats.length;
   const root = useRef<HTMLElement>(null);
   const [live, setLive] = useState(false);
@@ -245,6 +252,10 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
               const [fx, fy] = HOB_FIRES[(Math.random() * 4) | 0];
               bits.push({ x: ox + r.width * (fx + (Math.random() - 0.5) * 0.08), y: oy + r.height * fy, vx: (Math.random() - 0.5) * 12, vy: -45 - Math.random() * 40, life: 0, max: 1.3, r: 1.5 + Math.random() * 2, kind: 13, rot: 0, vr: 0 });
             }
+          }
+          if (!b.own && Math.random() < rate * 14) {
+            // any other product: warm sparks rise around it
+            bits.push({ x: ox + r.width * (0.1 + Math.random() * 0.8), y: oy + r.height * (0.55 + Math.random() * 0.4), vx: (Math.random() - 0.5) * 16, vy: -34 - Math.random() * 40, life: 0, max: 1.9, r: 1.2 + Math.random() * 2, kind: 10, rot: 0, vr: 0 });
           }
           if (b.key === "mincer") {
             // mince strands curl out of the plate (left of the photo) and fall; meat cubes hop into the top
@@ -458,18 +469,18 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
       document.removeEventListener("visibilitychange", kick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n]);
+  }, [beats.map((b) => b.key).join()]);
 
   if (!n) return null;
   const cur = items.find((i) => i.key === beats[Math.min(at, n - 1)].key)!;
   const canBuy = cur.open && !cur.soldOut;
 
   return (
-    <section ref={root} className={`hh${live ? " is-live" : ""}${n >= 4 ? " hh-many" : ""}`} style={{ "--n": n } as React.CSSProperties} aria-labelledby="hh-title">
+    <section ref={root} className={`hh${live ? " is-live" : ""}${n >= 4 ? " hh-many" : ""}`} style={{ "--n": n > 8 ? 8 + (n - 8) * 0.45 : n } as React.CSSProperties} aria-labelledby="hh-title">
       <div className="hh-pin">
         <div className="hh-bg" aria-hidden>
           {beats.map((b, i) => (
-            <i key={b.key} className={`hh-bg-${b.key}`} style={{ opacity: i === 0 ? 1 : 0 }} />
+            <i key={b.key} className={b.own ? `hh-bg-${b.key}` : "hh-bg-any"} style={{ opacity: i === 0 ? 1 : 0 }} />
           ))}
         </div>
         <canvas className="hh-fx" aria-hidden />
@@ -477,7 +488,7 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
         <div className="hh-copy">
           <h1 id="hh-title" className="hh-title">
             {beats.map((b, i) => (
-              <span key={b.key} className="hh-word" style={{ "--i": i } as React.CSSProperties}>
+              <span key={b.key} className={`hh-word${b.word.length > 14 ? " is-long" : ""}`} style={{ "--i": i } as React.CSSProperties}>
                 <span>{b.word}</span>
               </span>
             ))}
@@ -502,13 +513,15 @@ export function HomeHeader({ items }: { items: CatalogItem[] }) {
               <button
                 key={b.key}
                 type="button"
-                className={`hh-prod hh-prod-${b.key}`}
+                className={`hh-prod ${b.own ? `hh-prod-${b.key}` : `hh-prod-any${it.cut ? "" : " is-photo"}`}`}
                 style={i === 0 ? undefined : { opacity: 0 }}
                 onClick={(e) => openProduct(b.key, e.currentTarget.querySelector(":scope > img:last-child"))}
                 aria-label={`تفاصيل ${it.name}`}
                 tabIndex={i === at ? 0 : -1}
               >
-                {b.key === "rack" ? (
+                {!b.own || (b.key !== "salad" && b.key !== "rack" && !it.img.startsWith("/product/")) ? (
+                  <img src={it.img} alt="" width={it.imageSize?.[0]} height={it.imageSize?.[1]} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+                ) : b.key === "rack" ? (
                   <>
                     <img src="/product/rack/cut-covered-700.webp" alt="" width={700} height={475} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
                     <img className="hh-rack-open" src="/product/rack/cut-open-700.webp" alt="" width={700} height={449} loading="lazy" decoding="async" />

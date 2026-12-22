@@ -18,7 +18,7 @@ export async function GET() {
  */
 export async function POST(req: Request) {
   try {
-    if (await rateLimited(`optin:${ipKey(req.headers)}`, 30, 60 * 60_000).catch(() => false)) return new Response(null, { status: 429 });
+    if (await rateLimited(`optin:${ipKey(req.headers)}`, 200, 60 * 60_000).catch(() => false)) return new Response(null, { status: 429 });
     const text = await req.text();
     if (text.length > 4000) return new Response(null, { status: 400 });
     const b = JSON.parse(text) as { device?: unknown; answer?: unknown; platform?: unknown; sub?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } };

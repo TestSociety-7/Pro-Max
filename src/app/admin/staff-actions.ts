@@ -25,7 +25,7 @@ import {
   updateStaff,
   USERNAME_RE,
 } from "@/lib/ops";
-import { assignDelivery, changeStatus, markReady, messageCustomer } from "@/lib/orderflow";
+import { assignDelivery, changeStatus, markReady, messageCustomer, pushNote } from "@/lib/orderflow";
 import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, isWaMark, toCents } from "@/lib/content";
 import { cleanPhone } from "@/lib/validation";
 import { EMPLOYEE_DEFAULT_PERMS, EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, ordersVisibleSince, type Role } from "@/lib/roles";
@@ -139,9 +139,9 @@ export async function driverUpdate(_prev: FormState, fd: FormData): Promise<Form
   const failReason = s(fd, "failReason", 400);
   if (status === "failed" && !failReason) return { message: "اكتب سبب فشل التوصيل.", errors: { failReason: "اكتب السبب." } };
   const message = status === "delayed" ? s(fd, "delayNote", 300) : "";
-  await changeStatus(o, status, await actorOf(me), { failReason, message });
+  const { phones } = await changeStatus(o, status, await actorOf(me), { failReason, message });
   refresh(o.id);
-  return { ok: true, message: `تم التحديث: ${STATUS_LABEL[status]}. وصل إشعار للزبون.` };
+  return { ok: true, message: `تم التحديث: ${STATUS_LABEL[status]}. ${pushNote(phones)}` };
 }
 
 export async function driverNote(_prev: FormState, fd: FormData): Promise<FormState> {

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/alexandria";
 import { ICON_METADATA } from "@/lib/pwa";
 import "./admin.css";
+import "./products.css";
 
 export const dynamic = "force-dynamic";
 

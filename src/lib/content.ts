@@ -54,6 +54,8 @@ export type ProductContent = {
   uses: string[];
   included: string[];
   faqs: FaqItem[];
+  enabled: boolean; // shown on the store (person 2026-12-22: every product can be hidden)
+  images: ProductImage[]; // photos of its page; empty = the photos shipped with the site
 };
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -128,6 +130,8 @@ export const DEFAULT_PRODUCT: ProductContent = {
       a: "نعم، سنتصل بك على الرقم الذي تكتبه لتأكيد الطلب والعنوان قبل الشحن.",
     },
   ],
+  enabled: true,
+  images: [],
 };
 
 /**
@@ -258,6 +262,7 @@ export function deliveryFeeCents(settings: StoreSettings, subtotalCents: number,
 /** Ordering is open only once the owner has set a price and currency and the product is in stock. */
 export function orderingOpen(p: ProductContent, s: StoreSettings): boolean {
   return (
+    p.enabled &&
     p.availability === "in_stock" &&
     p.price > 0 &&
     isValidCurrency(s.currencyCode) &&
@@ -352,6 +357,7 @@ export type RackContent = {
   featuresTitle: string;
   features: string[];
   outro: string;
+  images: ProductImage[]; // photos of its page; empty = the photos shipped with the site
 };
 
 export const DEFAULT_RACK: RackContent = {
@@ -376,6 +382,7 @@ export const DEFAULT_RACK: RackContent = {
     "🌧 مناسب للاستخدام داخل وخارج المنزل، ومصمم لتحمّل المطر.",
   ],
   outro: "✨ وداعاً لانتظار الغسيل لساعات طويلة!",
+  images: [],
 };
 
 /** Price of each rack after the first: when the price includes delivery, delivery (inside fee) is charged once per order. */
@@ -442,13 +449,20 @@ export type CustomProduct = {
   featuresTitle: string;
   features: string[];
   images: ProductImage[]; // first = main photo
+  /**
+   * The product alone, with no background (person 2026-12-22): it stands on the store's own
+   * background everywhere, so every new product looks like the main ones. null = use the main photo.
+   */
+  cut?: ProductImage | null;
+  /** 2 = saved with the new editor, so its own text and photos win over the built-in ones */
+  rev?: number;
 };
 
-export const MAX_CUSTOM_PRODUCTS = 12;
+export const MAX_CUSTOM_PRODUCTS = 80;
 export const MAX_PRODUCT_IMAGES = 8;
 export const MEDIA_ID = /^[a-z0-9]{8,40}$/;
 /** Photos shipped with the site (built-in products), e.g. /product/vacuum/studio-720.webp */
-const STATIC_IMG = /^\/product\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/;
+const STATIC_IMG = /^\/product\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/;
 const imgId = (v: unknown): v is string => typeof v === "string" && (MEDIA_ID.test(v) || STATIC_IMG.test(v));
 
 export function newCustomProduct(): CustomProduct {
@@ -467,10 +481,12 @@ export function newCustomProduct(): CustomProduct {
     featuresTitle: "المميزات:",
     features: [],
     images: [],
+    cut: null,
+    rev: 0,
   };
 }
 
-function cleanImages(raw: unknown): ProductImage[] {
+export function cleanImages(raw: unknown): ProductImage[] {
   if (!Array.isArray(raw)) return [];
   const out: ProductImage[] = [];
   for (const r of raw) {
@@ -497,6 +513,8 @@ export function cleanCustomProducts(raw: unknown): CustomProduct[] {
     if (!/^[a-z0-9-]{2,24}$/.test(p.id) || seen.has(p.id)) continue;
     seen.add(p.id);
     p.images = cleanImages((r as Record<string, unknown>).images);
+    p.cut = cleanImages([(r as Record<string, unknown>).cut])[0] ?? null;
+    p.rev = (r as Record<string, unknown>).rev === 2 ? 2 : 0;
     p.features = p.features.filter((f) => typeof f === "string").slice(0, 20);
     p.availability = p.availability === "sold_out" ? "sold_out" : "in_stock";
     p.maxPerOrder = Math.min(Math.max(Math.round(p.maxPerOrder) || 1, 1), 50);
@@ -680,6 +698,11 @@ export const BUILTIN_HOB: CustomProduct = {
   images: [himg("pan", 941), himg("pots", 940), himg("cook", 941)],
 };
 
+/** Photos shipped with the site for the salad maker and the rack, until the admin uploads others. */
+const still = (n: string, w: number, h: number, small = 720): ProductImage => ({ full: `/product/${n}-${w}.webp`, thumb: `/product/${n}-${small}.webp`, w, h });
+export const SALAD_PHOTOS: ProductImage[] = [still("black", 1122, 1402, 480), still("beige", 1122, 1402, 480), still("duo", 788, 670, 480), still("poster-ar", 1122, 1402, 480)];
+export const RACK_PHOTOS: ProductImage[] = [still("rack/open", 1400, 901), still("rack/covered", 1400, 901)];
+
 /** Built-in products shown with their cut-out photo (no background) on cards, cart and orders. */
 export const CUT_PHOTOS: Record<string, string> = {
   [VACUUM_ID]: "/product/vacuum/cut-700.webp",
@@ -707,9 +730,105 @@ export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
   // gas hob (person 2026-12-11): their full text and the 3 new photos replace the text and old photos
   // saved from the admin form; name, price and the rest still come from the admin entry
   const h = pull(BUILTIN_HOB);
-  const hob = { ...h, intro: BUILTIN_HOB.intro, featuresTitle: BUILTIN_HOB.featuresTitle, features: BUILTIN_HOB.features, images: BUILTIN_HOB.images };
+  // (an admin save from the new editor wins, person 2026-12-22)
+  const hob = h.rev === 2 ? h : { ...h, intro: BUILTIN_HOB.intro, featuresTitle: BUILTIN_HOB.featuresTitle, features: BUILTIN_HOB.features, images: BUILTIN_HOB.images };
   return [vac, fry, juice, cooker, mincer, hob, ...list];
 }
+
+/* ------------------- how the products are laid out ---------------------- */
+
+/** Size of the shipped cut-out photos, so nothing jumps while they load. */
+const CUT_DIMS: Record<string, [number, number]> = {
+  [VACUUM_ID]: [177, 700],
+  [FRYER_ID]: [599, 660],
+  [JUICER_ID]: [334, 656],
+  [COOKER_ID]: [803, 491],
+  [MINCER_ID]: [630, 402],
+  [HOB_ID]: [700, 434],
+};
+
+export type ProductPic = { src: string; w: number; h: number; cut: boolean };
+
+/** The picture that stands for a product everywhere: background-free when there is one, else its main photo. */
+export function productPic(p: Pick<CustomProduct, "id" | "images" | "cut">): ProductPic {
+  if (p.cut) return { src: mediaUrl(p.cut.full), w: p.cut.w, h: p.cut.h, cut: true };
+  const shipped = CUT_PHOTOS[p.id];
+  if (shipped) return { src: shipped, w: CUT_DIMS[p.id][0], h: CUT_DIMS[p.id][1], cut: true };
+  const i = p.images[0];
+  return i ? { src: mediaUrl(i.thumb), w: i.w, h: i.h, cut: false } : { src: "", w: 1, h: 1, cut: false };
+}
+
+/** Products shipped with the site: they can be hidden, but not deleted (they would come back). */
+export const isBuiltin = (id: string) => id === "salad" || id === "rack" || Object.hasOwn(CUT_PHOTOS, id);
+
+export const CATEGORY_ICONS = ["kitchen", "clean", "laundry", "home", "electric", "beauty", "kids", "tools", "gift", "tag"] as const;
+export type CategoryIcon = (typeof CATEGORY_ICONS)[number];
+export type Category = { id: string; name: string; icon: CategoryIcon };
+export const MAX_CATEGORIES = 12;
+
+/** Order, categories and banner choices for every product, kept apart from the products themselves. */
+export type Shelf = {
+  order: string[]; // product keys, first = first everywhere
+  cats: Category[];
+  cat: Record<string, string>; // product key → category id
+  noBanner: string[]; // products left out of the big banner
+  phrase: Record<string, string>; // short banner words per product ("" = its name)
+};
+
+const BUILTIN_ORDER = ["salad", VACUUM_ID, FRYER_ID, JUICER_ID, COOKER_ID, MINCER_ID, HOB_ID, "rack"];
+
+export const DEFAULT_SHELF: Shelf = {
+  order: [],
+  cats: [
+    { id: "kitchen", name: "المطبخ", icon: "kitchen" },
+    { id: "clean", name: "التنظيف والغسيل", icon: "clean" },
+  ],
+  cat: { salad: "kitchen", [FRYER_ID]: "kitchen", [JUICER_ID]: "kitchen", [COOKER_ID]: "kitchen", [MINCER_ID]: "kitchen", [HOB_ID]: "kitchen", [VACUUM_ID]: "clean", rack: "clean" },
+  noBanner: [],
+  phrase: {},
+};
+
+const KEY = /^[a-z0-9-]{2,24}$/;
+
+export function cleanShelf(raw: unknown): Shelf {
+  if (!raw || typeof raw !== "object") return structuredClone(DEFAULT_SHELF);
+  const o = raw as Record<string, unknown>;
+  const keys = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((k): k is string => typeof k === "string" && KEY.test(k)))].slice(0, 200) : []);
+  const pairs = (v: unknown, ok: (x: string) => boolean, max: number) =>
+    Object.fromEntries(
+      Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {})
+        .filter((e): e is [string, string] => KEY.test(e[0]) && typeof e[1] === "string" && ok(e[1]))
+        .slice(0, 200)
+        .map(([k, x]) => [k, x.trim().slice(0, max)]),
+    );
+  const cats: Category[] = [];
+  if (Array.isArray(o.cats))
+    for (const c of o.cats as Record<string, unknown>[]) {
+      const id = typeof c?.id === "string" && KEY.test(c.id) ? c.id : "";
+      const name = typeof c?.name === "string" ? c.name.trim().slice(0, 30) : "";
+      if (!id || !name || cats.some((x) => x.id === id)) continue;
+      cats.push({ id, name, icon: CATEGORY_ICONS.find((i) => i === c.icon) ?? "tag" });
+      if (cats.length >= MAX_CATEGORIES) break;
+    }
+  return {
+    order: keys(o.order),
+    cats,
+    // built-in products keep their first category until the admin picks another ("" = none)
+    cat: { ...DEFAULT_SHELF.cat, ...pairs(o.cat, (x) => x === "" || KEY.test(x), 24) },
+    noBanner: keys(o.noBanner),
+    phrase: pairs(o.phrase, (x) => !!x.trim(), 24),
+  };
+}
+
+/** Sort products by the admin's order; ones it does not know yet follow (built-ins first, then new ones). */
+export function shelfSort<T extends { key: string }>(list: T[], shelf: Shelf): T[] {
+  const known = [...shelf.order, ...BUILTIN_ORDER.filter((k) => !shelf.order.includes(k))];
+  const at = (k: string) => (known.includes(k) ? known.indexOf(k) : known.length);
+  return [...list].sort((a, b) => at(a.key) - at(b.key));
+}
+
+/** A product's category, only when that category still exists. */
+export const shelfCat = (shelf: Shelf, key: string) => (shelf.cats.some((c) => c.id === shelf.cat[key]) ? shelf.cat[key] : "");
 
 export function customOrderable(p: CustomProduct, s: StoreSettings): boolean {
   return p.enabled && p.availability === "in_stock" && p.price > 0 && !!p.name.trim() && isValidCurrency(s.currencyCode);

@@ -1,5 +1,9 @@
+import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
-import { getProduct } from "@/lib/db";
+import { getOffers, getProduct, getShelf } from "@/lib/db";
+import { liveOffers, SALAD_PHOTOS } from "@/lib/content";
+import { ImagePicker } from "@/app/admin/ImagePicker";
+import { ShelfFields } from "@/app/admin/ShelfFields";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "@/app/admin/AdminForm";
 import { updateProduct } from "@/app/admin/actions";
@@ -7,13 +11,14 @@ import { ProductSwitch } from "./ProductSwitch";
 
 export default async function ProductPage() {
   await requirePerm("products.manage");
-  const p = await getProduct();
+  const [p, shelf, offers] = await Promise.all([getProduct(), getShelf(), getOffers().catch(() => [])]);
+  const offer = liveOffers(offers)[0];
   const faqText = p.faqs.map((f) => `${f.q}\n${f.a}`).join("\n\n");
 
   return (
     <>
       <div className="page-head">
-        <div><p className="eyebrow">المحتوى</p><h1>المنتج</h1></div>
+        <div><p className="eyebrow">المحتوى</p><h1>{p.name}</h1></div>
       </div>
       <ProductSwitch current="salad" />
       <p className="lead">
@@ -23,6 +28,18 @@ export default async function ProductPage() {
       <AdminForm action={updateProduct} submitLabel="حفظ المنتج" className="admin-form wide">
         <fieldset className="card">
           <legend>السعر والتوفر</legend>
+          <div className="a-field toggles">
+            <label className="switch">
+              <input type="checkbox" name="enabled" defaultChecked={p.enabled} />
+              <span aria-hidden />
+              ظاهر في المتجر
+            </label>
+          </div>
+          {offer && (
+            <p className="a-hint">
+              عرض «{offer.title}» شغّال الآن، والزبون يرى سعره ({offer.price} ₪) بدل السعر هنا. تغيّره من <Link href="/admin/offers">صفحة العروض</Link>.
+            </p>
+          )}
           <div className="grid-3">
             <Field name="price" label="السعر (₪)" hint="الطلبات تبقى مغلقة ما دام السعر 0.">
               <input {...f("price")} inputMode="decimal" defaultValue={p.price || ""} placeholder="0" />
@@ -57,45 +74,38 @@ export default async function ProductPage() {
         </fieldset>
 
         <fieldset className="card">
-          <legend>الواجهة الرئيسية</legend>
-          <div className="grid-2">
-            <Field name="name" label="اسم المنتج">
-              <input {...f("name")} defaultValue={p.name} dir="auto" />
-            </Field>
-            <Field name="modelNumber" label="رقم الموديل">
-              <input {...f("modelNumber")} defaultValue={p.modelNumber} />
-            </Field>
-          </div>
-          <Field name="headline" label="العنوان الرئيسي" hint='اترك «7 في 1» في النص ليظهر بالخط البرتقالي الكبير.'>
-            <input {...f("headline")} defaultValue={p.headline} dir="auto" />
-          </Field>
-          <Field name="subheadline" label="العنوان الفرعي">
-            <input {...f("subheadline")} defaultValue={p.subheadline} dir="auto" />
-          </Field>
-          <Field name="keyBenefit" label="الميزة الأساسية">
-            <input {...f("keyBenefit")} defaultValue={p.keyBenefit} dir="auto" />
-          </Field>
+          <legend>الصور</legend>
+          <ImagePicker initial={p.images.length ? p.images : SALAD_PHOTOS} />
         </fieldset>
 
         <fieldset className="card">
-          <legend>قصة المنتج</legend>
-          <Field name="story" label="فقرة تعريفية قصيرة">
-            <textarea {...f("story")} rows={3} defaultValue={p.story} dir="auto" />
+          <legend>الاسم والوصف</legend>
+          <Field name="name" label="اسم المنتج">
+            <input {...f("name")} defaultValue={p.name} dir="auto" />
           </Field>
-          <div className="grid-2">
-            <Field name="benefits" label="المزايا" hint="ميزة في كل سطر. 6 مزايا تبدو الأفضل.">
-              <textarea {...f("benefits")} rows={7} defaultValue={p.benefits.join("\n")} dir="auto" />
-            </Field>
-            <Field name="functions" label="الوظائف" hint="وظيفة في كل سطر.">
-              <textarea {...f("functions")} rows={7} defaultValue={p.functions.join("\n")} dir="auto" />
-            </Field>
-            <Field name="uses" label="ماذا يقطّع (الشريط تحت الواجهة)" hint="عنصر في كل سطر.">
-              <textarea {...f("uses")} rows={6} defaultValue={p.uses.join("\n")} dir="auto" />
-            </Field>
-            <Field name="included" label="محتويات العلبة" hint="عنصر في كل سطر. لا يظهر القسم إذا كان فارغاً.">
-              <textarea {...f("included")} rows={6} defaultValue={p.included.join("\n")} dir="auto" />
-            </Field>
-          </div>
+          <Field name="keyBenefit" label="الوصف" hint="يظهر تحت السعر في صفحة المنتج.">
+            <textarea {...f("keyBenefit")} rows={3} defaultValue={p.keyBenefit} dir="auto" />
+          </Field>
+          <Field name="benefits" label="المميزات" hint="ميزة في كل سطر.">
+            <textarea {...f("benefits")} rows={7} defaultValue={p.benefits.join("\n")} dir="auto" />
+          </Field>
+          <Field name="subheadline" label="سطر قصير" hint="يظهر عند مشاركة رابط المتجر.">
+            <input {...f("subheadline")} defaultValue={p.subheadline} dir="auto" />
+          </Field>
+          <Field name="headline" label="عنوان المتجر" hint="يظهر في جوجل وفي اسم الصفحة بالمتصفح.">
+            <input {...f("headline")} defaultValue={p.headline} dir="auto" />
+          </Field>
+          {/* texts of the older page, kept as they are */}
+          <input type="hidden" name="modelNumber" value={p.modelNumber} />
+          <textarea name="story" defaultValue={p.story} hidden readOnly />
+          <textarea name="functions" defaultValue={p.functions.join("\n")} hidden readOnly />
+          <textarea name="uses" defaultValue={p.uses.join("\n")} hidden readOnly />
+          <textarea name="included" defaultValue={p.included.join("\n")} hidden readOnly />
+        </fieldset>
+
+        <fieldset className="card">
+          <legend>مكانه في المتجر</legend>
+          <ShelfFields shelf={shelf} k="salad" />
         </fieldset>
 
         <fieldset className="card">

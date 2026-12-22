@@ -3,8 +3,13 @@
 import { useEffect, useState } from "react";
 import { customerName, enableNotifications, isFinished, isIos, isStandalone, myOrderStatuses, reportNotifAnswer, savedOrders } from "./customer";
 import { OrderStage, type StagePic } from "./OrderStage";
+import { installApp } from "./install";
 
-type InstallEvt = Event & { prompt: () => Promise<void> };
+/** Opens the «فعّل الإشعارات» question from a button (home page). */
+const ASK_NOTIFY = "promax:ask-notify";
+export const askNotify = () => window.dispatchEvent(new Event(ASK_NOTIFY));
+/** Fired when this phone's notifications were just turned on. */
+export const NOTIFY_CHANGED = "promax:notify-changed";
 
 /**
  * The store as an app, without accounts: a premium welcome back by name, a «طلباتي» button,
@@ -122,9 +127,7 @@ export function MyOrdersLink() {
 
 /** Install the store as an app (Android prompt, or the iPhone steps). */
 export function InstallCard({ compact = false, home = false, prompt = false }: { compact?: boolean; home?: boolean; prompt?: boolean }) {
-  const [evt, setEvt] = useState<InstallEvt | null>(null);
-  const [mode, setMode] = useState<"hidden" | "android" | "ios">("hidden");
-  const [help, setHelp] = useState(false);
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     if (isStandalone() || localStorage.getItem("pm_install") === "no" || (prompt && sessionStorage.getItem("pm_install_prompted"))) return;
     const phone = isIos() || /Android/i.test(navigator.userAgent);
@@ -132,22 +135,21 @@ export function InstallCard({ compact = false, home = false, prompt = false }: {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const reveal = () => {
       if (prompt) sessionStorage.setItem("pm_install_prompted", "1");
-      setMode(isIos() ? "ios" : "android");
+      setShown(true);
     };
     if (prompt) timer = setTimeout(reveal, 9000);
     else reveal();
-    const on = (e: Event) => {
-      e.preventDefault();
-      if (isIos()) return;
-      setEvt(e as InstallEvt);
-      setMode("android");
+    const installed = () => {
+      localStorage.setItem("pm_install", "yes");
+      setShown(false);
     };
-    const installed = () => { localStorage.setItem("pm_install", "yes"); setMode("hidden"); };
-    window.addEventListener("beforeinstallprompt", on);
     window.addEventListener("appinstalled", installed);
-    return () => { if (timer) clearTimeout(timer); window.removeEventListener("beforeinstallprompt", on); window.removeEventListener("appinstalled", installed); };
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("appinstalled", installed);
+    };
   }, [prompt]);
-  if (mode === "hidden") return null;
+  if (!shown) return null;
   return (
     <div className={`install-card${compact ? " is-compact" : ""}${home ? " is-home" : ""}${prompt ? " is-prompt" : ""}`}>
       <span className="ic-icon" aria-hidden>
@@ -161,11 +163,10 @@ export function InstallCard({ compact = false, home = false, prompt = false }: {
         <button
           type="button"
           className="btn btn-primary btn-small"
-          onClick={async () => {
-            if (evt) {
-              await evt.prompt();
-              setMode("hidden");
-            } else setHelp(true);
+          onClick={() => {
+            // one tap on Android, the illustrated steps on iPhone
+            installApp();
+            if (prompt) setShown(false);
           }}
         >
           {home || prompt ? "إضافة للشاشة" : "تثبيت"}
@@ -175,44 +176,12 @@ export function InstallCard({ compact = false, home = false, prompt = false }: {
           className="btn btn-ghost btn-small"
           onClick={() => {
             localStorage.setItem("pm_install", "no");
-            setMode("hidden");
+            setShown(false);
           }}
         >
           لاحقاً
         </button>
       </div>
-      {help && (
-        <div className="track-sheet-bg" onClick={() => setHelp(false)}>
-          <div className="track-sheet" role="dialog" aria-modal="true" aria-labelledby="ins-title" onClick={(e) => e.stopPropagation()}>
-            {mode === "ios" ? (
-              <>
-                <h3 id="ins-title">ثبّت التطبيق على آيفون</h3>
-                <ol>
-                  <li>
-                    اضغط زر المشاركة <span aria-hidden>⎋</span> أسفل Safari.
-                  </li>
-                  <li>اختر «إضافة إلى الشاشة الرئيسية».</li>
-                  <li>افتح Pro Max من أيقونته على الشاشة الرئيسية.</li>
-                </ol>
-              </>
-            ) : (
-              <>
-                <h3 id="ins-title">ثبّت التطبيق على أندرويد</h3>
-                <ol>
-                  <li>
-                    اضغط زر القائمة <span aria-hidden>⋮</span> أعلى المتصفح.
-                  </li>
-                  <li>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li>
-                  <li>افتح Pro Max من أيقونته على الشاشة الرئيسية.</li>
-                </ol>
-              </>
-            )}
-            <button type="button" className="btn btn-primary btn-block" onClick={() => setHelp(false)}>
-              فهمت
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -258,7 +227,12 @@ export function NotifyConsent({ vapidKey, delay = 1200, token }: { vapidKey: str
         {state === "on" ? (
           <p>تم! سيصلك إشعار عند قبول طلبك، وتجهيزه، وخروجه للتوصيل، ووصوله.</p>
         ) : state === "ios-install" ? (
-          <p>على آيفون تعمل الإشعارات بعد إضافة الموقع للشاشة الرئيسية: زر المشاركة ⎋ ← «إضافة إلى الشاشة الرئيسية»، ثم افتحه من الأيقونة.</p>
+          <>
+            <p>على آيفون تعمل الإشعارات بعد إضافة برو ماكس للشاشة الرئيسية وفتحه من الأيقونة.</p>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => (setOpen(false), installApp())}>
+              شاهد الطريقة
+            </button>
+          </>
         ) : state === "denied" ? (
           <p>الإشعارات مرفوضة في إعدادات المتصفح. يمكنك السماح بها من إعدادات الموقع لاحقاً.</p>
         ) : state === "unsupported" ? (
@@ -343,6 +317,21 @@ export function EntryNotifyAsk() {
       clearTimeout(t);
     };
   }, []);
+  // «فعّل الإشعارات» on the home page opens the same question any time
+  useEffect(() => {
+    const on = () => {
+      const can = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+      setState(can ? (Notification.permission === "denied" ? "denied" : "ask") : isIos() && !isStandalone() ? "ios-install" : "unsupported");
+      setOpen(true);
+      if (can)
+        fetch("/api/notify-optin", { cache: "no-store" })
+          .then((r) => r.json())
+          .then((d: { key?: string }) => d.key && setKey(d.key))
+          .catch(() => {});
+    };
+    window.addEventListener(ASK_NOTIFY, on);
+    return () => window.removeEventListener(ASK_NOTIFY, on);
+  }, []);
   if (!open) return null;
   const save = (v: string) => {
     try {
@@ -362,7 +351,10 @@ export function EntryNotifyAsk() {
     if (r === "denied" || r === "off") reportNotifAnswer(r === "denied" ? "denied" : "no");
     else if (r !== "on") reportNotifAnswer(r === "ios-install" ? "ios" : "unsupported");
     setState(r);
-    if (r === "on") setTimeout(() => setOpen(false), 1800);
+    if (r === "on") {
+      window.dispatchEvent(new Event(NOTIFY_CHANGED));
+      setTimeout(() => setOpen(false), 1800);
+    }
   };
   const no = () => {
     if (state === "ask") {
@@ -385,14 +377,12 @@ export function EntryNotifyAsk() {
         {state === "on" ? (
           <p>رح يوصلك كل عرض جديد أول بأول، وتحديثات طلبك لحظة بلحظة.</p>
         ) : state === "ios-install" ? (
-          <div className="ea-steps">
-            <p>على آيفون، الإشعارات تشتغل بعد إضافة الموقع للشاشة الرئيسية:</p>
-            <ol>
-              <li>اضغط زر المشاركة ⎋ أسفل الشاشة</li>
-              <li>اختر «إضافة إلى الشاشة الرئيسية»</li>
-              <li>افتح برو ماكس من الأيقونة واضغط «نعم»</li>
-            </ol>
-          </div>
+          <>
+            <p>على آيفون، الإشعارات تشتغل بعد إضافة برو ماكس للشاشة الرئيسية. ثلاث لمسات فقط، ثم افتحه من الأيقونة.</p>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => (setOpen(false), installApp())}>
+              شاهد الطريقة
+            </button>
+          </>
         ) : state === "denied" ? (
           <p>الإشعارات موقوفة من إعدادات المتصفح. تقدر تفعّلها من إعدادات الموقع بأي وقت.</p>
         ) : state === "unsupported" ? (

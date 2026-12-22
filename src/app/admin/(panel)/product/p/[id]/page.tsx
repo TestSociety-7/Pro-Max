@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
-import { getCustomProducts } from "@/lib/db";
+import { getCustomProducts, getShelf } from "@/lib/db";
+import { isBuiltin } from "@/lib/content";
 import { ProductEditor } from "../../../../ProductEditor";
 import { ConfirmDelete } from "../../../../ConfirmDelete";
 import { deleteCustomProduct } from "../../../../actions";
@@ -9,7 +10,8 @@ import { ProductSwitch } from "../../ProductSwitch";
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   await requirePerm("products.manage");
   const { id } = await params;
-  const p = (await getCustomProducts()).find((x) => x.id === id);
+  const [list, shelf] = await Promise.all([getCustomProducts(), getShelf()]);
+  const p = list.find((x) => x.id === id);
   if (!p) notFound();
   return (
     <>
@@ -23,7 +25,8 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           شاهد صفحة المنتج
         </a>
       </p>
-      <ProductEditor p={p} />
+      <ProductEditor p={p} shelf={shelf} />
+      {!isBuiltin(p.id) && (
       <section className="card danger-card" style={{ marginTop: 18 }}>
         <h2>حذف المنتج</h2>
         <p className="a-hint">يُحذف المنتج وصوره من المتجر نهائياً. الطلبات السابقة تبقى كما هي.</p>
@@ -32,6 +35,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           <ConfirmDelete label="حذف المنتج" />
         </form>
       </section>
+      )}
     </>
   );
 }

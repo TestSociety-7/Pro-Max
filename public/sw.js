@@ -17,6 +17,7 @@ self.addEventListener("push", (event) => {
         icon: "/icon-192.png",
         badge: "/icon-192.png",
         tag: data.tag || undefined,
+        renotify: !!data.tag, // a second update of the same order rings again
         dir: "rtl",
         lang: "ar",
         vibrate: [120, 60, 120],
@@ -47,8 +48,10 @@ self.addEventListener("notificationclick", (event) => {
       const area = part(url.pathname);
       for (const c of list) {
         if (part(new URL(c.url).pathname) === area && "focus" in c) {
-          c.navigate(url.href);
-          return c.focus();
+          return c
+            .navigate(url.href)
+            .then((w) => (w || c).focus())
+            .catch(() => self.clients.openWindow(url.href));
         }
       }
       return self.clients.openWindow(url.href);

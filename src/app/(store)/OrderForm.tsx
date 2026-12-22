@@ -9,13 +9,10 @@ import { validateOrder, type FieldErrors, type OrderInput } from "@/lib/validati
 import { CheckIcon, WhatsAppIcon } from "./icons";
 import { Celebration } from "./showcase";
 import { money, OFFER_EVENT, type OfferView } from "./offers";
-import { ITEM_EVENT } from "./rack";
+import { ITEM_EVENT } from "./shop";
 import { cartTotals } from "@/lib/cart";
 import { useCartLines, type CartInfo } from "./cartui";
 import { cartEntries, clearCart, openCart } from "./cart";
-
-/** Built-in products listed before the rack and the salad maker in the picker. */
-const FIRST = ["vacuum", "fryer", "juicer", "cooker", "mincer", "pc5fb56"];
 
 const NO_CART: CartInfo = { products: {}, currency: "ILS", insideCents: 0, zoneFeeCents: 0, freeFromCents: 0 };
 
@@ -32,6 +29,10 @@ type Props = {
   supportPhone: string;
   deliveryEstimate: string;
   offers: OfferView[];
+  /** every shown product, in the admin's order: "salad", "rack" or an added product's id */
+  pickOrder: string[];
+  /** the salad maker is shown on the site */
+  saladShown: boolean;
   /** the salad maker can be ordered */
   saladOpen: boolean;
   /** the drying rack, when it can be ordered */
@@ -116,8 +117,13 @@ export function OrderForm(p: Props) {
   const [offerId, setOfferId] = useState(p.offers[0]?.id ?? "");
   const [unitColors, setUnitColors] = useState<string[]>([]);
   const extras = p.extras ?? [];
+  // the first product that can be ordered, in the admin's order
+  const firstOpen =
+    p.pickOrder.map((k) => (k === "rack" ? (p.rack?.orderable ? "rack" : "") : k === "salad" ? (p.saladOpen ? "salad" : "") : extras.some((x) => x.id === k && x.orderable) ? `x:${k}` : "")).find(Boolean) ??
+    (p.saladOpen ? "salad" : "rack");
+  const order = p.pickOrder.filter((k) => (k === "salad" ? p.saladShown : k === "rack" ? !!p.rack : extras.some((x) => x.id === k)));
   const [item, setItem] = useState<string>(
-    p.rack?.orderable ? "rack" : p.saladOpen ? "salad" : extras.find((x) => x.orderable) ? `x:${extras.find((x) => x.orderable)!.id}` : "rack",
+    firstOpen,
   );
   const extra = item.startsWith("x:") ? extras.find((x) => x.id === item.slice(2) && x.orderable) : undefined;
   const isRack = item === "rack" && !!p.rack?.orderable;
@@ -167,7 +173,7 @@ export function OrderForm(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.offers, p.rack, p.saladOpen, p.bundle, p.extras]);
   useEffect(() => {
-    if (item === "cart" && !cartData.lines.length && state.status !== "success") setItem(p.rack?.orderable ? "rack" : "salad");
+    if (item === "cart" && !cartData.lines.length && state.status !== "success") setItem(firstOpen);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item, cartData.lines.length]);
   const key = p.idempotencyKey;
@@ -491,7 +497,7 @@ export function OrderForm(p: Props) {
               </li>
             ))}
           </ul>
-          <button type="button" className="cif-single" onClick={() => pickItem(p.rack?.orderable ? "rack" : "salad")}>
+          <button type="button" className="cif-single" onClick={() => pickItem(firstOpen)}>
             أو اطلب منتجاً واحداً فقط
           </button>
           <input type="hidden" name="cart" value={JSON.stringify(cartData.lines.map(({ e }) => ({ k: e.k, c: e.c, q: e.q })))} />
@@ -502,32 +508,37 @@ export function OrderForm(p: Props) {
           <legend>{pickerOpen ? "اختر المنتج" : "المنتج"}</legend>
           {/* the chosen product only; «تغيير» shows them all (person 2026-12-17: easier checkout) */}
           <div className={`item-options${p.bundle ? " n3" : ""}${pickerOpen ? "" : " is-collapsed"}`} onChange={() => setPickerOpen(false)}>
-            {/* the salad maker comes first (person 2026-12-17) */}
-            <label className="item-option">
-              <input type="radio" name="item_pick" value="salad" checked={!single && !isBundle} disabled={!p.saladOpen} onChange={() => pickItem("salad")} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/product/cut-black-700.webp" alt="" width={44} height={80} />
-              <span>قطاعة السلطات Pro Max</span>
-              <small className="item-price">
-                {!p.offers[0] && p.saladWas ? <s className="item-was">{p.saladWas}</s> : null}
-                {p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}
-              </small>
-            </label>
-            {/* the vacuum cleaner comes next (person 2026-12-07), then the air fryer and the slow juicer, the other added products last */}
-            {FIRST.flatMap((id) => extras.filter((x) => x.id === id)).map((x) => pickExtra(x, false))}
-            {p.rack && (
-            <label className="item-option">
-              <input type="radio" name="item_pick" value="rack" checked={isRack} disabled={!p.rack.orderable} onChange={() => pickItem("rack")} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/product/rack/cut-open-700.webp" alt="" width={90} height={58} />
-              <span>{p.rack.name}</span>
-              <small className="item-price">
-                {p.rack.orderable && p.rack.was ? <s className="item-was">{p.rack.was}</s> : null}
-                {p.rack.orderable ? `${money(p.rack.priceCents, p.currency)}${p.rack.includesDelivery ? " مع التوصيل" : ""}` : "السعر يُعلن قريباً"}
-              </small>
-            </label>
-            )}
-            {extras.filter((x) => !FIRST.includes(x.id)).map((x, i, list) => pickExtra(x, i === list.length - 1 && ((p.rack ? 1 : 0) + 1 + extras.length) % 2 === 1))}
+            {order.map((k, i) => {
+              const wide = i === order.length - 1 && order.length % 2 === 1;
+              if (k === "salad")
+                return (
+                  <label key={k} className={`item-option${wide ? " item-wide" : ""}`}>
+                    <input type="radio" name="item_pick" value="salad" checked={!single && !isBundle} disabled={!p.saladOpen} onChange={() => pickItem("salad")} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/product/cut-black-700.webp" alt="" width={44} height={80} />
+                    <span>قطاعة السلطات Pro Max</span>
+                    <small className="item-price">
+                      {!p.offers[0] && p.saladWas ? <s className="item-was">{p.saladWas}</s> : null}
+                      {p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}
+                    </small>
+                  </label>
+                );
+              if (k === "rack" && p.rack)
+                return (
+                  <label key={k} className={`item-option${wide ? " item-wide" : ""}`}>
+                    <input type="radio" name="item_pick" value="rack" checked={isRack} disabled={!p.rack.orderable} onChange={() => pickItem("rack")} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/product/rack/cut-open-700.webp" alt="" width={90} height={58} />
+                    <span>{p.rack.name}</span>
+                    <small className="item-price">
+                      {p.rack.orderable && p.rack.was ? <s className="item-was">{p.rack.was}</s> : null}
+                      {p.rack.orderable ? `${money(p.rack.priceCents, p.currency)}${p.rack.includesDelivery ? " مع التوصيل" : ""}` : "السعر يُعلن قريباً"}
+                    </small>
+                  </label>
+                );
+              const x = extras.find((e) => e.id === k);
+              return x ? pickExtra(x, wide) : null;
+            })}
             {p.bundle && (
               <label className="item-option item-bundle">
                 <input type="radio" name="item_pick" value="bundle" checked={isBundle} onChange={() => pickItem("bundle")} />
