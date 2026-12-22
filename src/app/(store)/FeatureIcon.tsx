@@ -38,16 +38,19 @@ const RULES: [RegExp, keyof typeof P][] = [
   [/حامل|تعليق|حائط/, "hook"],
   [/كنب|سيارة/, "sofa"],
   [/فرشاة|رأس/, "brush"],
-  [/أمان|آمن|حماية/, "shield"],
+  [/أمان|آمن|حماية|كفالة/, "shield"],
   [/تجفيف|نشر|غسيل|دافئ/, "wind"],
   [/حرارة|تدفئة/, "heat"],
 ];
 
-export function FeatureIcon({ text }: { text: string }) {
-  const key = RULES.find(([re]) => re.test(text))?.[1] ?? "check";
+export type FeatureIconName = keyof typeof P;
+/** Picked on the server from the Arabic words, so every language gets the same icon. */
+export const iconFor = (text: string): FeatureIconName => RULES.find(([re]) => re.test(text))?.[1] ?? "check";
+
+export function FeatureIcon({ name }: { name: FeatureIconName }) {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={P[key]} />
+      <path d={P[name]} />
     </svg>
   );
 }

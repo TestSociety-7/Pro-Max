@@ -1,5 +1,6 @@
 "use server";
 
+import { pushSub } from "@/lib/request";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -220,10 +221,9 @@ export async function updateProduct(_prev: FormState, fd: FormData): Promise<For
     faqs,
     enabled: fd.get("enabled") === "on",
     images: postedImages(fd) ?? current.images,
+    warranty: s(fd, "warranty", 40),
   };
-  if (next.compareAtPrice && next.compareAtPrice <= next.price) {
-    errors.compareAtPrice = "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي، أو اتركه فارغاً.";
-  }
+  checkOldPrice(next.price, next.compareAtPrice, errors);
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
 
   await saveProduct(next);
@@ -234,29 +234,41 @@ export async function updateProduct(_prev: FormState, fd: FormData): Promise<For
   return { ok: true, message: "تم حفظ المنتج وتحديث صفحة المتجر." };
 }
 
+/** The fields every product without colours has: the drying rack and the products added from the admin. */
+function productFields(fd: FormData, errors: Record<string, string>) {
+  const price = num(fd, "price", errors);
+  const compareAtPrice = num(fd, "compareAtPrice", errors);
+  checkOldPrice(price, compareAtPrice, errors);
+  return {
+    enabled: fd.get("enabled") === "on",
+    price,
+    compareAtPrice,
+    includesDelivery: fd.get("includesDelivery") === "on",
+    badge: s(fd, "badge", 60),
+    availability: (s(fd, "availability") === "sold_out" ? "sold_out" : "in_stock") as Availability,
+    maxPerOrder: num(fd, "maxPerOrder", errors, { min: 1, max: 50, int: true }) || 1,
+    featuresTitle: s(fd, "featuresTitle", 80),
+    features: lines(s(fd, "features", 3000)),
+    warranty: s(fd, "warranty", 40),
+  };
+}
+function checkOldPrice(price: number, old: number, errors: Record<string, string>) {
+  if (old && old <= price) errors.compareAtPrice = "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي، أو اتركه فارغاً.";
+}
+
 export async function updateRack(_prev: FormState, fd: FormData): Promise<FormState> {
   const me = await requirePerm("products.manage");
   const errors: Record<string, string> = {};
   const current = await getRack();
-  const availability = s(fd, "availability") as Availability;
   const next: RackContent = {
-    enabled: fd.get("enabled") === "on",
+    ...productFields(fd, errors),
     name: s(fd, "name", 120) || current.name,
     whatsappTitle: s(fd, "whatsappTitle", 120) || current.whatsappTitle,
-    price: num(fd, "price", errors),
-    compareAtPrice: num(fd, "compareAtPrice", errors),
-    includesDelivery: fd.get("includesDelivery") === "on",
-    badge: s(fd, "badge", 60),
-    availability: availability === "sold_out" ? "sold_out" : "in_stock",
-    maxPerOrder: num(fd, "maxPerOrder", errors, { min: 1, max: 50, int: true }) || 1,
     headline: s(fd, "headline", 200),
     intro: s(fd, "intro", 600),
-    featuresTitle: s(fd, "featuresTitle", 80),
-    features: lines(s(fd, "features", 3000)),
     outro: s(fd, "outro", 300),
     images: postedImages(fd) ?? current.images,
   };
-  if (next.compareAtPrice && next.compareAtPrice <= next.price) errors.compareAtPrice = "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي، أو اتركه فارغاً.";
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
   await saveRack(next);
   await saveShelfFields("rack", fd);
@@ -299,6 +311,9 @@ export async function updateSettings(_prev: FormState, fd: FormData): Promise<Fo
     serviceArea: s(fd, "serviceArea", 300),
     deliveryEstimate: s(fd, "deliveryEstimate", 120),
     returnsPolicy: s(fd, "returnsPolicy", 1500),
+    policyDelivery: s(fd, "policyDelivery", 1500),
+    policyWarranty: s(fd, "policyWarranty", 1500),
+    policyPrivacy: s(fd, "policyPrivacy", 1500),
     announcement: s(fd, "announcement", 160),
     accentColor: accent || current.accentColor,
     showWhatsappButton: fd.get("showWhatsappButton") === "on",
@@ -326,16 +341,15 @@ export async function getPushKey(): Promise<string> {
 
 export async function subscribePush(sub: string): Promise<boolean> {
   const me = await requireStaff();
-  let parsed: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+  let parsed: unknown;
   try {
     parsed = JSON.parse(sub);
   } catch {
     return false;
   }
-  const ep = parsed.endpoint;
-  if (typeof ep !== "string" || !/^https:\/\//.test(ep) || ep.length > 1000) return false;
-  if (typeof parsed.keys?.p256dh !== "string" || typeof parsed.keys?.auth !== "string") return false;
-  await savePushSub(ep, JSON.stringify({ endpoint: ep, keys: { p256dh: parsed.keys.p256dh, auth: parsed.keys.auth } }), me.main ? "" : String(me.id));
+  const phone = pushSub(parsed);
+  if (!phone) return false;
+  await savePushSub(phone.endpoint, JSON.stringify(phone), me.main ? "" : String(me.id));
   return true;
 }
 
@@ -632,31 +646,20 @@ export async function saveCustomProduct(_prev: FormState, fd: FormData): Promise
   if (id && !existing) return { message: "هذا المنتج لم يعد موجوداً. حدّث الصفحة." };
   if (!existing && list.length >= MAX_CUSTOM_PRODUCTS) return { message: `يمكن إضافة ${MAX_CUSTOM_PRODUCTS} منتجات كحد أقصى.` };
 
-  const images = postedImages(fd) ?? existing?.images ?? [];
-  const cut = postedImages(fd, "cut")?.[0] ?? null;
-  const availability = s(fd, "availability") as Availability;
   const next: CustomProduct = {
+    ...productFields(fd, errors),
     id: existing?.id ?? `p${newId(3)}`,
-    enabled: fd.get("enabled") === "on",
     name: s(fd, "name", 120),
     whatsappTitle: s(fd, "whatsappTitle", 120),
-    price: num(fd, "price", errors),
-    compareAtPrice: num(fd, "compareAtPrice", errors),
-    includesDelivery: fd.get("includesDelivery") === "on",
-    badge: s(fd, "badge", 60),
-    availability: availability === "sold_out" ? "sold_out" : "in_stock",
-    maxPerOrder: num(fd, "maxPerOrder", errors, { min: 1, max: 50, int: true }) || 1,
     intro: s(fd, "intro", 1200),
-    featuresTitle: s(fd, "featuresTitle", 80),
-    features: lines(s(fd, "features", 3000)),
-    images,
-    cut,
+    images: postedImages(fd) ?? existing?.images ?? [],
+    cut: postedImages(fd, "cut")?.[0] ?? null,
     rev: 2,
+    addedAt: existing ? existing.addedAt : Date.now(),
   };
   if (!next.name) errors.name = "اكتب اسم المنتج.";
   if (next.price <= 0 && !errors.price) errors.price = "اكتب سعر المنتج.";
   if (!next.images.length) errors.images = "أضف صورة واحدة على الأقل.";
-  if (next.compareAtPrice && next.compareAtPrice <= next.price) errors.compareAtPrice = "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي، أو اتركه فارغاً.";
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
 
   const saved = existing ? list.map((p) => (p.id === existing.id ? next : p)) : [...list, next];

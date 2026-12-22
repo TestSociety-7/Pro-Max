@@ -47,6 +47,9 @@ export default async function ProductPage() {
             <Field name="compareAtPrice" label="السعر قبل الخصم (اختياري)" hint="يظهر مشطوباً بجانب السعر. اتركه فارغاً لإخفائه.">
               <input {...f("compareAtPrice")} inputMode="decimal" defaultValue={p.compareAtPrice || ""} />
             </Field>
+            <Field name="warranty" label="الكفالة" hint="المدة فقط، مثال: سنة. تظهر «كفالة سنة» تحت السعر. اتركه فارغاً لإخفائها.">
+              <input {...f("warranty")} defaultValue={p.warranty} dir="auto" />
+            </Field>
             <Field name="maxPerOrder" label="أقصى كمية في الطلب">
               <input {...f("maxPerOrder")} inputMode="numeric" defaultValue={p.maxPerOrder} />
             </Field>

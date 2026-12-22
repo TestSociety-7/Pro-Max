@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/request";
 import { actorOf, can, currentStaff } from "@/lib/auth";
 import { audit, markCustomerMessaged } from "@/lib/ops";
 
@@ -5,9 +6,7 @@ export const dynamic = "force-dynamic";
 
 /** «رسالة للزبائن» opened a customer's chat (a beacon: the phone switches to WhatsApp at the same moment). */
 export async function POST(req: Request) {
-  const origin = req.headers.get("origin");
-  const host = req.headers.get("host");
-  if (origin && host && new URL(origin).host !== host) return new Response(null, { status: 403 });
+  if (!sameOrigin(req)) return new Response(null, { status: 403 });
   try {
     const me = await currentStaff();
     if (!me) return new Response(null, { status: 401 });

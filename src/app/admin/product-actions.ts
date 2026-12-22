@@ -4,9 +4,10 @@
 
 import { revalidatePath } from "next/cache";
 import { actorOf, requirePerm } from "@/lib/auth";
+import { builtIn, getAdminTexts } from "@/lib/i18n/server";
 import { audit } from "@/lib/ops";
-import { getCustomProducts, getProduct, getRack, getShelf, saveCustomProducts, saveProduct, saveRack, saveShelf } from "@/lib/db";
-import { cleanShelf, oldPrice, type Category } from "@/lib/content";
+import { deleteMedia, getCustomProducts, getProduct, getRack, getShelf, saveCustomProducts, saveProduct, saveRack, saveShelf, writeContent } from "@/lib/db";
+import { cleanShelf, oldPrice, type Category, type Promo } from "@/lib/content";
 
 export type ProductPatch = { shown?: boolean; available?: boolean; price?: number; cat?: string; banner?: boolean };
 export type BoardResult = { ok: boolean; message?: string };
@@ -103,6 +104,48 @@ export async function saveCategories(cats: Category[]): Promise<BoardResult & { 
     return { ok: true, cats: next.cats };
   } catch (err) {
     console.error("saveCategories", err);
+    return FAIL;
+  }
+}
+
+/** The wide picture between the categories and the products. */
+export async function savePromo(promo: Promo): Promise<BoardResult> {
+  const me = await requirePerm("products.manage");
+  try {
+    const shelf = await getShelf();
+    const old = shelf.promo.img;
+    const next = cleanShelf({ ...shelf, promo });
+    if (next.promo.on && !next.promo.img) return { ok: false, message: "أضف صورة للبانر أولاً." };
+    await saveShelf(next);
+    const gone = old ? [old.full, old.thumb].filter((x) => !x.startsWith("/") && x !== next.promo.img?.full && x !== next.promo.img?.thumb) : [];
+    if (gone.length) await deleteMedia(gone).catch(() => {});
+    await audit(await actorOf(me), "product.save", "البانر الصغير", next.promo.on ? next.promo.title : "إخفاء");
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    console.error("savePromo", err);
+    return FAIL;
+  }
+}
+
+/** One text of the store in Hebrew or English (Admin → الترجمة). Empty = back to the built-in translation. */
+export async function saveTranslation(text: string, lang: "he" | "en", value: string): Promise<BoardResult> {
+  const me = await requirePerm("products.manage");
+  try {
+    if (typeof text !== "string" || typeof value !== "string" || (lang !== "he" && lang !== "en")) return FAIL;
+    const key = text.trim();
+    const v = value.trim();
+    if (!key || key.length > 6000 || v.length > 6000) return { ok: false, message: "النص طويل جداً." };
+    const all = await getAdminTexts();
+    const row = { ...(Object.hasOwn(all, key) ? all[key] : {}), [lang]: v && v !== builtIn(lang, key) ? v : undefined };
+    const next = { ...all, [key]: row };
+    if (!row.he && !row.en) delete next[key];
+    await writeContent("i18n", next);
+    await audit(await actorOf(me), "translation.save", lang === "he" ? "عبراني" : "إنجليزي", key.slice(0, 120));
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    console.error("saveTranslation", err);
     return FAIL;
   }
 }

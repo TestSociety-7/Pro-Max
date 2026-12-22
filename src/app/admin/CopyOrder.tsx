@@ -1,30 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "@/lib/copy";
 import { IcCheck, IcCopy } from "./icons";
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // older iPhones / home-screen app without clipboard permission
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    ta.setSelectionRange(0, text.length);
-    let ok = false;
-    try {
-      ok = document.execCommand("copy");
-    } catch {}
-    ta.remove();
-    return ok;
-  }
-}
 
 /** Copies the order's WhatsApp message (the exact same text the customer sends). */
 export function CopyOrder({ text: raw, compact = false, label = "نسخ الطلب", absolute = false }: { text: string; compact?: boolean; label?: string; absolute?: boolean }) {

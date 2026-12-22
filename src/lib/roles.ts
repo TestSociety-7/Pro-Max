@@ -2,7 +2,7 @@ import { keepFromIso } from "@/app/admin/fmt";
 // Account roles and permissions. Safe to import from client components (no secrets here).
 // The server decides everything; the client only uses this to hide buttons.
 
-export const ROLES = ["developer", "owner", "employee", "supplier", "delivery", "driver"] as const;
+const ROLES = ["developer", "owner", "employee", "supplier", "delivery", "driver"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -43,7 +43,7 @@ export const EMPLOYEE_DEFAULT_PERMS = ["orders.view", "customers.call", "custome
 export type EmployeePerm = (typeof EMPLOYEE_PERMS)[number]["key"];
 
 /** Things only the owner and the developer can do. */
-export type ManagerPerm =
+type ManagerPerm =
   | "orders.status" // confirm, change status
   | "orders.assign" // assign / reassign drivers
   | "customers.manage"
@@ -55,9 +55,9 @@ export type ManagerPerm =
 
 /** Developer only. */
 /** The supplier (warehouse) and the delivery company. */
-export type PartnerPerm = "orders.prepare" | "delivery.manage" | "stock.manage";
+type PartnerPerm = "orders.prepare" | "delivery.manage" | "stock.manage";
 
-export type DeveloperPerm = "orders.create" | "orders.editAll" | "orders.delete" | "accounts.all";
+type DeveloperPerm = "orders.create" | "orders.editAll" | "orders.delete" | "accounts.all";
 
 export type Perm = EmployeePerm | ManagerPerm | PartnerPerm | DeveloperPerm;
 

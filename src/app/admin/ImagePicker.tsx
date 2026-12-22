@@ -26,8 +26,19 @@ async function shrink(file: File, max: number): Promise<{ blob: Blob; w: number;
   return { blob, w, h };
 }
 
+/** Shrinks a photo to a large and a small copy and saves both. Throws when it is not a picture. */
+export async function sendPhoto(file: File, small: number) {
+  const [full, thumb] = await Promise.all([shrink(file, 1400), shrink(file, small)]);
+  const fd = new FormData();
+  fd.set("full", full.blob, "full");
+  fd.set("thumb", thumb.blob, "thumb");
+  fd.set("w", String(full.w));
+  fd.set("h", String(full.h));
+  return uploadProductImage(fd);
+}
+
 /** Photos of an added product: add from the phone, pick the main one, remove. */
-export function ImagePicker({ initial }: { initial: ProductImage[] }) {
+export function ImagePicker({ initial, simple = false }: { initial: ProductImage[]; /** «إضافة منتج»: small tiles under the big stage, which has its own button for the first photo */ simple?: boolean }) {
   const [images, setImages] = useState<ProductImage[]>(initial);
   const [busy, setBusy] = useState(0);
   const [msg, setMsg] = useState("");
@@ -43,24 +54,24 @@ export function ImagePicker({ initial }: { initial: ProductImage[] }) {
     setMsg("");
     const list = [...files].slice(0, MAX_PRODUCT_IMAGES - images.length);
     if (files.length > list.length) setMsg(`يمكن إضافة ${MAX_PRODUCT_IMAGES} صور كحد أقصى.`);
+    // the first photo shows at once, before it is uploaded
+    const now = images.length ? "" : URL.createObjectURL(list[0]);
+    const sending = (url: string) => window.dispatchEvent(new CustomEvent("pm:sending", { detail: url }));
+    if (now) sending(now);
     for (const file of list) {
       setBusy((b) => b + 1);
       try {
-        const [full, thumb] = await Promise.all([shrink(file, 1400), shrink(file, 480)]);
-        const fd = new FormData();
-        fd.set("full", full.blob, "full");
-        fd.set("thumb", thumb.blob, "thumb");
-        fd.set("w", String(full.w));
-        fd.set("h", String(full.h));
-        const r = await uploadProductImage(fd);
+        const r = await sendPhoto(file, 480);
         if (r.ok) setImages((x) => [...x, r.image].slice(0, MAX_PRODUCT_IMAGES));
         else setMsg(r.message);
       } catch {
         setMsg("تعذّر قراءة هذه الصورة. جرّب صورة أخرى.");
       } finally {
         setBusy((b) => b - 1);
+        if (now && file === list[0]) sending("");
       }
     }
+    if (now) URL.revokeObjectURL(now);
     if (input.current) input.current.value = "";
   };
 
@@ -69,7 +80,7 @@ export function ImagePicker({ initial }: { initial: ProductImage[] }) {
   const err = errors.images;
 
   return (
-    <div className={err ? "a-field img-picker has-err" : "a-field img-picker"}>
+    <div className={`a-field img-picker${err ? " has-err" : ""}${simple ? ` is-simple${images.length ? "" : " is-empty"}` : ""}`}>
       <label htmlFor="images-input">صور المنتج</label>
       <input type="hidden" name="images" value={JSON.stringify(images)} />
       <div className="img-grid">
@@ -105,7 +116,7 @@ export function ImagePicker({ initial }: { initial: ProductImage[] }) {
           </label>
         )}
       </div>
-      <p className="a-hint">الصورة الأولى هي الرئيسية في صفحة المنتج. اختر حتى {MAX_PRODUCT_IMAGES} صور.</p>
+      <p className="a-hint">{simple ? "أضف صوراً أخرى إن أردت، تظهر داخل صفحة المنتج." : `الصورة الأولى هي الرئيسية في صفحة المنتج. اختر حتى ${MAX_PRODUCT_IMAGES} صور.`}</p>
       {msg && <p className="a-err">{msg}</p>}
       {err && <p className="a-err">{err}</p>}
     </div>

@@ -16,6 +16,6 @@ export const ICON_METADATA = {
 
 export function manifestResponse(manifest: Record<string, unknown>) {
   return new Response(JSON.stringify(manifest), {
-    headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=3600" },
+    headers: { "content-type": "application/manifest+json", "cache-control": "private, max-age=3600" },
   });
 }

@@ -67,7 +67,7 @@ export function customerName(): string {
   }
 }
 
-export function b64ToBytes(b64: string) {
+function b64ToBytes(b64: string) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
@@ -104,7 +104,7 @@ async function activeWorker(reg: ServiceWorkerRegistration): Promise<void> {
 }
 
 /** This phone's anonymous id for the notifications question (no personal data). */
-export function deviceId(): string {
+function deviceId(): string {
   try {
     let id = localStorage.getItem("pm_dev");
     if (!id) {
@@ -118,7 +118,7 @@ export function deviceId(): string {
     return "";
   }
 }
-export const platformName = () => (isIos() ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "other");
+const platformName = () => (isIos() ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "other");
 
 /** Tell the store this phone's answer (and its subscription when it said yes), so the developer sees the counts. */
 export function reportNotifAnswer(answer: "yes" | "no" | "denied" | "ios" | "unsupported", sub?: PushSubscription) {

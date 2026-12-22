@@ -34,7 +34,7 @@ interface Store {
   query(sql: string, args?: Arg[]): Promise<Row[]>;
 }
 
-export class DbNotConfiguredError extends Error {}
+class DbNotConfiguredError extends Error {}
 
 type DbConfig =
   | { kind: "libsql"; url: string; authToken?: string; source: string }
@@ -45,7 +45,7 @@ const isPg = (v?: string) => !!v && /^postgres(ql)?:\/\//i.test(v);
 const isLibsql = (v?: string) => !!v && /^(libsql|wss?|https?):\/\//i.test(v) && !isPg(v);
 
 /** Figure out which database to use from environment variables. */
-export function resolveDbConfig(): DbConfig {
+function resolveDbConfig(): DbConfig {
   const env = process.env;
   const keys = Object.keys(env);
 
@@ -986,9 +986,9 @@ export async function listPushSubs(): Promise<{ endpoint: string; data: string; 
 // ---- live visitors -------------------------------------------------------
 
 // "On the site now" = had the site open in the last 5 minutes (same idea as Vercel's "Online").
-export const PRESENCE_WINDOW_MS = 5 * 60_000;
+const PRESENCE_WINDOW_MS = 5 * 60_000;
 // "On the checkout" is stricter: the checkout was open at the last heartbeat (beats every 25s).
-export const CHECKOUT_WINDOW_MS = 90_000;
+const CHECKOUT_WINDOW_MS = 90_000;
 
 /** A store visitor's heartbeat. Old rows are swept now and then so the table stays tiny. */
 export async function touchPresence(id: string, path: string) {

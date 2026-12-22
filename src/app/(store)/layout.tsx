@@ -3,26 +3,29 @@ import "@fontsource-variable/alexandria"; // self-hosted, no runtime call to Goo
 import { getProduct, getSettings } from "@/lib/db";
 import { ICON_METADATA } from "@/lib/pwa";
 import { SITE_URL } from "@/lib/site";
+import { getI18n } from "@/lib/i18n/server";
+import { LangProvider } from "./lang";
 import { Analytics } from "@vercel/analytics/next";
 import { Presence } from "./Presence";
 import { EntryNotifyAsk } from "./CustomerApp";
 import { InstallGuide } from "./install";
 import "./store.css";
 import "./shop.css";
+import "./look.css";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   try {
-    const [s, p] = await Promise.all([getSettings(), getProduct()]);
-    const title = `${p.headline} | ${s.storeName}`;
-    const description = [p.subheadline, "الدفع عند الاستلام."].filter(Boolean).join(" ");
+    const [s, p, { t, lang }] = await Promise.all([getSettings(), getProduct(), getI18n()]);
+    const title = `${t(p.headline)} | ${s.storeName}`;
+    const description = [t(p.subheadline), t("الدفع عند الاستلام.")].filter(Boolean).join(" ");
     return {
       metadataBase: new URL(SITE_URL),
-      alternates: { canonical: "/" },
       title,
       description,
-      openGraph: { title, description, images: ["/og.jpg"], locale: "ar" },
+      openGraph: { title, description, images: ["/og.jpg"], locale: { ar: "ar", he: "he_IL", en: "en_US" }[lang], siteName: s.storeName, type: "website" },
+      twitter: { card: "summary_large_image" },
       icons: ICON_METADATA,
       appleWebApp: { capable: true, title: s.storeName, statusBarStyle: "black-translucent" },
     };
@@ -46,9 +49,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function StoreLayout({ children }: { children: React.ReactNode }) {
+export default async function StoreLayout({ children }: { children: React.ReactNode }) {
+  const { t, lang, dir, dict } = await getI18n();
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang={lang} dir={dir} suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
         {/* If a photo fails to load (weak mobile signal), try it once more instead of leaving a broken "?" icon. */}
@@ -59,15 +63,17 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         <div id="pm-splash" aria-hidden="true">
           <span className="sp-glow" />
           <span className="sp-mark">P</span>
-          <span className="sp-name">برو <span className="wm-max">ماكس</span></span>
+          <span className="sp-name">{t("برو")}{" "}<span className="wm-max">{t("ماكس")}</span></span>
           <span className="sp-line">
             <i />
           </span>
         </div>
-        {children}
-        <Presence />
-        <EntryNotifyAsk />
-        <InstallGuide />
+        <LangProvider lang={lang} dict={dict}>
+          {children}
+          <Presence />
+          <EntryNotifyAsk />
+          <InstallGuide />
+        </LangProvider>
         {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>

@@ -20,7 +20,7 @@ const COOKIE = process.env.NODE_ENV === "production" ? "__Host-pm_admin" : "pm_a
 // time starts a new 400 days.
 const SESSION_HOURS = 24 * 400;
 
-export class AuthConfigError extends Error {}
+class AuthConfigError extends Error {}
 
 function secret(): Buffer {
   const s = process.env.SESSION_SECRET ?? "";
@@ -36,7 +36,7 @@ export function authConfigProblem(): string | null {
   return null;
 }
 
-export function verifyPassword(password: string): boolean {
+function verifyPassword(password: string): boolean {
   return verifyHash(password, process.env.ADMIN_PASSWORD_HASH ?? "");
 }
 
@@ -48,13 +48,14 @@ export function hashPassword(password: string): string {
   return ["scrypt", SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString("base64url"), key.toString("base64url")].join(":");
 }
 
-export function verifyHash(password: string, stored: string): boolean {
+function verifyHash(password: string, stored: string): boolean {
   const parts = stored.split(":");
   if (parts.length !== 6 || parts[0] !== "scrypt") return false;
   const [, nS, rS, pS, saltS, keyS] = parts;
   const N = Number(nS), r = Number(rS), p = Number(pS);
   if (!Number.isInteger(N) || !Number.isInteger(r) || !Number.isInteger(p)) return false;
   const expected = Buffer.from(keyS, "base64url");
+  if (expected.length < 32) return false; // a cut-off hash must never match
   const actual = scryptSync(password, Buffer.from(saltS, "base64url"), expected.length, {
     N,
     r,

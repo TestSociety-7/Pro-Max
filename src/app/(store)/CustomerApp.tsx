@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "./lang";
 import { useEffect, useState } from "react";
 import { customerName, enableNotifications, isFinished, isIos, isStandalone, myOrderStatuses, reportNotifAnswer, savedOrders } from "./customer";
 import { OrderStage, type StagePic } from "./OrderStage";
@@ -21,8 +22,8 @@ export function HelloName() {
   useEffect(() => setName(customerName().split(/\s+/)[0] ?? ""), []);
   if (!name) return null;
   return (
-    <p className="hello-name" dir="rtl">
-      <span aria-hidden>👋</span> أهلاً <strong dir="auto">{name}</strong>، سعداء بعودتك
+    <p className="hello-name">
+      <span aria-hidden>👋</span>{" "}{t("أهلاً")}{" "}<strong dir="auto">{name}</strong>{t("، سعداء بعودتك")}
     </p>
   );
 }
@@ -59,17 +60,17 @@ export function WelcomeBack() {
           </span>
         )}
         <div className="wb-text">
-          <small>أهلاً بعودتك</small>
+          <small>{t("أهلاً بعودتك")}</small>
           <strong dir="auto">{name} ✨</strong>
           {last ? (
             <a href={`/track/${last.t}`}>
-              طلبك <bdi dir="ltr">{last.ref}</bdi>: {last.statusLabel} ←
+              {t("طلبك")}{" "}<bdi dir="ltr">{last.ref}</bdi>: {t(last.statusLabel)} ←
             </a>
           ) : (
-            <span>سعداء برؤيتك من جديد</span>
+            <span>{t("سعداء برؤيتك من جديد")}</span>
           )}
         </div>
-        <button type="button" className="wb-close" onClick={() => setShow(false)} aria-label="إغلاق">
+        <button type="button" className="wb-close" onClick={() => setShow(false)} aria-label={t("إغلاق")}>
           ×
         </button>
       </div>
@@ -119,7 +120,7 @@ export function MyOrdersLink() {
         <ParcelIcon />
         {n > 0 && <span className="mol-dot" aria-hidden />}
       </span>
-      <span className="mol-text">{n ? "طلباتي" : "تتبّع طلبك"}</span>
+      <span className="mol-text">{n ? t("طلباتي") : t("تتبّع طلبك")}</span>
       {n > 0 && <span className="mo-count">{n}</span>}
     </a>
   );
@@ -156,8 +157,8 @@ export function InstallCard({ compact = false, home = false, prompt = false }: {
         <img src="/icon-192.png" alt="" width={44} height={44} />
       </span>
       <div className="ic-text">
-        <strong>{home || prompt ? "ثبّت برو ماكس على هاتفك" : "ثبّت Pro Max كتطبيق"}</strong>
-        <span>{home || prompt ? "أضفه إلى الشاشة الرئيسية لتفتحه بسرعة وتتابع طلبك." : "افتح طلباتك بلمسة، وتصلك إشعارات طلبك على الهاتف."}</span>
+        <strong>{home || prompt ? t("ثبّت برو ماكس على هاتفك") : t("ثبّت Pro Max كتطبيق")}</strong>
+        <span>{home || prompt ? t("أضفه إلى الشاشة الرئيسية لتفتحه بسرعة وتتابع طلبك.") : t("افتح طلباتك بلمسة، وتصلك إشعارات طلبك على الهاتف.")}</span>
       </div>
       <div className="ic-actions">
         <button
@@ -169,7 +170,7 @@ export function InstallCard({ compact = false, home = false, prompt = false }: {
             if (prompt) setShown(false);
           }}
         >
-          {home || prompt ? "إضافة للشاشة" : "تثبيت"}
+          {home || prompt ? t("إضافة للشاشة") : t("تثبيت")}
         </button>
         <button
           type="button"
@@ -179,7 +180,7 @@ export function InstallCard({ compact = false, home = false, prompt = false }: {
             setShown(false);
           }}
         >
-          لاحقاً
+          {t("لاحقاً")}
         </button>
       </div>
     </div>
@@ -223,35 +224,35 @@ export function NotifyConsent({ vapidKey, delay = 1200, token }: { vapidKey: str
         <span className="consent-bell" aria-hidden>
           🔔
         </span>
-        <h3 id="nc-title">هل تريد إشعارات طلبك؟</h3>
+        <h3 id="nc-title">{t("هل تريد إشعارات طلبك؟")}</h3>
         {state === "on" ? (
-          <p>تم! سيصلك إشعار عند قبول طلبك، وتجهيزه، وخروجه للتوصيل، ووصوله.</p>
+          <p>{t("تم! سيصلك إشعار عند قبول طلبك، وتجهيزه، وخروجه للتوصيل، ووصوله.")}</p>
         ) : state === "ios-install" ? (
           <>
-            <p>على آيفون تعمل الإشعارات بعد إضافة برو ماكس للشاشة الرئيسية وفتحه من الأيقونة.</p>
+            <p>{t("على آيفون تعمل الإشعارات بعد إضافة برو ماكس للشاشة الرئيسية وفتحه من الأيقونة.")}</p>
             <button type="button" className="btn btn-primary btn-block" onClick={() => (setOpen(false), installApp())}>
-              شاهد الطريقة
+              {t("شاهد الطريقة")}
             </button>
           </>
         ) : state === "denied" ? (
-          <p>الإشعارات مرفوضة في إعدادات المتصفح. يمكنك السماح بها من إعدادات الموقع لاحقاً.</p>
+          <p>{t("الإشعارات مرفوضة في إعدادات المتصفح. يمكنك السماح بها من إعدادات الموقع لاحقاً.")}</p>
         ) : state === "unsupported" ? (
-          <p>هذا المتصفح لا يدعم الإشعارات. ستجد كل التحديثات في صفحة «طلباتي».</p>
+          <p>{t("هذا المتصفح لا يدعم الإشعارات. ستجد كل التحديثات في صفحة «طلباتي».")}</p>
         ) : (
-          <p>نرسل لك إشعاراً واضحاً عند كل تحديث: قبول الطلب، التجهيز، الخروج للتوصيل والوصول. بدون إعلانات.</p>
+          <p>{t("نرسل لك إشعاراً واضحاً عند كل تحديث: قبول الطلب، التجهيز، الخروج للتوصيل والوصول. بدون إعلانات.")}</p>
         )}
         {state === "ask" || state === "busy" ? (
           <div className="consent-actions">
             <button type="button" className="btn btn-primary btn-block" onClick={yes} disabled={state === "busy"}>
-              {state === "busy" ? "لحظة…" : "نعم، أرسلوا لي"}
+              {state === "busy" ? t("لحظة…") : t("نعم، أرسلوا لي")}
             </button>
             <button type="button" className="btn btn-ghost btn-block" onClick={no}>
-              لا، شكراً
+              {t("لا، شكراً")}
             </button>
           </div>
         ) : (
           <button type="button" className="btn btn-ghost btn-block" onClick={no}>
-            إغلاق
+            {t("إغلاق")}
           </button>
         )}
       </div>
@@ -373,37 +374,37 @@ export function EntryNotifyAsk() {
             <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
           </svg>
         </span>
-        <h3 id="ea-title">{state === "on" ? "تم تفعيل الإشعارات" : "فعّل الإشعارات"}</h3>
+        <h3 id="ea-title">{state === "on" ? t("تم تفعيل الإشعارات") : t("فعّل الإشعارات")}</h3>
         {state === "on" ? (
-          <p>رح يوصلك كل عرض جديد أول بأول، وتحديثات طلبك لحظة بلحظة.</p>
+          <p>{t("رح يوصلك كل عرض جديد أول بأول، وتحديثات طلبك لحظة بلحظة.")}</p>
         ) : state === "ios-install" ? (
           <>
-            <p>على آيفون، الإشعارات تشتغل بعد إضافة برو ماكس للشاشة الرئيسية. ثلاث لمسات فقط، ثم افتحه من الأيقونة.</p>
+            <p>{t("على آيفون، الإشعارات تشتغل بعد إضافة برو ماكس للشاشة الرئيسية. ثلاث لمسات فقط، ثم افتحه من الأيقونة.")}</p>
             <button type="button" className="btn btn-primary btn-block" onClick={() => (setOpen(false), installApp())}>
-              شاهد الطريقة
+              {t("شاهد الطريقة")}
             </button>
           </>
         ) : state === "denied" ? (
-          <p>الإشعارات موقوفة من إعدادات المتصفح. تقدر تفعّلها من إعدادات الموقع بأي وقت.</p>
+          <p>{t("الإشعارات موقوفة من إعدادات المتصفح. تقدر تفعّلها من إعدادات الموقع بأي وقت.")}</p>
         ) : state === "unsupported" ? (
-          <p>هذا المتصفح لا يدعم الإشعارات.</p>
+          <p>{t("هذا المتصفح لا يدعم الإشعارات.")}</p>
         ) : state === "off" ? (
-          <p>ما تم التفعيل. تقدر تفعّلها لاحقاً من إعدادات المتصفح.</p>
+          <p>{t("ما تم التفعيل. تقدر تفعّلها لاحقاً من إعدادات المتصفح.")}</p>
         ) : (
-          <p>كن أول من يعرف بالعروض والخصومات الحصرية، وتابع طلبك لحظة بلحظة. بدون إزعاج.</p>
+          <p>{t("كن أول من يعرف بالعروض والخصومات الحصرية، وتابع طلبك لحظة بلحظة. بدون إزعاج.")}</p>
         )}
         {state === "ask" || state === "busy" ? (
           <div className="consent-actions">
             <button type="button" className="btn btn-primary btn-block" onClick={yes} disabled={state === "busy"}>
-              {state === "busy" ? "لحظة…" : "نعم، فعّل الإشعارات"}
+              {state === "busy" ? t("لحظة…") : t("نعم، فعّل الإشعارات")}
             </button>
             <button type="button" className="btn btn-ghost btn-block" onClick={no} disabled={state === "busy"}>
-              لا، شكراً
+              {t("لا، شكراً")}
             </button>
           </div>
         ) : (
           <button type="button" className="btn btn-ghost btn-block" onClick={() => setOpen(false)}>
-            {state === "on" ? "تمام" : "إغلاق"}
+            {state === "on" ? t("تمام") : t("إغلاق")}
           </button>
         )}
       </div>

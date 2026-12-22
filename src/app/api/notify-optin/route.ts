@@ -1,3 +1,5 @@
+import { pushSub } from "@/lib/request";
+import { getI18n } from "@/lib/i18n/server";
 import { ipKey } from "@/lib/ip";
 import { rateLimited, saveNotifAnswer, saveVisitorSub, type NotifAnswer } from "@/lib/ops";
 import { vapidPublicKey } from "@/lib/push";
@@ -21,18 +23,16 @@ export async function POST(req: Request) {
     if (await rateLimited(`optin:${ipKey(req.headers)}`, 200, 60 * 60_000).catch(() => false)) return new Response(null, { status: 429 });
     const text = await req.text();
     if (text.length > 4000) return new Response(null, { status: 400 });
-    const b = JSON.parse(text) as { device?: unknown; answer?: unknown; platform?: unknown; sub?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } };
+    const b = JSON.parse(text) as { device?: unknown; answer?: unknown; platform?: unknown; sub?: unknown };
     const device = typeof b.device === "string" && /^[a-f0-9]{32}$/.test(b.device) ? b.device : "";
     const answer = ANSWERS.find((a) => a === b.answer);
     if (!device || !answer) return new Response(null, { status: 400 });
     const platform = b.platform === "ios" || b.platform === "android" ? b.platform : "other";
-    const ep = b.sub?.endpoint;
-    const k = b.sub?.keys;
     let final = answer;
     if (answer === "yes") {
       // a "yes" counts only with a real subscription from Apple / Google
-      if (typeof ep === "string" && /^https:\/\//.test(ep) && ep.length <= 1000 && typeof k?.p256dh === "string" && typeof k?.auth === "string" && k.p256dh.length <= 200 && k.auth.length <= 100)
-        await saveVisitorSub(ep, JSON.stringify({ endpoint: ep, keys: { p256dh: k.p256dh, auth: k.auth } }));
+      const sub = pushSub(b.sub);
+      if (sub) await saveVisitorSub(sub.endpoint, JSON.stringify({ ...sub, lang: (await getI18n()).lang }));
       else final = "unsupported";
     }
     await saveNotifAnswer(device, final, platform);

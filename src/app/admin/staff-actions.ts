@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
-import { actorOf, can, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
+import { actorOf, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
 import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings, listOrders, setWaReceived } from "@/lib/db";
 import {
   acceptAssignment,

@@ -1,5 +1,6 @@
 "use client";
 
+import { locale, t } from "../lang";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { lookupOrder, type LookupState } from "./actions";
 import { customerName, forgetOrder, rememberName, rememberOrder, savedOrders } from "../customer";
@@ -34,16 +35,16 @@ export function LookupForm() {
       noValidate
     >
       <label>
-        <span>رقم الهاتف</span>
+        <span>{t("رقم الهاتف")}</span>
         <input name="phone" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="05X XXX XXXX" maxLength={30} required />
       </label>
       {state.message && (
         <p className="form-error" role="alert">
-          {state.message}
+          {t(state.message)}
         </p>
       )}
       <button type="submit" className="btn btn-primary btn-block" disabled={pending} aria-busy={pending}>
-        {pending || state.found?.length ? "جارٍ البحث…" : "عرض طلباتي"}
+        {pending || state.found?.length ? t("جارٍ البحث…") : t("عرض طلباتي")}
       </button>
     </form>
   );
@@ -75,7 +76,7 @@ export function SavedOrders() {
     return (
       <section className="my-orders" aria-busy="true">
         <div className="mo-head">
-          <h1>طلباتي</h1>
+          <h1>{t("طلباتي")}</h1>
         </div>
         <div className="mo-skeleton" />
       </section>
@@ -85,9 +86,9 @@ export function SavedOrders() {
   return (
     <section className="my-orders">
       <div className="mo-head">
-        <p className="mo-eyebrow">حسابك بدون كلمة مرور</p>
-        <h1>طلباتي</h1>
-        <p className="mo-sub">{active ? `${active} ${active === 1 ? "طلب في الطريق إليك" : "طلبات قيد التنفيذ"}` : "كل طلباتك في مكان واحد"}</p>
+        <p className="mo-eyebrow">{t("حسابك بدون كلمة مرور")}</p>
+        <h1>{t("طلباتي")}</h1>
+        <p className="mo-sub">{active ? active === 1 ? t("طلب واحد في الطريق إليك") : t("{0} طلبات قيد التنفيذ", active) : t("كل طلباتك في مكان واحد")}</p>
       </div>
       <ul>
         {list.map((o, i) => {
@@ -101,17 +102,17 @@ export function SavedOrders() {
                     <strong dir="ltr">{o.ref}</strong>
                     <span className={`mo-status st-${o.status}`}>
                       <i aria-hidden />
-                      {o.statusLabel}
+                      {t(o.statusLabel)}
                     </span>
                   </span>
                   <span className="mo-product" dir="auto">
-                    {o.product}
+                    {t(o.product)}
                     {o.quantity > 1 && <em> × {o.quantity}</em>}
                   </span>
                   {o.status !== "cancelled" && <MiniProgress step={o.step} status={o.status} />}
-                  {o.text && <span className="mo-text">{o.text}</span>}
+                  {o.text && <span className="mo-text">{t(o.text)}</span>}
                   <span className="mo-meta">
-                    <span>{new Date(o.createdAt).toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "long" })}</span>
+                    <span>{new Date(o.createdAt).toLocaleDateString(locale(), { day: "numeric", month: "long" })}</span>
                     <b>{o.total}</b>
                   </span>
                 </span>
@@ -122,8 +123,8 @@ export function SavedOrders() {
               <button
                 type="button"
                 className="mo-remove"
-                aria-label={`إزالة الطلب ${o.ref} من طلباتي`}
-                title="إزالة من طلباتي"
+                aria-label={t("إزالة الطلب {0} من طلباتي", o.ref)}
+                title={t("إزالة من طلباتي")}
                 onClick={() => {
                   forgetOrder(o.t);
                   setList((x) => (x ?? []).filter((y) => y.t !== o.t));

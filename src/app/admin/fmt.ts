@@ -1,9 +1,9 @@
 // Admin dates are shown in local shop time.
-export const ADMIN_TZ = "Asia/Jerusalem";
+import { SHOP_TZ } from "@/lib/shoptime";
 
 export function fmtDate(iso: string, withYear = false) {
   return new Date(iso).toLocaleString("ar-u-nu-latn", {
-    timeZone: ADMIN_TZ,
+    timeZone: SHOP_TZ,
     day: "numeric",
     month: "short",
     ...(withYear ? { year: "numeric" } : {}),
@@ -14,11 +14,11 @@ export function fmtDate(iso: string, withYear = false) {
 
 /** day and month only */
 export function fmtDay(iso: string) {
-  return new Date(iso).toLocaleDateString("ar-u-nu-latn", { timeZone: ADMIN_TZ, day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("ar-u-nu-latn", { timeZone: SHOP_TZ, day: "numeric", month: "short" });
 }
 
 export function dayKey(iso: string | Date) {
-  return new Date(iso).toLocaleDateString("en-CA", { timeZone: ADMIN_TZ });
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: SHOP_TZ });
 }
 
 /** Choices for «تنظيف الطلبات»: keep the last N days (today counts as one), delete the rest. */
@@ -34,7 +34,7 @@ export function keepFromIso(days: number, now = new Date()) {
   const [y, m, d] = dayKey(now).split("-").map(Number);
   const guess = Date.UTC(y, m - 1, d - (days - 1)); // midnight UTC of that date
   // shift by the shop's UTC offset on that day (handles summer/winter time)
-  const local = new Date(new Date(guess).toLocaleString("en-US", { timeZone: ADMIN_TZ }));
+  const local = new Date(new Date(guess).toLocaleString("en-US", { timeZone: SHOP_TZ }));
   const utc = new Date(new Date(guess).toLocaleString("en-US", { timeZone: "UTC" }));
   return new Date(guess - (local.getTime() - utc.getTime())).toISOString();
 }

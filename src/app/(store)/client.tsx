@@ -1,11 +1,12 @@
 "use client";
 
+import { t } from "./lang";
 import { useEffect, useState } from "react";
 import { ParcelIcon, useOrderCount } from "./CustomerApp";
 
 const COLOR_EVENT = "promax:color";
 
-export function selectColor(key: string) {
+function selectColor(key: string) {
   window.dispatchEvent(new CustomEvent(COLOR_EVENT, { detail: key }));
 }
 
@@ -76,17 +77,17 @@ export function StickyOrder({ price, open, name = "", img = "", was = "" }: { pr
         </span>
       )}
       <div className="sticky-price">
-        {name ? <span className="sb-name">{name}</span> : <span className="sticky-label">الدفع عند الاستلام</span>}
+        {name ? <span className="sb-name">{name}</span> : <span className="sticky-label">{t("الدفع عند الاستلام")}</span>}
         <strong>
           {was && <s className="sb-was">{was}</s>}
           {price}
         </strong>
-        {name && <span className="sticky-label">الدفع عند الاستلام</span>}
+        {name && <span className="sticky-label">{t("الدفع عند الاستلام")}</span>}
       </div>
       <div className="sticky-actions">
         <StickyTrack show={show} />
         <a className="btn btn-primary sb-go" href="#order" tabIndex={show ? 0 : -1}>
-          {open ? "اطلب الآن" : "تواصل معنا"}
+          {open ? t("اطلب الآن") : t("تواصل معنا")}
         </a>
       </div>
     </div>
@@ -97,9 +98,9 @@ export function StickyOrder({ price, open, name = "", img = "", was = "" }: { pr
 function StickyTrack({ show }: { show: boolean }) {
   const n = useOrderCount();
   return (
-    <a className="sticky-track" href="/track" tabIndex={show ? 0 : -1} aria-label={n ? `طلباتي (${n})` : "تتبّع طلبك"}>
+    <a className="sticky-track" href="/track" tabIndex={show ? 0 : -1} aria-label={n ? t("طلباتي ({0})", n) : t("تتبّع طلبك")}>
       <ParcelIcon />
-      <span>{n ? "طلباتي" : "تتبّع"}</span>
+      <span>{n ? t("طلباتي") : t("تتبّع")}</span>
       {n > 0 && <span className="mo-count">{n}</span>}
     </a>
   );

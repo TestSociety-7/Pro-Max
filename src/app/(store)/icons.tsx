@@ -64,6 +64,14 @@ export function BellIcon() {
   );
 }
 
+export function ShieldIcon() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-5" />
+    </svg>
+  );
+}
+
 /** Line icons of the store's categories, chosen by the admin. */
 const CAT: Record<string, string> = {
   kitchen: "M6 3v7a2.5 2.5 0 0 0 5 0V3M8.5 3v18M17 21v-7M17 14c-2 0-3-2-3-5.5S15.5 3 17 3z",

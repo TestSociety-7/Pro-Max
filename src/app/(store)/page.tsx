@@ -2,17 +2,23 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings, getShelf } from "@/lib/db";
-import { COOKER_ID, MINCER_ID, HOB_ID, FRYER_ID, JUICER_ID, VACUUM_ID, RACK_PHOTOS, SALAD_PHOTOS, customExtraUnitCents, customOrderable, mediaUrl, productPic, shelfCat, shelfSort, type CustomProduct, type ProductImage, type Shelf, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, DEFAULT_SHELF, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, checkoutUsesWhatsapp, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
+import { COOKER_ID, MINCER_ID, HOB_ID, FRYER_ID, JUICER_ID, VACUUM_ID, RACK_PHOTOS, SALAD_PHOTOS, customExtraUnitCents, customOrderable, isNewProduct, mediaUrl, photoPic, productPic, shelfCat, shelfSort, type CustomProduct, type ProductImage, type Shelf, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, DEFAULT_SHELF, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney as money, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { bestSellerKey } from "@/lib/stock";
 import { MyOrdersLink, WelcomeBack } from "./CustomerApp";
-import { AppBar, Catalog, type CatalogItem } from "./catalog";
+import { AppBar, Catalog, type CatalogItem, type PromoView } from "./catalog";
 import type { DealView } from "./deals";
 import { CartLayer, TopCart, type CartInfo } from "./cartui";
 import { OrderForm } from "./OrderForm";
 import { RevealController } from "./client";
 import type { BundleView, OfferView } from "./offers";
+import { iconFor } from "./FeatureIcon";
 import type { Photo, ProductView, Video } from "./product";
+import { LangRow, LangSwitch } from "./lang";
+import { getI18n } from "@/lib/i18n/server";
+import { langHref } from "@/lib/i18n/core";
+import { hasPolicies } from "./policies/parts";
+import { SITE_URL } from "@/lib/site";
 import { ProductPages } from "./shop";
 import { CallIcon, CashIcon, PhoneIcon } from "./icons";
 
@@ -33,55 +39,49 @@ const SHARE_VIDEOS: Record<string, { title: string }> = {
   [`${VACUUM_ID}-1`]: { title: "فيديو: المكنسة على الطبيعة" },
 };
 
-/** Each product link carries its own title and photo for messaging apps. */
-export async function generateMetadata(
-  { searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> },
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const { p, v } = await searchParams;
-  // a shared video link shows that video's picture and title, not the product's
-  const video = typeof p === "string" && typeof v === "string" ? SHARE_VIDEOS[`${p}-${v}`] : undefined;
-  if (video) {
-    const og = (await parent).openGraph;
-    let storeName = DEFAULT_SETTINGS.storeName;
-    try {
-      ({ storeName } = await getSettings());
-    } catch {}
-    const title = `${video.title} | ${storeName}`;
-    const description = "شاهد الفيديو على الموقع. الدفع عند الاستلام.";
-    return { title, description, openGraph: { ...og, title, description, url: `/?p=${p}&v=${v}`, images: [{ url: `/share/video-${p}-${v}.jpg`, width: 1200, height: 630, alt: video.title }] } };
-  }
-  if (p === undefined || p === "home") {
-    // the home link (all products) shows the store logo, not one product
-    const og = (await parent).openGraph;
-    const title = "برو ماكس";
-    const description = "الدفع عند الاستلام.";
-    return { title, description, openGraph: { ...og, title, description, url: "/", images: [{ url: "/og-home.jpg", width: 1200, height: 630, alt: "برو ماكس" }] } };
-  }
-  if (typeof p === "string" && (Object.hasOwn(SHARE_IMAGES, p) || /^p[a-z0-9]{2,23}$/.test(p))) {
-    // a product added from the admin: its own name and main photo
-    try {
-      const [list, { storeName }] = await Promise.all([getCustomProducts(), getSettings()]);
-      const x = list.find((i) => i.id === p && i.enabled);
-      if (!x) return {};
-      const og = (await parent).openGraph;
-      const title = `${x.name} | ${storeName}`;
-      const description = [x.intro, "الدفع عند الاستلام."].filter(Boolean).join(" ");
-      return { title, description, openGraph: { ...og, title, description, url: `/?p=${x.id}`, images: Object.hasOwn(SHARE_IMAGES, p) ? [{ url: SHARE_IMAGES[p], width: 1200, height: 630, alt: x.name }] : x.images[0] ? [{ url: mediaUrl(x.images[0].full), width: x.images[0].w, height: x.images[0].h, alt: x.name }] : og?.images } };
-    } catch {
-      return {};
-    }
-  }
-  if (p !== "rack") return {}; // salad maker keeps the store's default preview (/og.jpg)
+type Query = Promise<{ [key: string]: string | string[] | undefined }>;
+
+/** Each product and category link carries its own title, text and photo, for messaging apps and for Google. */
+export async function generateMetadata({ searchParams }: { searchParams: Query }, parent: ResolvingMetadata): Promise<Metadata> {
+  const { p, v, cat } = await searchParams;
+  const { t, lang } = await getI18n();
   const og = (await parent).openGraph;
-  let rack = DEFAULT_RACK;
-  let storeName = DEFAULT_SETTINGS.storeName;
+  // `path` is the one address Google keeps for this page; the same page in the other languages is named next to it
+  const make = (title: string, description: string, path: string, images: NonNullable<Metadata["openGraph"]>["images"]): Metadata => ({
+    title,
+    description,
+    alternates: { canonical: langHref(path, lang), languages: { ar: path, he: langHref(path, "he"), en: langHref(path, "en"), "x-default": path } },
+    openGraph: { ...og, title, description, url: langHref(path, lang), images },
+  });
+  const cash = t("الدفع عند الاستلام.");
+  const text = (...parts: string[]) => parts.filter(Boolean).map((x) => t(x)).join(" ");
   try {
-    [rack, { storeName }] = await Promise.all([getRack(), getSettings()]);
-  } catch {}
-  const title = `${rack.name} | ${storeName}`;
-  const description = [rack.intro, "الدفع عند الاستلام."].filter(Boolean).join(" ");
-  return { title, description, openGraph: { ...og, title, description, url: "/?p=rack", images: ["/og-rack.jpg"] } };
+    const [settings, shelf] = await Promise.all([getSettings(), getShelf()]);
+    const store = settings.storeName;
+    const video = typeof p === "string" && typeof v === "string" ? SHARE_VIDEOS[`${p}-${v}`] : undefined;
+    // a shared video link shows that video's picture and title, not the product's
+    if (video) return { ...make(`${t(video.title)} | ${store}`, `${t("شاهد الفيديو على الموقع.")} ${cash}`, `/?p=${p}`, [{ url: `/share/video-${p}-${v}.jpg`, width: 1200, height: 630, alt: t(video.title) }]) };
+    if (p === "salad") {
+      const x = await getProduct();
+      return make(`${t(x.name)} | ${store}`, `${text(x.subheadline, x.keyBenefit)} ${cash}`, "/?p=salad", ["/og.jpg"]);
+    }
+    if (p === "rack") {
+      const x = await getRack();
+      return make(`${t(x.name)} | ${store}`, `${text(x.intro)} ${cash}`, "/?p=rack", ["/og-rack.jpg"]);
+    }
+    const x = typeof p === "string" ? (await getCustomProducts()).find((i) => i.id === p && i.enabled) : undefined;
+    if (x) {
+      const img = Object.hasOwn(SHARE_IMAGES, x.id) ? [{ url: SHARE_IMAGES[x.id], width: 1200, height: 630, alt: t(x.name) }] : x.images[0] ? [{ url: mediaUrl(x.images[0].full), width: x.images[0].w, height: x.images[0].h, alt: t(x.name) }] : og?.images;
+      return make(`${t(x.name)} | ${store}`, `${text(x.intro)} ${cash}`, `/?p=${x.id}`, img);
+    }
+    const c = typeof cat === "string" ? shelf.cats.find((i) => i.id === cat) : undefined;
+    const home = [{ url: "/og-home.jpg", width: 1200, height: 630, alt: t("برو ماكس") }];
+    if (c) return make(`${t(c.name)} | ${t("برو ماكس")}`, `${t("كل منتجات {0} من برو ماكس.", c.name)} ${cash}`, `/?cat=${c.id}`, home);
+    // the home link shows the store logo, not one product
+    return make(`${t("برو ماكس")} Pro Max | ${t("أجهزة المطبخ والبيت")}`, `${t("أجهزة للمطبخ والتنظيف والغسيل، مع توصيل للداخل والضفة.")} ${cash}`, "/", home);
+  } catch {
+    return { title: `${t("برو ماكس")} Pro Max` };
+  }
 }
 
 const photosOf = (list: ProductImage[]): Photo[] => list.map((i) => ({ full: mediaUrl(i.full), thumb: mediaUrl(i.thumb), w: i.w, h: i.h }));
@@ -99,8 +99,24 @@ const VIDEOS: Record<string, Video[]> = {
   [VACUUM_ID]: [{ n: 1, title: "المكنسة على الطبيعة", src: "/product/vacuum/video.mp4", poster: "/product/vacuum/video-poster.webp", w: 352, h: 624 }],
 };
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
-  const [{ p: requestedProduct }, vapidKey] = await Promise.all([searchParams, vapidPublicKey().catch(() => "")]);
+/** Words over the banner photos of the first products, until the admin types others; a new product shows its name. */
+const PHRASE: Record<string, string> = { salad: "سلطة أطيب.", [VACUUM_ID]: "بيت أنظف.", [FRYER_ID]: "أكل أخف.", [JUICER_ID]: "عصير طازج.", [COOKER_ID]: "طبخ أسهل.", [MINCER_ID]: "كبة بالبيت.", [HOB_ID]: "لهبة زرقاء.", rack: "غسيل أسرع." };
+
+/** «2500 واط», «18 برنامج»… taken out of the texts and shown big, so the customer gets it at a glance. */
+const FACT = /(\d+(?:[.,]\d+)?(?:\s*(?:إلى|-|–)\s*\d+)?)\s*(واط|برنامجاً|برنامج|برامج|كيلوغرام|كيلو|لتر|سرعات|رؤوس|عيون|في 1|%)/;
+function factsOf(lines: string[]) {
+  const out: { n: string; unit: string }[] = [];
+  for (const line of lines) {
+    const m = line.match(FACT);
+    if (m && !out.some((x) => x.unit === m[2])) out.push({ n: m[1].replace(/\s*(إلى|-|–)\s*/, "–"), unit: m[2] });
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+export default async function Home({ searchParams }: { searchParams: Query }) {
+  const [{ p: requestedProduct, cat: requestedCat }, vapidKey, { t, td, lang, locale }] = await Promise.all([searchParams, vapidPublicKey().catch(() => ""), getI18n()]);
+  const formatMoney = (cents: number, currency: string) => money(cents, currency, locale);
   let product = DEFAULT_PRODUCT;
   let settings = DEFAULT_SETTINGS;
   let offers: Offer[] = [];
@@ -117,6 +133,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
     console.error("storefront: could not load content:", (err as Error)?.message ?? err);
     dbError = true;
   }
+
+  const saladPhotos = product.images.length ? product.images : SALAD_PHOTOS;
+  const rackPhotos = rack.images.length ? rack.images : RACK_PHOTOS;
+  const SALAD_PIC = photoPic(saladPhotos[0]);
+  const RACK_PIC = photoPic(rackPhotos[0]);
+  // the salad maker's photo in each colour; the first colour is its main photo
+  const colorPic = (key: string) => (key === product.colors[0]?.key ? { src: SALAD_PIC.full, w: SALAD_PIC.w, h: SALAD_PIC.h } : { src: `/product/${key}-1122.webp`, w: 1122, h: 1402 });
 
   // «الأكثر طلباً»: the product with the most real orders this week (person 2026-12-17)
   const hot = dbError ? "" : await bestSellerKey().catch(() => "");
@@ -152,7 +175,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
           includesDelivery: true,
           badge: bundle.badge,
           endsAt: bundle.endsAt ? offerEndMs(bundle.endsAt) : 0,
-          rackName: rack.name,
+          imgs: [RACK_PIC.src, SALAD_PIC.src],
         }
       : null;
   const rackPrice = rack.price > 0 && settings.currencyCode ? formatMoney(toCents(rack.price), settings.currencyCode) : "";
@@ -198,81 +221,137 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
   const whatsapp = settings.whatsappNumber.replace(/[^\d]/g, "");
   const accent = /^#[0-9a-fA-F]{6}$/.test(settings.accentColor) ? settings.accentColor : DEFAULT_SETTINGS.accentColor;
 
-  const SALAD_PIC = { src: "/product/cut-black-700.webp", w: 388, h: 700, cut: true };
-  const RACK_PIC = { src: "/product/rack/cut-open-700.webp", w: 700, h: 449, cut: true };
-  const cardBase = (key: string) => ({ key, note: "شامل التوصيل", cat: shelfCat(shelf, key), banner: !shelf.noBanner.includes(key), phrase: shelf.phrase[key] ?? "", hot: key === hot });
+  const now = Date.now();
+  const card = (key: string, x: { name: string; line: string }, pic: ReturnType<typeof photoPic>) => ({
+    key,
+    ...x,
+    img: pic.src,
+    full: pic.full,
+    imageSize: [pic.w, pic.h] as const,
+    cut: pic.cut,
+    cat: shelfCat(shelf, key),
+    banner: !shelf.noBanner.includes(key),
+    phrase: shelf.phrase[key] || PHRASE[key] || x.name,
+    hot: key === hot,
+  });
   // the home page: every product as a card, in the admin's own order (person 2026-12-22)
-  const catalogItems: CatalogItem[] = shelfSort<CatalogItem>(
+  const arItems: Omit<CatalogItem, "find">[] = shelfSort<Omit<CatalogItem, "find">>(
     [
       ...(dbError || !showSalad
         ? []
-        : [{ ...cardBase("salad"), name: product.name, line: product.subheadline, price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, badge: LIMITED_OFFER, img: SALAD_PIC.src, imageSize: [SALAD_PIC.w, SALAD_PIC.h] as const, cut: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off }]),
-      ...(showRack ? [{ ...cardBase("rack"), name: rack.name, line: rack.intro, price: rackPrice, amount: rack.price, badge: rack.badge, img: RACK_PIC.src, imageSize: [RACK_PIC.w, RACK_PIC.h] as const, cut: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off }] : []),
-      ...extraViews.map((v) => ({ ...cardBase(v.x.id), name: v.x.name, line: v.x.intro, price: v.price, amount: v.x.price, badge: v.x.badge, img: v.pic.src, imageSize: [v.pic.w, v.pic.h] as const, cut: v.pic.cut, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off })),
+        : [{ ...card("salad", { name: product.name, line: product.subheadline }, SALAD_PIC), price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, badge: LIMITED_OFFER, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off }]),
+      ...(showRack ? [{ ...card("rack", { name: rack.name, line: rack.intro }, RACK_PIC), price: rackPrice, amount: rack.price, badge: rack.badge, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off }] : []),
+      ...extraViews.map((v) => ({ ...card(v.x.id, { name: v.x.name, line: v.x.intro }, v.pic), price: v.price, amount: v.x.price, badge: v.x.badge, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off, isNew: isNewProduct(v.x, now) })),
     ],
     shelf,
   );
+  // the search finds a product by its Arabic name in every language
+  const catalogItems: CatalogItem[] = arItems.map((i) => ({ ...td(i), find: lang === "ar" ? "" : `${i.name} ${i.line}` }));
   // one simple page per product, all built the same way
-  const productViews: ProductView[] = shelfSort<ProductView>(
-    [
-      ...(showSalad
-        ? [{
-            key: "salad", name: product.name, tab: "قطاعة السلطات", intro: product.keyBenefit || product.subheadline, price, was: saladOff.was, save: saladOff.save, badge: LIMITED_OFFER, hot: hot === "salad", soldOut: product.availability === "sold_out", open: saladOpen && !heroOffer, max: product.maxPerOrder,
-            pic: SALAD_PIC, looks: [], photos: photosOf(product.images.length ? product.images : SALAD_PHOTOS), videos: VIDEOS.salad, features: product.benefits,
-            colors: product.colors.map((c) => ({ key: c.key, label: c.label, available: c.available, src: `/product/cut-${c.key}-700.webp` })),
-            offers: offerViews, bundle: bundleView, faqs: product.faqs,
-          }]
-        : []),
-      ...(showRack
-        ? [{
-            key: "rack", name: rack.name, tab: "منشر الغسيل", intro: rack.intro, price: rackPrice, was: rackOff.was, save: rackOff.save, badge: rack.badge || LIMITED_OFFER, hot: hot === "rack", soldOut: rack.availability === "sold_out", open: rackOpen, max: rack.maxPerOrder,
-            pic: RACK_PIC, looks: [{ src: "/product/rack/cut-covered-700.webp", w: 700, h: 475, cut: true }], photos: photosOf(rack.images.length ? rack.images : RACK_PHOTOS), videos: VIDEOS.rack, features: rack.features,
-            colors: [], offers: [], bundle: bundleView, faqs: [],
-          }]
-        : []),
-      ...extraViews.map((v) => ({
-        key: v.x.id, name: v.x.name, tab: TAB_LABEL[v.x.id] ?? v.x.name, intro: v.x.intro, price: v.price, was: v.was, save: v.save, badge: v.x.badge || LIMITED_OFFER, hot: hot === v.x.id, soldOut: v.x.availability === "sold_out", open: v.open, max: v.x.maxPerOrder,
-        pic: v.pic, looks: [], photos: photosOf(v.x.images), videos: VIDEOS[v.x.id] ?? [], features: v.x.features,
-        colors: [], offers: [], bundle: null, faqs: [],
-      })),
-    ],
-    shelf,
+  const feats = (list: string[]) => list.map((text) => ({ icon: iconFor(text), text }));
+  const productViews: ProductView[] = td(
+    shelfSort<ProductView>(
+      [
+        ...(showSalad
+          ? [{
+              key: "salad", name: product.name, tab: t("قطاعة السلطات"), intro: product.keyBenefit || product.subheadline, price, was: saladOff.was, save: saladOff.save, badge: LIMITED_OFFER, hot: hot === "salad", isNew: false, soldOut: product.availability === "sold_out", open: saladOpen && !heroOffer, max: product.maxPerOrder,
+              pic: SALAD_PIC, photos: photosOf(saladPhotos), videos: VIDEOS.salad, features: feats(product.benefits), facts: factsOf([...product.benefits, product.headline]), warranty: product.warranty,
+              colors: product.colors.map((c) => ({ key: c.key, label: c.label, available: c.available, ...colorPic(c.key) })),
+              offers: offerViews, bundle: bundleView, faqs: product.faqs,
+            }]
+          : []),
+        ...(showRack
+          ? [{
+              key: "rack", name: rack.name, tab: t("منشر الغسيل"), intro: rack.intro, price: rackPrice, was: rackOff.was, save: rackOff.save, badge: rack.badge || LIMITED_OFFER, hot: hot === "rack", isNew: false, soldOut: rack.availability === "sold_out", open: rackOpen, max: rack.maxPerOrder,
+              pic: RACK_PIC, photos: photosOf(rackPhotos), videos: VIDEOS.rack, features: feats(rack.features), facts: factsOf([...rack.features, rack.intro]), warranty: rack.warranty,
+              colors: [], offers: [], bundle: bundleView, faqs: [],
+            }]
+          : []),
+        ...extraViews.map((v) => ({
+          key: v.x.id, name: v.x.name, tab: TAB_LABEL[v.x.id] ?? v.x.name, intro: v.x.intro, price: v.price, was: v.was, save: v.save, badge: v.x.badge || LIMITED_OFFER, hot: hot === v.x.id, isNew: isNewProduct(v.x, now), soldOut: v.x.availability === "sold_out", open: v.open, max: v.x.maxPerOrder,
+          pic: v.pic, photos: photosOf(v.x.images), videos: VIDEOS[v.x.id] ?? [], features: feats(v.x.features), facts: factsOf([...v.x.features, v.x.intro, v.x.name]), warranty: v.x.warranty ?? "",
+          colors: [], offers: [], bundle: null, faqs: [],
+        })),
+      ],
+      shelf,
+    ),
   );
   // «عروض اليوم» on the home page: the salad maker offers and the rack + salad bundle
-  const SALAD_PICS = [
-    { src: "/product/cut-black-700.webp", w: 388, h: 700 },
-    { src: "/product/cut-beige-700.webp", w: 388, h: 700 },
-  ];
-  const deals: DealView[] = [
+  const saladPics = product.colors.map((c) => colorPic(c.key));
+  const deals: DealView[] = td([
     ...(bundleView
-      ? [{ key: "bundle", kind: "bundle" as const, title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), was: "", badge: bundleView.badge, imgs: [{ src: "/product/rack/cut-open-700.webp", w: 700, h: 449 }, SALAD_PICS[0]], endsAt: bundleView.endsAt }]
+      ? [{ key: "bundle", kind: "bundle" as const, title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), was: "", badge: bundleView.badge, imgs: [RACK_PIC, SALAD_PIC].map(({ src, w, h }) => ({ src, w, h })), endsAt: bundleView.endsAt }]
       : []),
-    ...offerViews.map((o) => ({ key: o.id, kind: "offer" as const, title: o.title, price: formatMoney(o.priceCents, settings.currencyCode), was: o.normalCents > o.priceCents ? formatMoney(o.normalCents, settings.currencyCode) : "", badge: o.badge, imgs: SALAD_PICS.slice(0, Math.min(Math.max(o.quantity, 1), 2)), endsAt: o.endsAt })),
-  ];
+    ...offerViews.map((o) => ({ key: o.id, kind: "offer" as const, title: o.title, price: formatMoney(o.priceCents, settings.currencyCode), was: o.normalCents > o.priceCents ? formatMoney(o.normalCents, settings.currencyCode) : "", badge: o.badge, imgs: saladPics.slice(0, Math.min(Math.max(o.quantity, 1), 2)), endsAt: o.endsAt })),
+  ]);
+  const cats = td(shelf.cats);
+  const openCat = typeof requestedCat === "string" && catalogItems.some((i) => i.cat === requestedCat) ? requestedCat : "";
+  const pr = shelf.promo;
+  const promo: PromoView | null = pr.on && pr.img ? td({ img: mediaUrl(pr.img.full), w: pr.img.w, h: pr.img.h, title: pr.title, line: pr.line, to: pr.to.startsWith("cat:") || catalogItems.some((i) => i.key === pr.to) ? pr.to : "" }) : null;
   const requestedView = typeof requestedProduct === "string" ? requestedProduct : "";
   const validProductViews = new Set(productViews.map((v) => v.key));
   const initialView = validProductViews.has(requestedView) ? requestedView : catalogItems.length ? "home" : (productViews[0]?.key ?? "");
   // «سلتي»: what the cart needs to price each product on the phone (same rule as the server)
-  const cartInfo: CartInfo = {
+  const cartInfo: CartInfo = td({
     currency: settings.currencyCode,
     insideCents: toCents(settings.deliveryFee),
     zoneFeeCents: zones[0]?.feeCents ?? 0,
     freeFromCents: toCents(settings.freeDeliveryFrom),
     products: {
-      ...(showRack ? { rack: { name: rack.name, img: "/product/rack/cut-open-700.webp", cut: true, priceCents: toCents(rack.price), incl: true, inclAll: true, max: rack.maxPerOrder, orderable: rackOpen, colors: [] } } : {}),
-      ...(dbError || !showSalad ? {} : { salad: { name: product.name, img: "/product/cut-black-700.webp", cut: true, priceCents: toCents(product.price), incl: true, inclAll: true, max: product.maxPerOrder, orderable: saladOpen, colors: product.colors.filter((c) => c.available).map((c) => ({ key: c.key, label: c.label })) } }),
+      ...(showRack ? { rack: { name: rack.name, img: RACK_PIC.src, cut: false, priceCents: toCents(rack.price), incl: true, inclAll: true, max: rack.maxPerOrder, orderable: rackOpen, colors: [] } } : {}),
+      ...(dbError || !showSalad ? {} : { salad: { name: product.name, img: SALAD_PIC.src, cut: false, priceCents: toCents(product.price), incl: true, inclAll: true, max: product.maxPerOrder, orderable: saladOpen, colors: product.colors.filter((c) => c.available).map((c) => ({ key: c.key, label: c.label })) } }),
       ...Object.fromEntries(extraViews.map((v) => [v.x.id, { name: v.x.name, img: v.pic.src, cut: v.pic.cut, priceCents: toCents(v.x.price), incl: true, inclAll: true, max: v.x.maxPerOrder, orderable: v.open, colors: [] }])),
     },
-  };
+  });
+
+  // what Google shows under a result: the product's name, photo, price and whether it is in stock
+  const abs = (u: string) => (u.startsWith("/") ? SITE_URL + u : u);
+  const offerLd = (i: CatalogItem) => ({
+    "@type": "Offer",
+    url: SITE_URL + langHref(`/?p=${i.key}`, lang),
+    price: i.amount,
+    priceCurrency: settings.currencyCode,
+    availability: `https://schema.org/${i.soldOut ? "OutOfStock" : "InStock"}`,
+    itemCondition: "https://schema.org/NewCondition",
+  });
+  const shownItem = catalogItems.find((i) => i.key === initialView);
+  const shownView = productViews.find((v) => v.key === initialView);
+  const jsonLd = shownItem && shownView
+    ? [
+        {
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: shownItem.name,
+          description: [shownView.intro, ...shownView.features.map((f) => f.text)].filter(Boolean).join(". "),
+          image: [shownView.pic.full, ...shownView.photos.map((x) => x.full)].filter((x, i, all) => x && all.indexOf(x) === i).map(abs),
+          brand: { "@type": "Brand", name: "Pro Max" },
+          ...(shownItem.amount ? { offers: offerLd(shownItem) } : {}),
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: t("برو ماكس"), item: SITE_URL + langHref("/", lang) },
+            ...cats.filter((c) => c.id === shownItem.cat).map((c) => ({ "@type": "ListItem", position: 2, name: c.name, item: SITE_URL + langHref(`/?cat=${c.id}`, lang) })),
+            { "@type": "ListItem", position: shownItem.cat ? 3 : 2, name: shownItem.name },
+          ],
+        },
+      ]
+    : [
+        { "@context": "https://schema.org", "@type": "OnlineStore", name: settings.storeName, alternateName: ["برو ماكس", "פרו מקס", "Pro Max"], url: SITE_URL, logo: `${SITE_URL}/icon-512.png`, image: `${SITE_URL}/og-home.jpg`, sameAs: ["https://www.instagram.com/p.max.co00/"], ...(phone ? { telephone: phone } : {}) },
+        { "@context": "https://schema.org", "@type": "WebSite", name: settings.storeName, url: SITE_URL },
+        { "@context": "https://schema.org", "@type": "ItemList", itemListElement: catalogItems.map((i, k) => ({ "@type": "ListItem", position: k + 1, url: SITE_URL + langHref(`/?p=${i.key}`, lang), name: i.name })) },
+      ];
 
   return (
     <div style={{ ["--accent" as string]: accent }}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <a className="skip" href="#order">
-        انتقل إلى نموذج الطلب
+        {t("انتقل إلى نموذج الطلب")}
       </a>
       <RevealController />
 
-      {settings.announcement && <div className="announce">{settings.announcement}</div>}
+      {settings.announcement && <div className="announce">{t(settings.announcement)}</div>}
 
       <header className="topbar topbar-app">
         <div className="tb-side tb-start">
@@ -288,12 +367,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
           <span className="wordmark-mark" aria-hidden>
             P
           </span>
-          <span className="wordmark-ar">برو <span className="wm-max">ماكس</span></span>
+          <span className="wordmark-ar">{t("برو")}{" "}<span className="wm-max">{t("ماكس")}</span></span>
         </a>
         <div className="tb-side tb-end">
+          <LangSwitch />
           <TopCart />
           <a className="btn btn-small btn-primary tb-order" href="#order">
-            اطلب الآن
+            {t("اطلب الآن")}
           </a>
         </div>
       </header>
@@ -302,7 +382,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
       <CartLayer info={cartInfo} />
 
       <main id="top">
-        <ProductPages initial={initialView} products={productViews} currency={settings.currencyCode} anyOpen={open} home={catalogItems.length ? <Catalog items={catalogItems} deals={deals} cats={shelf.cats} /> : undefined} />
+        <ProductPages initial={initialView} products={productViews} currency={settings.currencyCode} anyOpen={open} home={catalogItems.length ? <Catalog items={catalogItems} deals={deals} cats={cats} promo={promo} cat={openCat} /> : undefined} />
 
         {/* Order */}
         <div className="order-bg" data-close-sheet aria-hidden />
@@ -310,20 +390,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
           <div className="order-head">
             <span className="oh-grip" aria-hidden />
             <div>
-              <h2 id="order-title" tabIndex={-1}>أكمل طلبك</h2>
+              <h2 id="order-title" tabIndex={-1}>{t("أكمل طلبك")}</h2>
               <p className="oh-points">
-                <CashIcon /> الدفع عند الاستلام <span aria-hidden>·</span> <CallIcon /> {whatsapp.length >= 8 ? "أكّد طلبك عبر واتساب" : "نتصل لتأكيد الطلب"}
+                <CashIcon />{" "}{t("الدفع عند الاستلام")}{" "}<span aria-hidden>·</span> <CallIcon /> {whatsapp.length >= 8 ? t("أكّد طلبك عبر واتساب") : t("نتصل لتأكيد الطلب")}
               </p>
             </div>
-            <button type="button" className="oh-close" data-close-sheet aria-label="إغلاق">
+            <button type="button" className="oh-close" data-close-sheet aria-label={t("إغلاق")}>
               ×
             </button>
           </div>
           <div className="order-card">
             {dbError ? (
               <div className="order-closed" role="alert">
-                <h3>تعذّر تحميل نموذج الطلب</h3>
-                <p>حدّث الصفحة بعد قليل{phone ? <> أو اتصل بنا على <a href={`tel:${phone}`} dir="ltr">{phone}</a></> : ""}.</p>
+                <h3>{t("تعذّر تحميل نموذج الطلب")}</h3>
+                <p>{t("حدّث الصفحة بعد قليل")}{phone ? <>{" "}{t("أو اتصل بنا على")}{" "}<a href={`tel:${phone}`} dir="ltr">{phone}</a></> : ""}.</p>
               </div>
             ) : (
               <OrderForm
@@ -331,25 +411,25 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
                 open={open}
                 unitCents={toCents(product.price)}
                 currency={settings.currencyCode}
-                zones={zones}
+                zones={td(zones)}
                 freeDeliveryFromCents={toCents(settings.freeDeliveryFrom)}
                 maxPerOrder={product.maxPerOrder}
-                colors={product.colors}
+                colors={td(product.colors)}
                 supportPhone={phone}
-                deliveryEstimate={settings.deliveryEstimate}
-                offers={offerViews}
+                deliveryEstimate={t(settings.deliveryEstimate)}
+                offers={td(offerViews)}
                 pickOrder={catalogItems.map((c) => c.key)}
                 saladShown={showSalad}
                 saladOpen={saladOpen}
                 saladWas={saladOff.was}
-                rack={showRack ? { name: rack.name, priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: true, was: rackOff.was } : null}
-                whatsappCheckout={checkoutUsesWhatsapp(settings) && whatsapp.length >= 8}
+                rack={showRack ? { name: t(rack.name), priceCents: toCents(rack.price), extraCents: rackExtraUnitCents(rack, settings), maxPerOrder: rack.maxPerOrder, orderable: rackOpen, includesDelivery: true, was: rackOff.was } : null}
+                whatsappCheckout={settings.whatsappCheckout && whatsapp.length >= 8}
                 vapidKey={vapidKey}
                 cart={cartInfo}
-                bundle={bundleView ? { title: bundleView.title, priceCents: bundleView.priceCents, includesDelivery: bundleView.includesDelivery } : null}
+                bundle={bundleView ? { title: t(bundleView.title), priceCents: bundleView.priceCents, includesDelivery: bundleView.includesDelivery } : null}
                 extras={extraViews.map((v) => ({
                   id: v.x.id,
-                  name: v.x.name,
+                  name: t(v.x.name),
                   img: v.pic.src,
                   cut: v.pic.cut,
                   priceCents: toCents(v.x.price),
@@ -372,19 +452,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
             <strong dir="ltr">{settings.storeName}</strong>
           </div>
         </div>
-        <nav className="ft-links" aria-label="روابط">
+        <nav className="ft-links" aria-label={t("روابط")}>
           <a href="/track">
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="m3 8 9 5 9-5M12 13v8" />
             </svg>
-            تتبّع طلبك
+            {t("تتبّع طلبك")}
           </a>
           <a
             className="footer-ig"
             href="https://www.instagram.com/p.max.co00/"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="تابعنا على إنستغرام @p.max.co00"
+            aria-label={t("تابعنا على إنستغرام @p.max.co00")}
           >
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="5" />
@@ -393,7 +473,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
             </svg>
             <span dir="ltr">@p.max.co00</span>
           </a>
+          {hasPolicies(settings) && <a href="/policies">{t("التوصيل والإرجاع والكفالة")}</a>}
         </nav>
+        <LangRow />
         <div className="ft-bottom" dir="ltr">
           <span>© {new Date().getFullYear()} {settings.storeName}</span>
           <span aria-hidden="true">·</span>
@@ -405,9 +487,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ [
           </span>
         </div>
       </footer>
-
-
-
     </div>
   );
 }

@@ -1,7 +1,9 @@
+"use client";
+import { t } from "./lang";
 /** Shown while the store is loading: the shape of the page, shimmering, instead of a blank screen. */
 export default function Loading() {
   return (
-    <div className="skel-page" aria-busy="true" aria-label="جارٍ التحميل">
+    <div className="skel-page" aria-busy="true" aria-label={t("جارٍ التحميل")}>
       <div className="skel-top">
         <span className="skel" />
         <span className="skel" />

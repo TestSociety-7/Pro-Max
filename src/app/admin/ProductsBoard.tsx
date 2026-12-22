@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_ICONS, MAX_CATEGORIES, type Category, type CategoryIcon as IconName } from "@/lib/content";
 import { CategoryIcon } from "../(store)/icons";
 import { patchProduct, saveCategories, saveProductOrder, type BoardResult, type ProductPatch } from "./product-actions";
+import { CopyOrder } from "./CopyOrder";
 import { IcPlus, IcSearch, IcTrash } from "./icons";
 
 export type BoardRow = {
@@ -341,6 +342,7 @@ function Categories({ cats, count, onSave }: { cats: Category[]; count: (id: str
             </button>
             {edit.id && (
               <>
+                <CopyOrder text={`/?cat=${edit.id}`} absolute label="انسخ رابط القسم" />
                 <button type="button" className="a-btn" disabled={at <= 0} onClick={() => shift(-1)}>
                   قدّمه
                 </button>

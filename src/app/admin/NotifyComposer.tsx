@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/shoptime";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { broadcastToCustomers, deleteNotifyHistory, extendSiteMessageAction, liveNow, stopSiteMessage, type BroadcastResult } from "./actions";
@@ -80,8 +81,8 @@ function left(untilIso: string, now: number): string {
   return `${Math.floor(h / 24)} يوم ${h % 24 ? `${h % 24} س` : ""}`.trim();
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString("ar-u-nu-latn", { timeZone: "Asia/Jerusalem", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const timeOnly = (iso: string) => new Date(iso).toLocaleTimeString("ar-u-nu-latn", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit" });
+const when = (iso: string) => new Date(iso).toLocaleString("ar-u-nu-latn", { timeZone: SHOP_TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const timeOnly = (iso: string) => new Date(iso).toLocaleTimeString("ar-u-nu-latn", { timeZone: SHOP_TZ, hour: "2-digit", minute: "2-digit" });
 
 function PhoneIc() {
   return (

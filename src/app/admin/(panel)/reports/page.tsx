@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requirePerm, can } from "@/lib/auth";
 import { getSettings, orderStats } from "@/lib/db";
 import { cashByDriver, deliveredSince, driverStats, listStaff, ordersSince } from "@/lib/ops";
-import { shopDayStart, shopWeekStart } from "@/lib/shoptime";
+import { SHOP_TZ, shopDayStart, shopWeekStart } from "@/lib/shoptime";
 import { ORDER_STATUSES, STATUS_LABEL, formatMoney } from "@/lib/content";
 import { dayKey } from "../../fmt";
 import { CountUp, Tilt } from "../../LiveTools";
@@ -43,7 +43,7 @@ export default async function ReportsPage() {
   const days: { key: string; label: string; n: number }[] = [];
   for (let i = 13; i >= 0; i--) {
     const d = new Date(Date.now() - i * 86400000);
-    days.push({ key: dayKey(d), label: d.toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "numeric", timeZone: "Asia/Jerusalem" }), n: 0 });
+    days.push({ key: dayKey(d), label: d.toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "numeric", timeZone: SHOP_TZ }), n: 0 });
   }
   for (const o of recent) {
     const k = dayKey(o.createdAt);

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "./lang";
 import { useEffect, useState } from "react";
 
 const BEAT_MS = 25_000;
@@ -193,12 +194,12 @@ export function Presence() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon-192.png" alt="" width={40} height={40} />
         <span>
-          <strong dir="auto">{note.title}</strong>
-          <span dir="auto">{note.body}</span>
+          <strong dir="auto">{t(note.title)}</strong>
+          <span dir="auto">{t(note.body)}</span>
         </span>
-        {note.url !== "/" && <em>شاهد</em>}
+        {note.url !== "/" && <em>{t("شاهد")}</em>}
       </button>
-      <button type="button" className="site-note-x" onClick={close} aria-label="إغلاق">
+      <button type="button" className="site-note-x" onClick={close} aria-label={t("إغلاق")}>
         ×
       </button>
     </div>

@@ -1,10 +1,11 @@
+import { Timeline } from "../../../Timeline";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { can, requirePerm } from "@/lib/auth";
 import { getCustomProducts, getOrder, getProduct, getRack, getSettings } from "@/lib/db";
 import { cartTotals } from "@/lib/cart";
 import { ensureShortLink, listStaff, listOrderEvents } from "@/lib/ops";
-import { DELIVERY_ZONES, ORDER_STATUSES, STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney, orderWhatsappText, toCents, zoneFee } from "@/lib/content";
+import { DELIVERY_ZONES, ORDER_STATUSES, STATUS_LABEL, formatMoney, orderWhatsappText, toCents, zoneFee } from "@/lib/content";
 import { ROLE_SHORT, isRole, ordersVisibleSince, seesSales } from "@/lib/roles";
 import { CopyOrder } from "../../../CopyOrder";
 import { f } from "@/app/admin/fieldProps";
@@ -46,8 +47,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const m = (c: number) => formatMoney(c, o.currency);
   // bundles are saved as "product · offer title"
   const isOffer = o.productName.includes(" · ");
-  const step = flowStep(o.status);
-  const side = o.status === "delayed" || o.status === "failed";
   const reminder = `تذكير: طلبك رقم ${o.ref} قيد المتابعة لدينا، وسنتواصل معك قريباً.`;
 
   return (
@@ -63,16 +62,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <span className={`badge badge-lg badge-${o.status}`}>{STATUS_LABEL[o.status] ?? o.status}</span>
       </div>
 
-      {o.status !== "cancelled" && (
-        <ol className="timeline" aria-label="مراحل الطلب">
-          {STATUS_FLOW.map((s, i) => (
-            <li key={s} className={i <= step ? "done" : ""} aria-current={i === step ? "step" : undefined}>
-              <span className="tl-dot" aria-hidden />
-              {side && i === step ? STATUS_LABEL[o.status] : STATUS_LABEL[s]}
-            </li>
-          ))}
-        </ol>
-      )}
+      <Timeline status={o.status} />
 
       <div className="quick-actions">
         {can(me, "customers.whatsapp") && <SendDetails order={{ id: o.id, ref: o.ref, name: o.customerName, phone: o.phone, waText }} className="a-btn a-btn-send" />}

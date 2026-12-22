@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/auth";
 import { getCustomProducts, getShelf } from "@/lib/db";
 import { isBuiltin } from "@/lib/content";
-import { ProductEditor } from "../../../../ProductEditor";
+import { ProductForm } from "../../../../ProductForm";
 import { ConfirmDelete } from "../../../../ConfirmDelete";
 import { deleteCustomProduct } from "../../../../actions";
 import { ProductSwitch } from "../../ProductSwitch";
@@ -25,7 +25,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           شاهد صفحة المنتج
         </a>
       </p>
-      <ProductEditor p={p} shelf={shelf} />
+      <ProductForm p={p} shelf={shelf} />
       {!isBuiltin(p.id) && (
       <section className="card danger-card" style={{ marginTop: 18 }}>
         <h2>حذف المنتج</h2>

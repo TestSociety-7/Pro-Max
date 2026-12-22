@@ -4,6 +4,8 @@ import { deletePushSub, getVapidKeys, listPushSubs } from "./db";
 import { listAllCustomerSubs, listCustomerSubs, listCustomerSubSources, listStaff, removeCustomerSubByEndpoint } from "./ops";
 import { permsFor } from "./roles";
 import { SITE_URL } from "./site";
+import { dictOf } from "./i18n/server";
+import { isLang, translate } from "./i18n/core";
 
 let configured: string | null = null;
 
@@ -29,11 +31,22 @@ async function sendAll(subs: { endpoint: string; data: string }[], payload: Payl
   const r: PushResult = { devices: subs.length, sent: 0, removed: 0, failed: 0 };
   if (!subs.length) return r;
   await vapidPublicKey();
-  const body = JSON.stringify(payload);
+  // each customer's phone keeps the language it was using, so its notifications come in that language
+  const bodies = new Map<string, Promise<string>>();
+  const bodyFor = (l: unknown) => {
+    const lang = isLang(l) ? l : "ar";
+    let b = bodies.get(lang);
+    if (!b) {
+      b = dictOf(lang).then((d) => JSON.stringify({ ...payload, title: translate(d, payload.title), body: translate(d, payload.body) }));
+      bodies.set(lang, b);
+    }
+    return b;
+  };
   await Promise.all(
     subs.map(async (s) => {
       try {
-        await webpush.sendNotification(JSON.parse(s.data), body, { TTL: opts.ttl ?? 60 * 60 * 24, urgency: "high", timeout: 8000 });
+        const { lang, ...sub } = JSON.parse(s.data) as webpush.PushSubscription & { lang?: string };
+        await webpush.sendNotification(sub, await bodyFor(lang), { TTL: opts.ttl ?? 60 * 60 * 24, urgency: "high", timeout: 8000 });
         r.sent++;
       } catch (err) {
         const e = err as { statusCode?: number; body?: string };

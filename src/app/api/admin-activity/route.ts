@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/request";
 import { actorOf, currentStaff } from "@/lib/auth";
 import { auditActivity, type Activity } from "@/lib/ops";
 
@@ -8,9 +9,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s
 
 /** What a signed-in account opened, pressed, chose or searched in the panel, in small batches (ActivityLog.tsx). */
 export async function POST(req: Request) {
-  const origin = req.headers.get("origin");
-  const host = req.headers.get("host");
-  if (origin && host && new URL(origin).host !== host) return new Response(null, { status: 403 });
+  if (!sameOrigin(req)) return new Response(null, { status: 403 });
 
   let list: unknown;
   try {

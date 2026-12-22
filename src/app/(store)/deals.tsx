@@ -1,13 +1,12 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-// «عروض اليوم» on the home page, right under the pinned header (person 2026-12-17).
-// A light swipe row (no 3D, no tilt) so the home page stays smooth on phones.
+// «عروض اليوم»: every offer and every discounted product as a coupon, in one row (person 2026-12-22).
 import { useEffect, useState } from "react";
-import { chooseItem } from "./shop";
-import { chooseOffer } from "./offers";
+import { openProduct, orderNow, type CatalogItem } from "./catalog";
 import { openCheckout } from "./checkout";
-import { openProduct, type CatalogItem } from "./catalog";
-import { SkelImg } from "./SkelImg";
+import { t } from "./lang";
+import { chooseOffer } from "./offers";
+import { chooseItem } from "./shop";
 
 /** An offer or the bundle, shown next to the discounted products. */
 export type DealView = {
@@ -25,110 +24,73 @@ function Ends({ to }: { to: number }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
   }, []);
   if (now === null || to <= now) return null;
-  const left = to - now;
-  const d = Math.floor(left / 86_400_000);
-  const h = Math.floor((left / 3_600_000) % 24);
-  return <span className="dl-ends">{d > 0 ? `ينتهي خلال ${d} يوم و ${h} ساعة` : `ينتهي خلال ${h} ساعة`}</span>;
+  const d = Math.floor((to - now) / 86_400_000);
+  const h = Math.floor(((to - now) / 3_600_000) % 24);
+  return <small className="tk-ends">{d > 0 ? t("ينتهي خلال {0} يوم و {1} ساعة", d, h) : t("ينتهي خلال {0} ساعة", h)}</small>;
 }
 
+type Coupon = { key: string; name: string; price: string; was: string; tag: string; imgs: DealView["imgs"]; endsAt: number; cut: boolean; open: (img: Element | null) => void; order: (() => void) | null };
+
 export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealView[] }) {
-  // products with an old price come first; when none has one, the limited-time products are shown
-  const discounted = items.filter((i) => i.was && i.price && !i.soldOut);
-  const cards = discounted.length ? discounted : items.filter((i) => i.badge && i.price && !i.soldOut);
-  if (!cards.length && !deals.length) return null;
-  // the best one leads in a wide card; the rest follow in the swipe row (person 2026-12-22)
-  const lead = deals[0] ?? null;
-  const top = lead ? null : [...cards].sort((a, b) => (b.off ?? 0) - (a.off ?? 0))[0];
-  const rest = cards.filter((c) => c !== top);
-  const orderDeal = (d: DealView) => {
-    if (d.kind === "bundle") chooseItem("bundle");
-    else {
-      chooseItem("salad");
-      chooseOffer(d.key);
-    }
-    openCheckout();
-  };
-  const orderItem = (it: CatalogItem) => {
-    chooseItem(it.key);
-    openCheckout();
-  };
+  // products with an old price; when none has one, the limited-time products are shown
+  const off = items.filter((i) => i.was && i.price && !i.soldOut).sort((a, b) => (b.off ?? 0) - (a.off ?? 0));
+  const cards = off.length ? off : items.filter((i) => i.badge && i.price && !i.soldOut);
+  const list: Coupon[] = [
+    ...deals.map((d) => {
+      const order = () => {
+        chooseItem(d.kind === "bundle" ? "bundle" : "salad");
+        if (d.kind === "offer") chooseOffer(d.key);
+        openCheckout();
+      };
+      return { key: `d-${d.key}`, name: d.title, price: d.price, was: d.was, tag: d.badge, imgs: d.imgs, endsAt: d.endsAt, cut: false, open: order, order };
+    }),
+    ...cards.map((i) => ({
+      key: i.key,
+      name: i.name,
+      price: i.price,
+      was: i.was ?? "",
+      tag: i.off ? t("خصم {0}%", i.off) : i.badge,
+      imgs: [{ src: i.img, w: i.imageSize[0], h: i.imageSize[1] }],
+      endsAt: 0,
+      cut: i.cut,
+      open: (img: Element | null) => openProduct(i.key, img),
+      order: i.open ? () => orderNow(i.key) : null,
+    })),
+  ];
+  if (!list.length) return null;
   return (
-    <section className="deals" aria-labelledby="deals-title">
-      <div className="deals-head">
-        <h2 id="deals-title">عروض اليوم</h2>
-        <small>الدفع عند الاستلام · شامل التوصيل</small>
-      </div>
-
-      <article className="deal-lead" data-reveal>
-        <span className="dd-ray" aria-hidden />
-        <span className={`dd-pics${lead && lead.imgs.length > 1 ? " is-duo" : ""}${top && !top.cut ? " is-photo" : ""}`} aria-hidden>
-          {lead
-            ? lead.imgs.map((m, i) => <img key={i} src={m.src} alt="" width={m.w} height={m.h} loading="lazy" decoding="async" />)
-            : top && <img src={top.img} alt="" width={top.imageSize?.[0]} height={top.imageSize?.[1]} loading="lazy" decoding="async" />}
-        </span>
-        <div className="dd-copy">
-          {(lead?.badge || top) && <span className="dd-badge">{lead ? lead.badge : top!.off ? <>خصم <bdi dir="ltr">{top!.off}%</bdi></> : top!.badge}</span>}
-          <h3>{lead ? lead.title : top!.name}</h3>
-          <p className="dd-price">
-            <b>{lead ? lead.price : top!.price}</b>
-            {(lead?.was || top?.was) && <s>{lead?.was || top?.was}</s>}
-          </p>
-          {lead && lead.endsAt > 0 && <Ends to={lead.endsAt} />}
-          <button type="button" className="btn btn-primary" onClick={() => (lead ? orderDeal(lead) : top!.open ? orderItem(top!) : openProduct(top!.key))}>
-            اطلب العرض
-          </button>
-        </div>
-      </article>
-
-      {(deals.length > 1 || rest.length > 0) && (
-        <ul className="deals-row">
-          {deals.slice(1).map((d) => (
-            <li key={d.key} className="deal">
-              <button type="button" className="dl-tap" onClick={() => orderDeal(d)}>
-                <span className="dl-pic dl-pack has-skel" aria-hidden>
-                  {d.imgs.map((m, i) => (
-                    <SkelImg key={i} src={m.src} alt="" width={m.w} height={m.h} loading="lazy" decoding="async" style={{ "--n": i } as React.CSSProperties} />
-                  ))}
-                </span>
-                {d.badge && <span className="dl-badge">{d.badge}</span>}
-                <span className="dl-body">
-                  <strong className="dl-name">{d.title}</strong>
-                  <span className="dl-price">
-                    <b>{d.price}</b>
-                    {d.was && <s>{d.was}</s>}
-                  </span>
-                  {d.endsAt > 0 && <Ends to={d.endsAt} />}
-                </span>
+    <section className="tk" aria-labelledby="tk-title">
+      <header className="sec-head">
+        <h2 id="tk-title">{t("عروض اليوم")}</h2>
+        <small>{t("شامل التوصيل")}</small>
+      </header>
+      <ul className={list.length === 1 ? "tk-row is-one" : "tk-row"}>
+        {list.map((c) => (
+          <li key={c.key} className="tk-card">
+            <button type="button" className={`tk-pics n${c.imgs.length}${c.cut ? " is-cut" : ""}`} onClick={(e) => c.open(e.currentTarget.querySelector("img"))} aria-label={t("تفاصيل {0}", c.name)}>
+              {c.imgs.map((m) => (
+                <img key={m.src} src={m.src} alt="" width={m.w} height={m.h} loading="lazy" decoding="async" />
+              ))}
+            </button>
+            <div className="tk-body">
+              {c.tag && <span className="tk-tag">{c.tag}</span>}
+              <h3>{c.name}</h3>
+              <p>
+                <b>{c.price}</b>
+                {c.was && <s>{c.was}</s>}
+              </p>
+              {c.endsAt > 0 && <Ends to={c.endsAt} />}
+              <button type="button" className="tk-go" onClick={(e) => (c.order ? c.order() : c.open(e.currentTarget.closest("li")!.querySelector("img")))}>
+                {c.order ? t("اطلب العرض") : t("التفاصيل")}
               </button>
-            </li>
-          ))}
-          {rest.map((it) => (
-            <li key={it.key} className="deal">
-              <button type="button" className="dl-tap" onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={`تفاصيل ${it.name}`}>
-                <span className={`dl-pic has-skel${it.cut ? "" : " is-photo"}`} aria-hidden>
-                  <SkelImg src={it.img} alt="" width={it.imageSize?.[0]} height={it.imageSize?.[1]} loading="lazy" decoding="async" />
-                </span>
-                {it.off ? (
-                  <span className="dl-badge">
-                    خصم <bdi dir="ltr">{it.off}%</bdi>
-                  </span>
-                ) : null}
-                <span className="dl-body">
-                  <strong className="dl-name">{it.name}</strong>
-                  <span className="dl-price">
-                    <b>{it.price}</b>
-                    {it.was && <s>{it.was}</s>}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

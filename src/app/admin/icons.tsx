@@ -22,5 +22,6 @@ export const IcUsers = () => (<svg {...P}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4
 export const IcTruck = () => (<svg {...P}><path d="M1 4h14v12H1zM15 9h4l3 3v4h-7" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="18" r="2" /></svg>);
 export const IcChart = () => (<svg {...P}><path d="M3 3v18h18" /><path d="M7 15v3M12 10v8M17 6v12" /></svg>);
 export const IcShield = () => (<svg {...P}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></svg>);
+export const IcGlobe = () => (<svg {...P}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z" /></svg>);
 export const IcGrid = () => (<svg {...P}><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></svg>);
 export const IcKey = () => (<svg {...P}><circle cx="7.5" cy="15.5" r="4.5" /><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2" /></svg>);

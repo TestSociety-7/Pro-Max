@@ -5,7 +5,7 @@
  */
 const EMOJI = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{FE0F}\u{200D}\u{20E3}\u{1F3FB}-\u{1F3FF}])/gu;
 
-export function noEmoji(s: string): string {
+function noEmoji(s: string): string {
   if (!s) return s;
   return s
     .replace(EMOJI, "")

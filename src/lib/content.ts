@@ -18,6 +18,9 @@ export type StoreSettings = {
   serviceArea: string;
   deliveryEstimate: string;
   returnsPolicy: string;
+  policyDelivery: string; // the three parts of /policies; a part left empty is not shown
+  policyWarranty: string;
+  policyPrivacy: string;
   announcement: string;
   accentColor: string; // hex
   showWhatsappButton: boolean; // floating WhatsApp contact button on the store
@@ -31,7 +34,7 @@ export type StoreSettings = {
 
 export type Availability = "in_stock" | "sold_out";
 
-export type ColorOption = {
+type ColorOption = {
   key: "black" | "beige";
   label: string;
   available: boolean;
@@ -56,6 +59,7 @@ export type ProductContent = {
   faqs: FaqItem[];
   enabled: boolean; // shown on the store (person 2026-12-22: every product can be hidden)
   images: ProductImage[]; // photos of its page; empty = the photos shipped with the site
+  warranty: string; // e.g. "سنة", shown as «كفالة سنة»; empty = not shown
 };
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -71,6 +75,9 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   serviceArea: "",
   deliveryEstimate: "",
   returnsPolicy: "",
+  policyDelivery: "",
+  policyWarranty: "",
+  policyPrivacy: "",
   announcement: "",
   accentColor: "#f26722",
   showWhatsappButton: true,
@@ -132,6 +139,7 @@ export const DEFAULT_PRODUCT: ProductContent = {
   ],
   enabled: true,
   images: [],
+  warranty: "",
 };
 
 /**
@@ -147,11 +155,6 @@ export function storefrontCheckoutSettings(settings: StoreSettings): StoreSettin
     freeDeliveryFrom: 0,
     whatsappCheckout: true,
   };
-}
-
-export const CHECKOUT_WHATSAPP_ENABLED = true;
-export function checkoutUsesWhatsapp(s: { whatsappCheckout: boolean }): boolean {
-  return CHECKOUT_WHATSAPP_ENABLED && s.whatsappCheckout;
 }
 
 export const ORDER_STATUSES = ["new", "confirmed", "preparing", "shipped", "delayed", "delivered", "failed", "cancelled"] as const;
@@ -358,6 +361,7 @@ export type RackContent = {
   features: string[];
   outro: string;
   images: ProductImage[]; // photos of its page; empty = the photos shipped with the site
+  warranty: string; // "" = not shown
 };
 
 export const DEFAULT_RACK: RackContent = {
@@ -383,6 +387,7 @@ export const DEFAULT_RACK: RackContent = {
   ],
   outro: "✨ وداعاً لانتظار الغسيل لساعات طويلة!",
   images: [],
+  warranty: "",
 };
 
 /** Price of each rack after the first: when the price includes delivery, delivery (inside fee) is charged once per order. */
@@ -450,13 +455,18 @@ export type CustomProduct = {
   features: string[];
   images: ProductImage[]; // first = main photo
   /**
-   * The product alone, with no background (person 2026-12-22): it stands on the store's own
-   * background everywhere, so every new product looks like the main ones. null = use the main photo.
+   * The product alone, with no background: only when the admin asked for it, shown on the store's
+   * dark stage. null = the main photo fills the card, which is how every product looks by default.
    */
   cut?: ProductImage | null;
   /** 2 = saved with the new editor, so its own text and photos win over the built-in ones */
   rev?: number;
+  warranty?: string; // e.g. "3 سنوات", shown as «كفالة 3 سنوات»; empty = not shown
+  addedAt?: number; // when it was added: «جديد» shows for three weeks
 };
+
+const NEW_MS = 21 * 86_400_000;
+export const isNewProduct = (p: Pick<CustomProduct, "addedAt">, now: number) => !!p.addedAt && now - p.addedAt < NEW_MS;
 
 export const MAX_CUSTOM_PRODUCTS = 80;
 export const MAX_PRODUCT_IMAGES = 8;
@@ -483,6 +493,8 @@ export function newCustomProduct(): CustomProduct {
     images: [],
     cut: null,
     rev: 0,
+    warranty: "",
+    addedAt: 0,
   };
 }
 
@@ -544,7 +556,7 @@ export const mediaUrl = (id: string) => (id.startsWith("/") ? id : `/media/${id}
  */
 export const VACUUM_ID = "vacuum";
 const vimg = (n: string, w: number, h: number): ProductImage => ({ full: `/product/vacuum/${n}-1122.webp`, thumb: `/product/vacuum/${n}-720.webp`, w, h });
-export const BUILTIN_VACUUM: CustomProduct = {
+const BUILTIN_VACUUM: CustomProduct = {
   id: VACUUM_ID,
   enabled: true,
   name: "مكنسة كهربائية Pro Max 2500W",
@@ -573,7 +585,7 @@ export const BUILTIN_VACUUM: CustomProduct = {
  */
 export const FRYER_ID = "fryer";
 const fimg = (n: string): ProductImage => ({ full: `/product/fryer/${n}-1122.webp`, thumb: `/product/fryer/${n}-720.webp`, w: 1122, h: 1402 });
-export const BUILTIN_FRYER: CustomProduct = {
+const BUILTIN_FRYER: CustomProduct = {
   id: FRYER_ID,
   enabled: true,
   name: "مقلى صحي ProMax",
@@ -600,7 +612,7 @@ export const BUILTIN_FRYER: CustomProduct = {
  */
 export const JUICER_ID = "juicer";
 const jimg = (n: string): ProductImage => ({ full: `/product/juicer/${n}-1122.webp`, thumb: `/product/juicer/${n}-720.webp`, w: 1122, h: 1402 });
-export const BUILTIN_JUICER: CustomProduct = {
+const BUILTIN_JUICER: CustomProduct = {
   id: JUICER_ID,
   enabled: true,
   name: "عصارة بطيئة Pro Max",
@@ -627,7 +639,7 @@ export const BUILTIN_JUICER: CustomProduct = {
  */
 export const COOKER_ID = "cooker";
 const cimg = (n: string): ProductImage => ({ full: `/product/cooker/${n}-1122.webp`, thumb: `/product/cooker/${n}-720.webp`, w: 941, h: 1672 });
-export const BUILTIN_COOKER: CustomProduct = {
+const BUILTIN_COOKER: CustomProduct = {
   id: COOKER_ID,
   enabled: true,
   name: "غاز كهربائي رأس واحد",
@@ -649,7 +661,7 @@ export const BUILTIN_COOKER: CustomProduct = {
  */
 export const MINCER_ID = "mincer";
 const mimg = (n: string): ProductImage => ({ full: `/product/mincer/${n}-1122.webp`, thumb: `/product/mincer/${n}-720.webp`, w: 1122, h: 1402 });
-export const BUILTIN_MINCER: CustomProduct = {
+const BUILTIN_MINCER: CustomProduct = {
   id: MINCER_ID,
   enabled: true,
   name: "مفرمة اللحمة برو ماكس",
@@ -672,7 +684,7 @@ export const BUILTIN_MINCER: CustomProduct = {
  */
 export const HOB_ID = "pc5fb56";
 const himg = (n: string, w: number): ProductImage => ({ full: `/product/hob/${n}-1122.webp`, thumb: `/product/hob/${n}-720.webp`, w, h: 1672 });
-export const BUILTIN_HOB: CustomProduct = {
+const BUILTIN_HOB: CustomProduct = {
   id: HOB_ID,
   enabled: true,
   name: "غاز للمطبخ",
@@ -695,6 +707,7 @@ export const BUILTIN_HOB: CustomProduct = {
     "مرفق معه كامل الملحقات: ساعة غاز، نربيج غاز، بطارية",
     "كفالة لمدة 3 سنوات",
   ],
+  warranty: "3 سنوات",
   images: [himg("pan", 941), himg("pots", 940), himg("cook", 941)],
 };
 
@@ -702,16 +715,6 @@ export const BUILTIN_HOB: CustomProduct = {
 const still = (n: string, w: number, h: number, small = 720): ProductImage => ({ full: `/product/${n}-${w}.webp`, thumb: `/product/${n}-${small}.webp`, w, h });
 export const SALAD_PHOTOS: ProductImage[] = [still("black", 1122, 1402, 480), still("beige", 1122, 1402, 480), still("duo", 788, 670, 480), still("poster-ar", 1122, 1402, 480)];
 export const RACK_PHOTOS: ProductImage[] = [still("rack/open", 1400, 901), still("rack/covered", 1400, 901)];
-
-/** Built-in products shown with their cut-out photo (no background) on cards, cart and orders. */
-export const CUT_PHOTOS: Record<string, string> = {
-  [VACUUM_ID]: "/product/vacuum/cut-700.webp",
-  [FRYER_ID]: "/product/fryer/cut-700.webp",
-  [JUICER_ID]: "/product/juicer/cut-700.webp",
-  [COOKER_ID]: "/product/cooker/cut-700.webp",
-  [MINCER_ID]: "/product/mincer/cut-700.webp",
-  [HOB_ID]: "/product/hob/cut-700.webp",
-};
 
 /** The stored list, with the built-in vacuum, air fryer and slow juicer first when the admin has not saved them yet. */
 export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
@@ -731,35 +734,23 @@ export function withBuiltins(list: CustomProduct[]): CustomProduct[] {
   // saved from the admin form; name, price and the rest still come from the admin entry
   const h = pull(BUILTIN_HOB);
   // (an admin save from the new editor wins, person 2026-12-22)
-  const hob = h.rev === 2 ? h : { ...h, intro: BUILTIN_HOB.intro, featuresTitle: BUILTIN_HOB.featuresTitle, features: BUILTIN_HOB.features, images: BUILTIN_HOB.images };
+  const hob = h.rev === 2 ? h : { ...h, warranty: h.warranty || BUILTIN_HOB.warranty, intro: BUILTIN_HOB.intro, featuresTitle: BUILTIN_HOB.featuresTitle, features: BUILTIN_HOB.features, images: BUILTIN_HOB.images };
   return [vac, fry, juice, cooker, mincer, hob, ...list];
 }
 
 /* ------------------- how the products are laid out ---------------------- */
 
-/** Size of the shipped cut-out photos, so nothing jumps while they load. */
-const CUT_DIMS: Record<string, [number, number]> = {
-  [VACUUM_ID]: [177, 700],
-  [FRYER_ID]: [599, 660],
-  [JUICER_ID]: [334, 656],
-  [COOKER_ID]: [803, 491],
-  [MINCER_ID]: [630, 402],
-  [HOB_ID]: [700, 434],
-};
+export type ProductPic = { /** for cards */ src: string; /** for the banner and the product page */ full: string; w: number; h: number; cut: boolean };
 
-export type ProductPic = { src: string; w: number; h: number; cut: boolean };
-
-/** The picture that stands for a product everywhere: background-free when there is one, else its main photo. */
-export function productPic(p: Pick<CustomProduct, "id" | "images" | "cut">): ProductPic {
-  if (p.cut) return { src: mediaUrl(p.cut.full), w: p.cut.w, h: p.cut.h, cut: true };
-  const shipped = CUT_PHOTOS[p.id];
-  if (shipped) return { src: shipped, w: CUT_DIMS[p.id][0], h: CUT_DIMS[p.id][1], cut: true };
-  const i = p.images[0];
-  return i ? { src: mediaUrl(i.thumb), w: i.w, h: i.h, cut: false } : { src: "", w: 1, h: 1, cut: false };
+/** The picture that stands for a product everywhere (person 2026-12-22: real photos, no 3D): its main photo. */
+export const photoPic = (i: ProductImage): ProductPic => ({ src: mediaUrl(i.thumb), full: mediaUrl(i.full), w: i.w, h: i.h, cut: false });
+export function productPic(p: Pick<CustomProduct, "images" | "cut">): ProductPic {
+  if (p.cut) return { ...photoPic(p.cut), src: mediaUrl(p.cut.full), cut: true };
+  return p.images[0] ? photoPic(p.images[0]) : { src: "", full: "", w: 1, h: 1, cut: false };
 }
 
 /** Products shipped with the site: they can be hidden, but not deleted (they would come back). */
-export const isBuiltin = (id: string) => id === "salad" || id === "rack" || Object.hasOwn(CUT_PHOTOS, id);
+export const isBuiltin = (id: string) => BUILTIN_ORDER.includes(id);
 
 export const CATEGORY_ICONS = ["kitchen", "clean", "laundry", "home", "electric", "beauty", "kids", "tools", "gift", "tag"] as const;
 export type CategoryIcon = (typeof CATEGORY_ICONS)[number];
@@ -773,7 +764,11 @@ export type Shelf = {
   cat: Record<string, string>; // product key → category id
   noBanner: string[]; // products left out of the big banner
   phrase: Record<string, string>; // short banner words per product ("" = its name)
+  promo: Promo;
 };
+
+/** The one wide picture between the categories and the products, written by the admin. */
+export type Promo = { on: boolean; img: ProductImage | null; title: string; line: string; /** a product key or "cat:<id>" ("" = all products) */ to: string };
 
 const BUILTIN_ORDER = ["salad", VACUUM_ID, FRYER_ID, JUICER_ID, COOKER_ID, MINCER_ID, HOB_ID, "rack"];
 
@@ -786,9 +781,18 @@ export const DEFAULT_SHELF: Shelf = {
   cat: { salad: "kitchen", [FRYER_ID]: "kitchen", [JUICER_ID]: "kitchen", [COOKER_ID]: "kitchen", [MINCER_ID]: "kitchen", [HOB_ID]: "kitchen", [VACUUM_ID]: "clean", rack: "clean" },
   noBanner: [],
   phrase: {},
+  promo: { on: true, img: fimg("serve"), title: "غداء اليوم أسهل", line: "أكل خفيف ومقرمش مع المقلى الصحي", to: FRYER_ID },
 };
 
 const KEY = /^[a-z0-9-]{2,24}$/;
+
+function cleanPromo(raw: unknown): Promo {
+  if (!raw || typeof raw !== "object") return structuredClone(DEFAULT_SHELF.promo);
+  const o = raw as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const to = text(o.to, 30);
+  return { on: o.on === true, img: cleanImages([o.img])[0] ?? null, title: text(o.title, 40), line: text(o.line, 90), to: KEY.test(to.replace(/^cat:/, "")) ? to : "" };
+}
 
 export function cleanShelf(raw: unknown): Shelf {
   if (!raw || typeof raw !== "object") return structuredClone(DEFAULT_SHELF);
@@ -817,6 +821,7 @@ export function cleanShelf(raw: unknown): Shelf {
     cat: { ...DEFAULT_SHELF.cat, ...pairs(o.cat, (x) => x === "" || KEY.test(x), 24) },
     noBanner: keys(o.noBanner),
     phrase: pairs(o.phrase, (x) => !!x.trim(), 24),
+    promo: cleanPromo(o.promo),
   };
 }
 

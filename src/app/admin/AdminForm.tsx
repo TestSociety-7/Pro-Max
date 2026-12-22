@@ -12,11 +12,14 @@ export function AdminForm({
   submitLabel,
   children,
   className,
+  submit,
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
   submitLabel: string;
   children: React.ReactNode;
   className?: string;
+  /** the form's own button in place of the usual one */
+  submit?: (pending: boolean) => React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const msgRef = useRef<HTMLParagraphElement>(null);
@@ -40,10 +43,14 @@ export function AdminForm({
       >
         {children}
         <div className="form-footer">
-          <button type="submit" className="a-btn a-btn-primary" disabled={pending} aria-busy={pending}>
-            {pending ? <span className="spinner" aria-hidden /> : null}
-            {pending ? "جارٍ الحفظ…" : submitLabel}
-          </button>
+          {submit ? (
+            submit(pending)
+          ) : (
+            <button type="submit" className="a-btn a-btn-primary" disabled={pending} aria-busy={pending}>
+              {pending ? <span className="spinner" aria-hidden /> : null}
+              {pending ? "جارٍ الحفظ…" : submitLabel}
+            </button>
+          )}
           {state.message && (
             <p
               ref={msgRef}

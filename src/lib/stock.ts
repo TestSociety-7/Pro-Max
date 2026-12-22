@@ -1,5 +1,5 @@
 import "server-only";
-import { productPic } from "./content";
+import { photoPic, productPic, RACK_PHOTOS, SALAD_PHOTOS } from "./content";
 import { db, getCustomProducts, getProduct, getRack, readContent, writeContent, type CartLine, type Order } from "./db";
 
 // Warehouse stock per product (and per colour for the salad maker). Kept in the
@@ -7,7 +7,7 @@ import { db, getCustomProducts, getProduct, getRack, readContent, writeContent, 
 // warehouse marks the order «جاهز للاستلام», and comes back if that is undone.
 
 /** Stock for any product the warehouse has not counted yet (person 2026-12-06: 9999999 for now). */
-export const DEFAULT_STOCK = 9_999_999;
+const DEFAULT_STOCK = 9_999_999;
 const MAX_STOCK = 9_999_999;
 const STOCK_VERSION = 2;
 
@@ -80,15 +80,16 @@ export async function moveStockFor(o: Order, sign: 1 | -1): Promise<string> {
   return items.map((it) => `${cat.items.find((c) => c.key === it.key)?.label ?? it.key} ${sign < 0 ? "−" : "+"}${it.qty}`).join("، ");
 }
 
-/** Product cut-out photos for an order (one per item, at most 2), for cards and the tracking page. */
+/** Product photos for an order (one per item, at most 2), for cards and the tracking page. */
 export type OrderPic = { src: string; cut: boolean };
 function picsFor(o: Pick<Order, "productName" | "color" | "quantity"> & { cartItems?: Order["cartItems"] }, cat: Catalog): OrderPic[] {
   const out: OrderPic[] = [];
   for (const it of itemsFor(o, cat)) {
     if (it.key.startsWith("salad:")) {
-      const c = it.key.slice(6);
-      out.push({ src: `/product/cut-${c === "beige" ? "beige" : "black"}-700.webp`, cut: true });
-    } else if (it.key === "rack") out.push({ src: "/product/rack/cut-open-700.webp", cut: true });
+      // the first colour is the main photo, the other has its own shipped one
+      const first = it.key.slice(6) === cat.product.colors[0]?.key;
+      out.push({ src: first ? photoPic(cat.product.images[0] ?? SALAD_PHOTOS[0]).src : `/product/${it.key.slice(6)}-480.webp`, cut: false });
+    } else if (it.key === "rack") out.push({ src: photoPic(cat.rack.images[0] ?? RACK_PHOTOS[0]).src, cut: false });
     else {
       const x = cat.extras.find((e) => `x:${e.id}` === it.key);
       // background-free photo when the product has one, like the salad maker and the rack
@@ -96,7 +97,7 @@ function picsFor(o: Pick<Order, "productName" | "color" | "quantity"> & { cartIt
       if (pic?.src) out.push({ src: pic.src, cut: pic.cut });
     }
   }
-  if (!out.length) out.push({ src: "/product/cut-black-700.webp", cut: true });
+  if (!out.length) out.push({ src: SALAD_PHOTOS[0].thumb, cut: false });
   return out.slice(0, 2);
 }
 

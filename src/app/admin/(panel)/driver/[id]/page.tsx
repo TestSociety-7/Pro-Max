@@ -1,9 +1,10 @@
+import { Timeline } from "../../../Timeline";
 import { ordersVisibleSince } from "@/lib/roles";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { getOrder } from "@/lib/db";
-import { DRIVER_STATUSES, STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney } from "@/lib/content";
+import { DRIVER_STATUSES, STATUS_LABEL, formatMoney } from "@/lib/content";
 import { listOrderEvents } from "@/lib/ops";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "../../../AdminForm";
@@ -24,8 +25,6 @@ export default async function DriverOrder({ params }: { params: Promise<{ id: st
   const closed = o.status === "delivered" || o.status === "cancelled";
   const visibleSince = ordersVisibleSince(me.role);
   if (closed && visibleSince && o.createdAt < visibleSince) redirect("/admin/driver"); // finished + from before today
-  const step = flowStep(o.status);
-  const side = o.status === "delayed" || o.status === "failed";
 
   return (
     <>
@@ -40,16 +39,7 @@ export default async function DriverOrder({ params }: { params: Promise<{ id: st
         <span className={`badge badge-lg badge-${o.status}`}>{STATUS_LABEL[o.status]}</span>
       </div>
 
-      {o.status !== "cancelled" && (
-        <ol className="timeline" aria-label="مراحل الطلب">
-          {STATUS_FLOW.map((s, i) => (
-            <li key={s} className={i <= step ? "done" : ""} aria-current={i === step ? "step" : undefined}>
-              <span className="tl-dot" aria-hidden />
-              {side && i === step ? STATUS_LABEL[o.status] : STATUS_LABEL[s]}
-            </li>
-          ))}
-        </ol>
-      )}
+      <Timeline status={o.status} />
 
       {!o.driverAcceptedAt && !closed && (
         <section className="card accept-card">

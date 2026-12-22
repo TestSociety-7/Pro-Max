@@ -96,9 +96,19 @@ export default async function SettingsPage() {
         </fieldset>
 
         <fieldset className="card">
-          <legend>السياسات</legend>
-          <Field name="returnsPolicy" label="سياسة الإرجاع والاستبدال" hint="إذا تركته فارغاً يظهر «تواصل معنا بخصوص الإرجاع».">
-            <textarea {...f("returnsPolicy")} rows={4} defaultValue={s.returnsPolicy} dir="auto" />
+          <legend>صفحة السياسات</legend>
+          <p className="a-hint">يظهر رابط «السياسات» أسفل المتجر عندما تكتب جزءاً واحداً على الأقل. الجزء الفارغ لا يظهر.</p>
+          <Field name="policyDelivery" label="التوصيل" hint="المدة والمناطق وما يشمله السعر.">
+            <textarea {...f("policyDelivery")} rows={3} defaultValue={s.policyDelivery} dir="auto" />
+          </Field>
+          <Field name="policyWarranty" label="الكفالة" hint="ماذا تغطي، ومدتها، وكيف يطلبها الزبون.">
+            <textarea {...f("policyWarranty")} rows={3} defaultValue={s.policyWarranty} dir="auto" />
+          </Field>
+          <Field name="policyPrivacy" label="الخصوصية" hint="ماذا تحفظون من بيانات الزبون، ولماذا.">
+            <textarea {...f("policyPrivacy")} rows={3} defaultValue={s.policyPrivacy} dir="auto" />
+          </Field>
+          <Field name="returnsPolicy" label="التبديل والإرجاع" hint="المدة والشروط.">
+            <textarea {...f("returnsPolicy")} rows={3} defaultValue={s.returnsPolicy} dir="auto" />
           </Field>
         </fieldset>
       </AdminForm>

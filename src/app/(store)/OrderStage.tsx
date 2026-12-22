@@ -1,18 +1,14 @@
 /* eslint-disable @next/next/no-img-element */
-// The order's product floating over a glowing 3D pedestal (store side: «طلباتي», tracking, welcome).
+// The photos of the order's products (store side: «طلباتي», tracking, welcome).
 export type StagePic = { src: string; cut: boolean };
 
 export function OrderStage({ pics, size = "md", live = false }: { pics: StagePic[]; size?: "sm" | "md" | "lg"; live?: boolean }) {
-  const list = pics.length ? pics : [{ src: "/product/cut-black-700.webp", cut: true }];
+  const list = pics.length ? pics : [{ src: "/product/black-480.webp", cut: false }];
   return (
     <span className={`ostage ostage-${size}${live ? " is-live" : ""}${list.length > 1 ? " is-duo" : ""}`} aria-hidden>
-      <span className="os-halo" />
-      <span className="os-ring" />
-      <span className="os-floor" />
       {list.map((p, i) => (
         <img key={p.src + i} src={p.src} alt="" loading="lazy" decoding="async" className={`os-pic${p.cut ? "" : " is-photo"} os-pic-${i}`} />
       ))}
-      {live && <span className="os-spark" />}
     </span>
   );
 }

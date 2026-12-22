@@ -1,15 +1,18 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { cartTotals, parseCartEntries } from "@/lib/cart";
+import {
+  bundleLive, customOrderable, customSubtotalCents, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers,
+  orderingOpen, rackOrderable, rackSubtotalCents, storefrontCheckoutSettings, toCents, whatsappOrderLines, zoneFee,
+  type CustomProduct, type RackContent, type StoreSettings,
+} from "@/lib/content";
+import { createOrder, getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings, type CartLine } from "@/lib/db";
+import { getI18n } from "@/lib/i18n/server";
 import { ipKey } from "@/lib/ip";
 import { rateLimited } from "@/lib/ops";
-import { createOrder, type NewOrder, type Order, getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings } from "@/lib/db";
 import { notifyAdmins } from "@/lib/push";
-import { after } from "next/server";
-import { bundleLive, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers, orderingOpen, rackOrderable, rackSubtotalCents, toCents, type RackContent, type StoreSettings, whatsappOrderLines, checkoutUsesWhatsapp, customOrderable, customSubtotalCents, type CustomProduct } from "@/lib/content";
-import { cartTotals, parseCartEntries } from "@/lib/cart";
-import type { CartLine } from "@/lib/db";
-import { storefrontCheckoutSettings, zoneFee } from "@/lib/content";
 import { cleanPhone, normalizeDigits, validateOrder, type FieldErrors, type OrderInput } from "@/lib/validation";
 
 export type OrderState =
@@ -52,9 +55,78 @@ function whatsappOrderLink(number: string, text: string): string {
   return `https://api.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(text)}`;
 }
 
-/** Orders are saved in the admin and also sent on WhatsApp (owner chose both, 2026-12-04). */
-async function recordOrder(_settings: StoreSettings, o: NewOrder): Promise<{ order: Order; duplicate: boolean }> {
-  return createOrder(o);
+type Values = Partial<Record<keyof OrderInput, string>>;
+/** What every kind of order needs: the form as typed, its key, and the store's settings. */
+type Ctx = { input: OrderInput; values: Values; idempotencyKey: string; settings: StoreSettings };
+
+const DOWN = "الخدمة غير متاحة حالياً. حاول بعد قليل.";
+const GONE_OFFER = "هذا العرض لم يعد متاحاً. اختر من جديد.";
+const fail = (message: string, values?: Values, fieldErrors?: FieldErrors): OrderState => ({ status: "error", message, fieldErrors, values });
+const fixFields = (errors: FieldErrors, values: Values) => fail("يرجى تصحيح الحقول المشار إليها.", values, errors);
+const tooMany = (values: Values) => fail("طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values);
+const times = (title: string, n: number) => (n > 1 ? `${title} × ${n}` : title);
+const zoneOf = ({ input, settings }: Ctx) => (settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside");
+
+/**
+ * Saves the order in the admin, tells the admins, and answers the customer with the
+ * WhatsApp link. The WhatsApp text is the EXACT format the owner asked for
+ * (2026-11-23 and again 2026-11-26), always in Arabic: do not add lines.
+ */
+async function finish(
+  { input, values, idempotencyKey, settings }: Ctx,
+  o: { title: string; productName: string; color: string; quantity: number; unitCents: number; feeCents: number; totalCents: number; notify: string; cartItems?: (CartLine & { priceCents: number })[] },
+): Promise<OrderState> {
+  const zone = zoneOf({ input, values, idempotencyKey, settings });
+  const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;
+  const area = input.area.trim();
+  const customer = { customerName: input.name.trim(), phone: cleanPhone(input.phone), address: input.address.trim() };
+  const waText = whatsappOrderLines(o.title, { ...customer, totalCents: o.totalCents }, area, zoneLabel).join("\n");
+  const usesWhatsapp = settings.whatsappCheckout;
+  try {
+    const { order, duplicate } = await createOrder({
+      ...customer,
+      idempotencyKey,
+      area: [zoneLabel, area].filter(Boolean).join(" · "),
+      note: input.note.trim(),
+      color: o.color,
+      quantity: o.quantity,
+      unitPriceCents: o.unitCents,
+      deliveryFeeCents: o.feeCents,
+      totalCents: o.totalCents,
+      currency: settings.currencyCode,
+      productName: o.productName,
+      waText,
+      waTrack: usesWhatsapp && whatsappOrderLink(settings.whatsappNumber, "") !== "",
+      cartItems: o.cartItems,
+    });
+    if (!duplicate) {
+      // sent after the customer gets their confirmation, so ordering never waits on push
+      after(() =>
+        notifyAdmins({
+          title: `🛒 طلب جديد ${order.ref} · ${formatMoney(order.totalCents, order.currency)}`,
+          body: [`${order.customerName} · ${order.phone}`, o.notify, order.area].join("\n"),
+          url: `/admin/orders/${order.id}`,
+          tag: order.ref,
+        }),
+      );
+    }
+    const { td, locale } = await getI18n();
+    return {
+      status: "success",
+      ref: order.ref,
+      total: formatMoney(order.totalCents, order.currency, locale),
+      quantity: order.quantity,
+      color: td(order.color),
+      name: order.customerName,
+      phone: order.phone,
+      track: order.trackToken,
+      short: order.shortCode,
+      whatsappUrl: usesWhatsapp ? whatsappOrderLink(settings.whatsappNumber, order.waText || waText) : "",
+    };
+  } catch (err) {
+    console.error("placeOrder: insert failed", err);
+    return fail("تعذّر حفظ الطلب. حاول مرة أخرى بعد قليل.", values);
+  }
 }
 
 function str(fd: FormData, k: string): string {
@@ -87,481 +159,179 @@ export async function placeOrder(_prev: OrderState, fd: FormData): Promise<Order
     quantity: Number(normalizeDigits(values.quantity)),
   };
 
-  let product, settings, offers, rack, bundle;
+  let product, settings, offers, rack, bundle, extras;
   try {
-    [product, settings, offers, rack, bundle] = await Promise.all([getProduct(), getSettings().then(storefrontCheckoutSettings), getOffers(), getRack(), getBundle()]);
+    [product, settings, offers, rack, bundle, extras] = await Promise.all([
+      getProduct(), getSettings().then(storefrontCheckoutSettings), getOffers(), getRack(), getBundle(), getCustomProducts(),
+    ]);
   } catch (err) {
     console.error("placeOrder: load failed", err);
-    return { status: "error", message: "الخدمة غير متاحة حالياً. حاول بعد قليل.", values };
+    return fail(DOWN, values);
+  }
+  const ctx: Ctx = { input, values, idempotencyKey, settings };
+  const item = str(fd, "item");
+
+  if (item === "cart") return placeCartOrder(ctx, str(fd, "cart"), product, rack, extras);
+  if (item === "rack") {
+    if (!rackOrderable(rack, settings)) return fail("طلب المنشر غير متاح حالياً. تواصل معنا للمساعدة.", values);
+    // delivery is inside the price, so it is charged once: extra racks cost less
+    return placeSingleOrder(ctx, { ...rack, title: rack.whatsappTitle, subtotal: rackSubtotalCents(rack, settings, input.quantity) });
+  }
+  if (item.startsWith("x:")) {
+    const extra = extras.find((p) => p.id === item.slice(2));
+    if (!extra) return fail("هذا المنتج لم يعد متاحاً. اختر من جديد.", values);
+    if (!customOrderable(extra, settings)) return fail("طلب هذا المنتج غير متاح حالياً. تواصل معنا للمساعدة.", values);
+    return placeSingleOrder(ctx, { ...extra, title: customTitle(extra), subtotal: customSubtotalCents(extra, settings, input.quantity) });
   }
 
-  if (str(fd, "item") === "cart") return placeCartOrder(fd, input, values, idempotencyKey, product, rack, settings);
-  if (str(fd, "item") === "rack") return placeRackOrder(input, values, idempotencyKey, rack, settings);
-  if (str(fd, "item").startsWith("x:")) {
-    const id = str(fd, "item").slice(2);
-    let extra: CustomProduct | undefined;
-    try {
-      extra = (await getCustomProducts()).find((p) => p.id === id);
-    } catch (err) {
-      console.error("placeOrder: products load failed", err);
-      return { status: "error", message: "الخدمة غير متاحة حالياً. حاول بعد قليل.", values };
-    }
-    if (!extra) return { status: "error", message: "هذا المنتج لم يعد متاحاً. اختر من جديد.", values };
-    return placeCustomOrder(input, values, idempotencyKey, extra, settings);
-  }
-
-  if (!orderingOpen(product, settings)) {
-    return { status: "error", message: "الطلب غير متاح حالياً. تواصل معنا للمساعدة.", values };
-  }
+  if (!orderingOpen(product, settings)) return fail("الطلب غير متاح حالياً. تواصل معنا للمساعدة.", values);
 
   const availableColors = product.colors.filter((c) => c.available);
-  if (str(fd, "item") === "bundle") {
-    if (!rackOrderable(rack, settings) || !bundleLive(bundle)) {
-      return { status: "error", message: "هذا العرض لم يعد متاحاً. اختر من جديد.", values };
-    }
-    const errs = validateOrder({ ...input, quantity: 1 }, { maxPerOrder: 1, colors: availableColors.map((c) => c.key) });
-    if (Object.keys(errs).length) return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors: errs, values };
-    if (await throttled()) return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
-    const zone = settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside";
-    const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;
-    const colorLabel = availableColors.find((c) => c.key === input.color)!.label;
+  const colors = availableColors.map((c) => c.key);
+  const label = (k: string) => availableColors.find((c) => c.key === k)!.label;
+
+  if (item === "bundle") {
+    if (!rackOrderable(rack, settings) || !bundleLive(bundle)) return fail(GONE_OFFER, values);
+    const errors = validateOrder({ ...input, quantity: 1 }, { maxPerOrder: 1, colors });
+    if (Object.keys(errors).length) return fixFields(errors, values);
+    if (await throttled()) return tooMany(values);
+    const color = label(input.color);
     const subtotal = toCents(bundle.price);
-    const fee = bundle.includesDelivery ? 0 : deliveryFeeCents(settings, subtotal, zone);
-    // same format as the single products, both devices on the first line
-    const waText = whatsappOrderLines(
-      `${rack.whatsappTitle} + ماكنه سلطه ${colorLabel}`,
-      { customerName: input.name.trim(), phone: cleanPhone(input.phone), address: input.address.trim(), totalCents: subtotal + fee },
-      input.area.trim(),
-      zoneLabel,
-    ).join("\n");
-    try {
-      const { order, duplicate } = await recordOrder(settings, {
-        idempotencyKey,
-        customerName: input.name.trim(),
-        phone: cleanPhone(input.phone),
-        address: input.address.trim(),
-        area: [zoneLabel, input.area.trim()].filter(Boolean).join(" · "),
-        note: input.note.trim(),
-        color: colorLabel,
-        quantity: 1,
-        unitPriceCents: subtotal,
-        deliveryFeeCents: fee,
-        totalCents: subtotal + fee,
-        currency: settings.currencyCode,
-        productName: `${bundle.title} · ${rack.name} + ${product.name}`,
-        waText,
-      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
-      });
-      if (!duplicate) {
-        after(() =>
-          notifyAdmins({
-            title: `🛒 طلب جديد ${order.ref} · ${formatMoney(order.totalCents, order.currency)}`,
-            body: [`${order.customerName} · ${order.phone}`, `${rack.name} + ماكنة السلطة ${order.color}`, order.area].join("\n"),
-            url: `/admin/orders/${order.id}`,
-            tag: order.ref,
-          }),
-        );
-      }
-      return {
-        status: "success",
-        ref: order.ref,
-        total: formatMoney(order.totalCents, order.currency),
-        quantity: 1,
-        color: order.color,
-        name: order.customerName,
-        phone: order.phone,
-        track: order.trackToken,
-        short: order.shortCode,
-        whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
-      };
-    } catch (err) {
-      console.error("placeOrder: bundle insert failed", err);
-      return { status: "error", message: "تعذّر حفظ الطلب. حاول مرة أخرى بعد قليل.", values };
-    }
+    const fee = bundle.includesDelivery ? 0 : deliveryFeeCents(settings, subtotal, zoneOf(ctx));
+    return finish(ctx, {
+      title: `${rack.whatsappTitle} + ماكنه سلطه ${color}`,
+      productName: `${bundle.title} · ${rack.name} + ${product.name}`,
+      color,
+      quantity: 1,
+      unitCents: subtotal,
+      feeCents: fee,
+      totalCents: subtotal + fee,
+      notify: `${rack.name} + ماكنة السلطة ${color}`,
+    });
   }
 
   // An active offer always applies: the one the customer picked, or the first one.
   const live = liveOffers(offers);
   const offerId = str(fd, "offer") || live[0]?.id || "";
   const offer = offerId ? live.find((o) => o.id === offerId) : undefined;
-  if (offerId && !offer) {
-    return { status: "error", message: "هذا العرض لم يعد متاحاً. اختر من جديد.", values };
-  }
+  if (offerId && !offer) return fail(GONE_OFFER, values);
   if (offer) input.quantity = offer.quantity;
-  const fieldErrors = validateOrder(input, {
-    maxPerOrder: offer ? offer.quantity : product.maxPerOrder,
-    colors: availableColors.map((c) => c.key),
-  });
+  const errors = validateOrder(input, { maxPerOrder: offer ? offer.quantity : product.maxPerOrder, colors });
   // an offer picks a color for each device
   const unitColors = [input.color];
-  if (offer) {
-    for (let i = 2; i <= offer.quantity; i++) {
-      const c = str(fd, `color_${i}`) || input.color;
-      if (!availableColors.some((a) => a.key === c)) fieldErrors.color = "اختر لون كل قطعة.";
-      unitColors.push(c);
-    }
+  for (let i = 2; offer && i <= offer.quantity; i++) {
+    const c = str(fd, `color_${i}`) || input.color;
+    if (!colors.some((k) => k === c)) errors.color = "اختر لون كل قطعة.";
+    unitColors.push(c);
   }
-  if (Object.keys(fieldErrors).length) {
-    return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors, values };
-  }
+  if (Object.keys(errors).length) return fixFields(errors, values);
+  if (await throttled()) return tooMany(values);
 
-  if (await throttled()) {
-    return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
-  }
-
-  const zone = settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside";
-  const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;
-  const label = (k: string) => availableColors.find((c) => c.key === k)!.label;
-  let unit: number, subtotal: number, fee: number, colorLabel: string;
-  if (offer) {
-    subtotal = toCents(offer.price);
-    unit = Math.round(subtotal / offer.quantity);
-    fee = offer.includesDelivery ? 0 : deliveryFeeCents(settings, subtotal, zone);
-    const counts = new Map<string, number>();
-    for (const c of unitColors) counts.set(c, (counts.get(c) ?? 0) + 1);
-    colorLabel = [...counts].map(([k, n]) => (counts.size === 1 ? label(k) : `${n} ${label(k)}`)).join(" + ");
-  } else {
-    unit = toCents(product.price);
-    subtotal = unit * input.quantity;
-    fee = deliveryFeeCents(settings, subtotal, zone);
-    colorLabel = label(input.color);
-  }
-  // EXACT format the owner asked for (2026-11-23 and again 2026-11-26) — do not add lines
-  const waText = whatsappOrderLines(
-    `ماكنه سلطه ${colorLabel}`,
-    { customerName: input.name.trim(), phone: cleanPhone(input.phone), address: input.address.trim(), totalCents: subtotal + fee },
-    input.area.trim(),
-    zoneLabel,
-  ).join("\n");
-
-  try {
-    const { order, duplicate } = await recordOrder(settings, {
-      idempotencyKey,
-      customerName: input.name.trim(),
-      phone: cleanPhone(input.phone),
-      address: input.address.trim(),
-      area: [zoneLabel, input.area.trim()].filter(Boolean).join(" · "),
-      note: input.note.trim(),
-      color: colorLabel,
-      quantity: input.quantity,
-      unitPriceCents: unit,
-      deliveryFeeCents: fee,
-      totalCents: subtotal + fee,
-      currency: settings.currencyCode,
-      productName: offer ? `${product.name} · ${offer.title}` : product.name,
-      waText,
-      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
-    });
-    if (!duplicate) {
-      // send after the customer gets their confirmation, so ordering never waits on push
-      after(() =>
-        notifyAdmins({
-          title: `🛒 طلب جديد ${order.ref} · ${formatMoney(order.totalCents, order.currency)}`,
-          body: [
-            `${order.customerName} · ${order.phone}`,
-            `${offer ? offer.title + " · " : ""}${order.quantity} × ${order.color}`,
-            order.area,
-          ].join("\n"),
-          url: `/admin/orders/${order.id}`,
-          tag: order.ref,
-        }),
-      );
-    }
-    return {
-      status: "success",
-      ref: order.ref,
-      total: formatMoney(order.totalCents, order.currency),
-      quantity: order.quantity,
-      color: order.color,
-      name: order.customerName,
-      phone: order.phone,
-      track: order.trackToken,
-      short: order.shortCode,
-      // Short format the owner asked for, e.g. "ماكنه سلطه بيج" then name / phone / town / address.
-      whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
-    };
-  } catch (err) {
-    console.error("placeOrder: insert failed", err);
-    return { status: "error", message: "تعذّر حفظ الطلب. حاول مرة أخرى بعد قليل.", values };
-  }
+  const counts = new Map<string, number>();
+  for (const c of unitColors) counts.set(c, (counts.get(c) ?? 0) + 1);
+  const color = [...counts].map(([k, n]) => (counts.size === 1 ? label(k) : `${n} ${label(k)}`)).join(" + ");
+  const subtotal = offer ? toCents(offer.price) : toCents(product.price) * input.quantity;
+  const fee = offer?.includesDelivery ? 0 : deliveryFeeCents(settings, subtotal, zoneOf(ctx));
+  return finish(ctx, {
+    title: `ماكنه سلطه ${color}`,
+    productName: offer ? `${product.name} · ${offer.title}` : product.name,
+    color,
+    quantity: input.quantity,
+    unitCents: Math.round(subtotal / input.quantity),
+    feeCents: fee,
+    totalCents: subtotal + fee,
+    notify: `${offer ? offer.title + " · " : ""}${input.quantity} × ${color}`,
+  });
 }
 
-/** Order for the electric drying rack: one model, no colors, no offers. */
-async function placeRackOrder(
-  input: OrderInput,
-  values: Partial<Record<keyof OrderInput, string>>,
-  idempotencyKey: string,
-  rack: RackContent,
-  settings: StoreSettings,
+const customTitle = (p: CustomProduct) => p.whatsappTitle.trim() || p.name.trim();
+
+/** One product that has one model and no colours: the drying rack, or a product added from the admin. */
+async function placeSingleOrder(
+  ctx: Ctx,
+  p: { name: string; title: string; price: number; maxPerOrder: number; includesDelivery: boolean; subtotal: number },
 ): Promise<OrderState> {
-  if (!rackOrderable(rack, settings)) {
-    return { status: "error", message: "طلب المنشر غير متاح حالياً. تواصل معنا للمساعدة.", values };
-  }
-  const fieldErrors = validateOrder({ ...input, color: "rack" }, { maxPerOrder: rack.maxPerOrder, colors: ["rack"] });
-  if (Object.keys(fieldErrors).length) {
-    return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors, values };
-  }
-  if (await throttled()) {
-    return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
-  }
-
-  const zone = settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside";
-  const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;
-  const unit = toCents(rack.price);
-  // delivery is inside the price, so it is charged once: extra racks cost less
-  const subtotal = rackSubtotalCents(rack, settings, input.quantity);
-  const fee = rack.includesDelivery ? 0 : deliveryFeeCents(settings, subtotal, zone);
-  // same five lines as the salad maker, with the rack's name on the first line
-  const waText = whatsappOrderLines(
-    input.quantity > 1 ? `${rack.whatsappTitle} × ${input.quantity}` : rack.whatsappTitle,
-    { customerName: input.name.trim(), phone: cleanPhone(input.phone), address: input.address.trim(), totalCents: subtotal + fee },
-    input.area.trim(),
-    zoneLabel,
-  ).join("\n");
-  try {
-    const { order, duplicate } = await recordOrder(settings, {
-      idempotencyKey,
-      customerName: input.name.trim(),
-      phone: cleanPhone(input.phone),
-      address: input.address.trim(),
-      area: [zoneLabel, input.area.trim()].filter(Boolean).join(" · "),
-      note: input.note.trim(),
-      color: "—",
-      quantity: input.quantity,
-      unitPriceCents: unit,
-      deliveryFeeCents: fee,
-      totalCents: subtotal + fee,
-      currency: settings.currencyCode,
-      productName: rack.name,
-      waText,
-      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
-    });
-    if (!duplicate) {
-      after(() =>
-        notifyAdmins({
-          title: `🛒 طلب جديد ${order.ref} · ${formatMoney(order.totalCents, order.currency)}`,
-          body: [`${order.customerName} · ${order.phone}`, `${order.quantity} × ${rack.name}`, order.area].join("\n"),
-          url: `/admin/orders/${order.id}`,
-          tag: order.ref,
-        }),
-      );
-    }
-    return {
-      status: "success",
-      ref: order.ref,
-      total: formatMoney(order.totalCents, order.currency),
-      quantity: order.quantity,
-      color: order.color,
-      name: order.customerName,
-      phone: order.phone,
-      track: order.trackToken,
-      short: order.shortCode,
-      whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
-    };
-  } catch (err) {
-    console.error("placeOrder: rack insert failed", err);
-    return { status: "error", message: "تعذّر حفظ الطلب. حاول مرة أخرى بعد قليل.", values };
-  }
-}
-
-/** Order for a product added from the admin: one model, no colors, same rules as the rack. */
-async function placeCustomOrder(
-  input: OrderInput,
-  values: Partial<Record<keyof OrderInput, string>>,
-  idempotencyKey: string,
-  p: CustomProduct,
-  settings: StoreSettings,
-): Promise<OrderState> {
-  if (!customOrderable(p, settings)) {
-    return { status: "error", message: "طلب هذا المنتج غير متاح حالياً. تواصل معنا للمساعدة.", values };
-  }
-  const fieldErrors = validateOrder({ ...input, color: "one" }, { maxPerOrder: p.maxPerOrder, colors: ["one"] });
-  if (Object.keys(fieldErrors).length) {
-    return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors, values };
-  }
-  if (await throttled()) {
-    return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
-  }
-
-  const zone = settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside";
-  const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;
-  const subtotal = customSubtotalCents(p, settings, input.quantity);
-  const fee = p.includesDelivery ? 0 : deliveryFeeCents(settings, subtotal, zone);
-  const title = p.whatsappTitle.trim() || p.name.trim();
-  // the same 7 lines as the other products, with this product's name on the first line
-  const waText = whatsappOrderLines(
-    input.quantity > 1 ? `${title} × ${input.quantity}` : title,
-    { customerName: input.name.trim(), phone: cleanPhone(input.phone), address: input.address.trim(), totalCents: subtotal + fee },
-    input.area.trim(),
-    zoneLabel,
-  ).join("\n");
-  try {
-    const { order, duplicate } = await recordOrder(settings, {
-      idempotencyKey,
-      customerName: input.name.trim(),
-      phone: cleanPhone(input.phone),
-      address: input.address.trim(),
-      area: [zoneLabel, input.area.trim()].filter(Boolean).join(" · "),
-      note: input.note.trim(),
-      color: "—",
-      quantity: input.quantity,
-      unitPriceCents: toCents(p.price),
-      deliveryFeeCents: fee,
-      totalCents: subtotal + fee,
-      currency: settings.currencyCode,
-      productName: p.name,
-      waText,
-      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
-    });
-    if (!duplicate) {
-      after(() =>
-        notifyAdmins({
-          title: `🛒 طلب جديد ${order.ref} · ${formatMoney(order.totalCents, order.currency)}`,
-          body: [`${order.customerName} · ${order.phone}`, `${order.quantity} × ${p.name}`, order.area].join("\n"),
-          url: `/admin/orders/${order.id}`,
-          tag: order.ref,
-        }),
-      );
-    }
-    return {
-      status: "success",
-      ref: order.ref,
-      total: formatMoney(order.totalCents, order.currency),
-      quantity: order.quantity,
-      color: order.color,
-      name: order.customerName,
-      phone: order.phone,
-      track: order.trackToken,
-      short: order.shortCode,
-      whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
-    };
-  } catch (err) {
-    console.error("placeOrder: custom product insert failed", err);
-    return { status: "error", message: "تعذّر حفظ الطلب. حاول مرة أخرى بعد قليل.", values };
-  }
+  const { input, values, settings } = ctx;
+  const errors = validateOrder({ ...input, color: "one" }, { maxPerOrder: p.maxPerOrder, colors: ["one"] });
+  if (Object.keys(errors).length) return fixFields(errors, values);
+  if (await throttled()) return tooMany(values);
+  const fee = p.includesDelivery ? 0 : deliveryFeeCents(settings, p.subtotal, zoneOf(ctx));
+  return finish(ctx, {
+    title: times(p.title, input.quantity),
+    productName: p.name,
+    color: "—",
+    quantity: input.quantity,
+    unitCents: toCents(p.price),
+    feeCents: fee,
+    totalCents: p.subtotal + fee,
+    notify: `${input.quantity} × ${p.name}`,
+  });
 }
 
 /** «سلتي»: several products in one order, delivery charged once (person 2026-12-06). */
-async function placeCartOrder(
-  fd: FormData,
-  input: OrderInput,
-  values: Partial<Record<keyof OrderInput, string>>,
-  idempotencyKey: string,
-  product: Awaited<ReturnType<typeof getProduct>>,
-  rack: RackContent,
-  settings: StoreSettings,
-): Promise<OrderState> {
-  const entries = parseCartEntries(str(fd, "cart"));
-  if (!entries) return { status: "error", message: "السلة فارغة أو غير صالحة. أضف المنتجات من جديد.", values };
-  let extras: CustomProduct[] = [];
-  try {
-    extras = await getCustomProducts();
-  } catch (err) {
-    console.error("placeCartOrder: products load failed", err);
-    return { status: "error", message: "الخدمة غير متاحة حالياً. حاول بعد قليل.", values };
-  }
-  const fieldErrors = validateOrder({ ...input, color: "one", quantity: 1 }, { maxPerOrder: 1, colors: ["one"] });
-  if (Object.keys(fieldErrors).length) return { status: "error", message: "يرجى تصحيح الحقول المشار إليها.", fieldErrors, values };
+async function placeCartOrder(ctx: Ctx, cart: string, product: Awaited<ReturnType<typeof getProduct>>, rack: RackContent, extras: CustomProduct[]): Promise<OrderState> {
+  const { input, values, settings } = ctx;
+  const entries = parseCartEntries(cart);
+  if (!entries) return fail("السلة فارغة أو غير صالحة. أضف المنتجات من جديد.", values);
+  const errors = validateOrder({ ...input, color: "one", quantity: 1 }, { maxPerOrder: 1, colors: ["one"] });
+  if (Object.keys(errors).length) return fixFields(errors, values);
 
-  type Resolved = { line: CartLine; title: string; priceCents: number; incl: boolean; inclAll: boolean; colorLabel: string };
+  type Resolved = { line: CartLine; title: string; priceCents: number; incl: boolean; inclAll: boolean };
   const lines: Resolved[] = [];
-  const gone = (name: string) => ({ status: "error" as const, message: `«${name}» لم يعد متاحاً. احذفه من السلة وأكمل الطلب.`, values });
+  const gone = (name: string) => fail(`«${name}» لم يعد متاحاً. احذفه من السلة وأكمل الطلب.`, values);
+  const over = (p: { name: string; maxPerOrder: number }) => fail(`الحد الأقصى من ${p.name} هو ${p.maxPerOrder}.`, values);
   for (const e of entries) {
     if (e.k === "salad") {
-      if (!orderingOpen(product, settings)) return gone(product.name);
       const c = product.colors.find((x) => x.key === e.c && x.available) ?? product.colors.find((x) => x.available);
-      if (!c) return gone(product.name);
-      if (e.q > product.maxPerOrder) return { status: "error", message: `الحد الأقصى من ${product.name} هو ${product.maxPerOrder}.`, values };
+      if (!c || !orderingOpen(product, settings)) return gone(product.name);
+      if (e.q > product.maxPerOrder) return over(product);
       lines.push({
         line: { key: `salad:${c.key}`, name: `${product.name} · ${c.label}`, qty: e.q, color: c.label },
         title: `ماكنه سلطه ${c.label}`,
         priceCents: toCents(product.price),
         incl: settings.priceIncludesDelivery,
         inclAll: false,
-        colorLabel: c.label,
       });
-    } else if (e.k === "rack") {
-      if (!rackOrderable(rack, settings)) return gone(rack.name);
-      if (e.q > rack.maxPerOrder) return { status: "error", message: `الحد الأقصى من ${rack.name} هو ${rack.maxPerOrder}.`, values };
-      lines.push({ line: { key: "rack", name: rack.name, qty: e.q, color: "" }, title: rack.whatsappTitle || rack.name, priceCents: toCents(rack.price), incl: rack.includesDelivery, inclAll: rack.includesDelivery, colorLabel: "" });
-    } else {
-      const x = extras.find((p) => p.id === e.k);
-      if (!x || !customOrderable(x, settings)) return gone(x?.name ?? "منتج");
-      if (e.q > x.maxPerOrder) return { status: "error", message: `الحد الأقصى من ${x.name} هو ${x.maxPerOrder}.`, values };
-      lines.push({ line: { key: `x:${x.id}`, name: x.name, qty: e.q, color: "" }, title: x.whatsappTitle.trim() || x.name.trim(), priceCents: toCents(x.price), incl: x.includesDelivery, inclAll: x.includesDelivery, colorLabel: "" });
+      continue;
     }
+    const x = e.k === "rack" ? undefined : extras.find((p) => p.id === e.k);
+    const p = e.k === "rack" ? rack : x;
+    if (!p || !(x ? customOrderable(x, settings) : rackOrderable(rack, settings))) return gone(p?.name ?? "منتج");
+    if (e.q > p.maxPerOrder) return over(p);
+    lines.push({
+      line: { key: x ? `x:${x.id}` : "rack", name: p.name, qty: e.q, color: "" },
+      title: x ? customTitle(x) : rack.whatsappTitle || rack.name,
+      priceCents: toCents(p.price),
+      incl: p.includesDelivery,
+      inclAll: p.includesDelivery,
+    });
   }
   // one line per product + colour
   const merged: Resolved[] = [];
   for (const l of lines) {
     const m = merged.find((x) => x.line.key === l.line.key);
     if (m) m.line.qty += l.line.qty;
-    else merged.push({ ...l, line: { ...l.line } });
+    else merged.push(l);
   }
+  if (await throttled()) return tooMany(values);
 
-  if (await throttled()) return { status: "error", message: "طلبات كثيرة خلال وقت قصير. حاول بعد دقائق أو اتصل بنا.", values };
-
-  const zone = settings.westBankEnabled && isZone(input.zone) ? input.zone : "inside";
-  const zoneLabel = DELIVERY_ZONES.find((z) => z.key === zone)!.label;
   const totals = cartTotals(
     merged.map((l) => ({ qty: l.line.qty, priceCents: l.priceCents, incl: l.incl, inclAll: l.inclAll })),
     toCents(settings.deliveryFee),
-    zoneFee(settings, zone),
+    zoneFee(settings, zoneOf(ctx)),
     toCents(settings.freeDeliveryFrom),
   );
-  const times = (t: string, q: number) => (q > 1 ? `${t} × ${q}` : t);
-  // the same fixed 7 lines; the first line lists every product in the cart
-  const waText = whatsappOrderLines(
-    merged.map((l) => times(l.title, l.line.qty)).join(" + "),
-    { customerName: input.name.trim(), phone: cleanPhone(input.phone), address: input.address.trim(), totalCents: totals.totalCents },
-    input.area.trim(),
-    zoneLabel,
-  ).join("\n");
-  const productName = merged.map((l) => times(l.line.name, l.line.qty)).join(" + ");
-  const colors = merged.filter((l) => l.colorLabel).map((l) => l.colorLabel);
-  try {
-    const { order, duplicate } = await recordOrder(settings, {
-      idempotencyKey,
-      customerName: input.name.trim(),
-      phone: cleanPhone(input.phone),
-      address: input.address.trim(),
-      area: [zoneLabel, input.area.trim()].filter(Boolean).join(" · "),
-      note: input.note.trim(),
-      color: colors.length ? colors.join(" + ") : "—",
-      quantity: totals.units,
-      unitPriceCents: merged[0].priceCents,
-      deliveryFeeCents: totals.deliveryCents,
-      totalCents: totals.totalCents,
-      currency: settings.currencyCode,
-      productName: productName.slice(0, 480),
-      waText,
-      waTrack: checkoutUsesWhatsapp(settings) && settings.whatsappNumber.replace(/[^\d]/g, "").length >= 8,
-      cartItems: merged.map((l) => ({ ...l.line, priceCents: l.priceCents })),
-    });
-    if (!duplicate) {
-      after(() =>
-        notifyAdmins({
-          title: `🛒 طلب جديد ${order.ref} · ${formatMoney(order.totalCents, order.currency)}`,
-          body: [`${order.customerName} · ${order.phone}`, productName, order.area].join("\n"),
-          url: `/admin/orders/${order.id}`,
-          tag: order.ref,
-        }),
-      );
-    }
-    return {
-      status: "success",
-      ref: order.ref,
-      total: formatMoney(order.totalCents, order.currency),
-      quantity: order.quantity,
-      color: order.color,
-      name: order.customerName,
-      phone: order.phone,
-      track: order.trackToken,
-      short: order.shortCode,
-      whatsappUrl: !checkoutUsesWhatsapp(settings) ? "" : whatsappOrderLink(settings.whatsappNumber, order.waText || waText),
-    };
-  } catch (err) {
-    console.error("placeOrder: cart insert failed", err);
-    return { status: "error", message: "تعذّر حفظ الطلب. حاول مرة أخرى بعد قليل.", values };
-  }
+  const names = merged.map((l) => times(l.line.name, l.line.qty)).join(" + ");
+  return finish(ctx, {
+    // the same fixed 7 lines; the first line lists every product in the cart
+    title: merged.map((l) => times(l.title, l.line.qty)).join(" + "),
+    productName: names.slice(0, 480),
+    color: merged.map((l) => l.line.color).filter(Boolean).join(" + ") || "—",
+    quantity: totals.units,
+    unitCents: merged[0].priceCents,
+    feeCents: totals.deliveryCents,
+    totalCents: totals.totalCents,
+    notify: names,
+    cartItems: merged.map((l) => ({ ...l.line, priceCents: l.priceCents })),
+  });
 }

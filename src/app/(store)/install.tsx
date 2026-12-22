@@ -2,6 +2,8 @@
 /* eslint-disable @next/next/no-img-element */
 // Installing the store as an app, explained with a moving phone (person 2026-12-22): the right
 // steps for this phone and browser come up by themselves, one tap where Android allows it.
+import { copyText } from "@/lib/copy";
+import { t } from "./lang";
 import { useCallback, useEffect, useState } from "react";
 import { isIos, isStandalone } from "./customer";
 
@@ -117,7 +119,7 @@ function Phone({ s, bar }: { s: Step; bar: Step }) {
             ))}
             <span className="ph-app">
               <img src="/icon-192.png" alt="" width={44} height={44} />
-              <small>برو ماكس</small>
+              <small>{t("برو ماكس")}</small>
             </span>
             {Array.from({ length: 9 }, (_, i) => (
               <i key={i} />
@@ -138,7 +140,7 @@ function Phone({ s, bar }: { s: Step; bar: Step }) {
             {s.scene === "menu" && (
               <ul className={`ph-menu at-${where}`}>
                 <li />
-                <li className="hot">{s.hot}</li>
+                <li className="hot">{t(s.hot)}</li>
                 <li />
               </ul>
             )}
@@ -147,7 +149,7 @@ function Phone({ s, bar }: { s: Step; bar: Step }) {
                 <li />
                 <li />
                 <li className="hot">
-                  {s.hot}
+                  {t(s.hot)}
                   <em>+</em>
                 </li>
                 <li />
@@ -155,9 +157,9 @@ function Phone({ s, bar }: { s: Step; bar: Step }) {
             )}
             {s.scene === "add" && (
               <div className="ph-add">
-                <span className="hot">{s.hot}</span>
+                <span className="hot">{t(s.hot)}</span>
                 <img src="/icon-192.png" alt="" width={40} height={40} />
-                <b>برو ماكس</b>
+                <b>{t("برو ماكس")}</b>
               </div>
             )}
           </>
@@ -189,12 +191,12 @@ export function InstallSection() {
   return (
     <section className="ins" aria-labelledby="ins-sec-title" data-reveal>
       <div className="ins-copy">
-        <h2 id="ins-sec-title">خلّي برو ماكس تطبيق على هاتفك</h2>
-        <p>بدون متجر تطبيقات وبدون تحميل. أيقونة على شاشتك تفتح المتجر بلمسة، وتوصلك إشعارات طلبك.</p>
+        <h2 id="ins-sec-title">{t("خلّي برو ماكس تطبيق على هاتفك")}</h2>
+        <p>{t("بدون متجر تطبيقات وبدون تحميل. أيقونة على شاشتك تفتح المتجر بلمسة، وتوصلك إشعارات طلبك.")}</p>
         <button type="button" className="btn btn-primary btn-large" onClick={installApp}>
-          {oneTap ? "ثبّت التطبيق الآن" : "شاهد الطريقة"}
+          {oneTap ? t("ثبّت التطبيق الآن") : t("شاهد الطريقة")}
         </button>
-        <small>يعمل على آيفون وأندرويد</small>
+        <small>{t("يعمل على آيفون وأندرويد")}</small>
       </div>
       <Phone s={END} bar={STEPS.ios[0]} />
     </section>
@@ -245,35 +247,30 @@ export function InstallGuide() {
   return (
     <div className="track-sheet-bg ig-bg" onClick={close}>
       <div className="track-sheet ig" role="dialog" aria-modal="true" aria-labelledby="ig-title" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="ig-close" onClick={close} aria-label="إغلاق">
+        <button type="button" className="ig-close" onClick={close} aria-label={t("إغلاق")}>
           ×
         </button>
-        <h3 id="ig-title">ثبّت التطبيق بأقل من دقيقة</h3>
-        <div className="ig-os" role="tablist" aria-label="نوع الهاتف">
+        <h3 id="ig-title">{t("ثبّت التطبيق بأقل من دقيقة")}</h3>
+        <div className="ig-os" role="tablist" aria-label={t("نوع الهاتف")}>
           <button type="button" role="tab" aria-selected={os === "ios"} onClick={() => pick("ios")}>
-            آيفون
+            {t("آيفون")}
           </button>
           <button type="button" role="tab" aria-selected={os === "android"} onClick={() => pick("android")}>
-            أندرويد
+            {t("أندرويد")}
           </button>
         </div>
         {kind === "android-inapp" && (
           <a className="btn btn-primary btn-block" href={`intent://${location.host}/#Intent;scheme=https;package=com.android.chrome;end`}>
-            افتح المتجر في Chrome
+            {t("افتح المتجر في Chrome")}
           </a>
         )}
         {kind === "ios-inapp" && (
           <button
             type="button"
             className="btn btn-primary btn-block"
-            onClick={() =>
-              navigator.clipboard
-                ?.writeText(location.origin)
-                .then(() => setCopied(true))
-                .catch(() => {})
-            }
+            onClick={async () => setCopied(await copyText(location.origin))}
           >
-            {copied ? "تم النسخ، الصقه في Safari" : "انسخ الرابط وافتحه في Safari"}
+            {copied ? t("تم النسخ، الصقه في Safari") : t("انسخ الرابط وافتحه في Safari")}
           </button>
         )}
         <div className="ig-body">
@@ -290,14 +287,14 @@ export function InstallGuide() {
                   }}
                 >
                   <b>{k + 1}</b>
-                  <span>{s.text}</span>
+                  <span>{t(s.text)}</span>
                 </button>
               </li>
             ))}
           </ol>
         </div>
         <button type="button" className="btn btn-ghost btn-block" onClick={close}>
-          فهمت
+          {t("فهمت")}
         </button>
       </div>
     </div>

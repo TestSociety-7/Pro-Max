@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "../../lang";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { subscribeAllOrders } from "../../customer";
@@ -44,14 +45,14 @@ export function TrackLive({ token, version, vapidKey, orderRef }: { token: strin
       const d = (await r.json()) as { v: string; text: string };
       if (d.v && d.v !== current.current) {
         current.current = d.v;
-        setToast(d.text || "تم تحديث حالة طلبك");
+        setToast(t(d.text) || t("تم تحديث حالة طلبك"));
         if ("vibrate" in navigator) navigator.vibrate?.([100, 50, 100]);
         // a browser notification too, when allowed and no push subscription will deliver it
         if (push !== "on" && "Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
           try {
             const reg = await navigator.serviceWorker?.getRegistration("/track");
-            if (reg) reg.showNotification(`طلبك ${orderRef}`, { body: d.text, icon: "/icon-192.png", tag: `order-${orderRef}`, data: { url: `/track/${token}` } });
-            else new Notification(`طلبك ${orderRef}`, { body: d.text, icon: "/icon-192.png" });
+            if (reg) reg.showNotification(t("طلبك {0}", orderRef), { body: t(d.text), icon: "/icon-192.png", tag: `order-${orderRef}`, data: { url: `/track/${token}` } });
+            else new Notification(t("طلبك {0}", orderRef), { body: t(d.text), icon: "/icon-192.png" });
           } catch {}
         }
         router.refresh();
@@ -122,12 +123,12 @@ export function TrackLive({ token, version, vapidKey, orderRef }: { token: strin
   };
 
   const label: Record<PushState, string> = {
-    busy: "جارٍ التحقق…",
-    on: "الإشعارات مفعّلة 🔔",
-    off: "فعّل إشعارات طلبك",
-    denied: "فعّل إشعارات طلبك",
-    "ios-install": "فعّل إشعارات طلبك",
-    unsupported: "الإشعارات غير مدعومة في هذا المتصفح",
+    busy: t("جارٍ التحقق…"),
+    on: t("الإشعارات مفعّلة 🔔"),
+    off: t("فعّل إشعارات طلبك"),
+    denied: t("فعّل إشعارات طلبك"),
+    "ios-install": t("فعّل إشعارات طلبك"),
+    unsupported: t("الإشعارات غير مدعومة في هذا المتصفح"),
   };
 
   return (
@@ -135,11 +136,11 @@ export function TrackLive({ token, version, vapidKey, orderRef }: { token: strin
       <button type="button" className={`btn btn-block track-bell bell-${push}`} onClick={enable} disabled={push === "busy" || push === "unsupported"} aria-pressed={push === "on"}>
         {label[push]}
       </button>
-      <p className="track-hint">هذه الصفحة تتحدث تلقائياً. احفظ الرابط أو أضفها للشاشة الرئيسية لمتابعة طلبك.</p>
+      <p className="track-hint">{t("هذه الصفحة تتحدث تلقائياً. احفظ الرابط أو أضفها للشاشة الرئيسية لمتابعة طلبك.")}</p>
 
       {toast && (
         <div className="track-toast" role="status" aria-live="polite" onClick={() => setToast("")}>
-          <strong>تحديث على طلبك</strong>
+          <strong>{t("تحديث على طلبك")}</strong>
           <span>{toast}</span>
         </div>
       )}
@@ -147,21 +148,21 @@ export function TrackLive({ token, version, vapidKey, orderRef }: { token: strin
       {help && (
         <div className="track-sheet-bg" onClick={() => setHelp(false)}>
           <div className="track-sheet" role="dialog" aria-modal="true" aria-labelledby="th-title" onClick={(e) => e.stopPropagation()}>
-            <h3 id="th-title">تفعيل الإشعارات</h3>
+            <h3 id="th-title">{t("تفعيل الإشعارات")}</h3>
             {push === "denied" ? (
-              <p>سبق ورفضت الإشعارات. افتح إعدادات الموقع في المتصفح واسمح بالإشعارات، ثم أعد فتح هذه الصفحة.</p>
+              <p>{t("سبق ورفضت الإشعارات. افتح إعدادات الموقع في المتصفح واسمح بالإشعارات، ثم أعد فتح هذه الصفحة.")}</p>
             ) : (
               <ol>
                 <li>
-                  على آيفون (Safari): اضغط زر المشاركة <span aria-hidden>⎋</span> ثم «إضافة إلى الشاشة الرئيسية».
+                  {t("على آيفون (Safari): اضغط زر المشاركة")}{" "}<span aria-hidden>⎋</span>{" "}{t("ثم «إضافة إلى الشاشة الرئيسية».")}
                 </li>
-                <li>افتح الصفحة من أيقونتها على الشاشة الرئيسية.</li>
-                <li>اضغط «فعّل إشعارات طلبك» واختر «السماح».</li>
+                <li>{t("افتح الصفحة من أيقونتها على الشاشة الرئيسية.")}</li>
+                <li>{t("اضغط «فعّل إشعارات طلبك» واختر «السماح».")}</li>
               </ol>
             )}
-            <p className="track-hint">بدون الإشعارات تبقى كل التحديثات ظاهرة في هذه الصفحة.</p>
+            <p className="track-hint">{t("بدون الإشعارات تبقى كل التحديثات ظاهرة في هذه الصفحة.")}</p>
             <button type="button" className="btn btn-primary btn-block" onClick={() => setHelp(false)}>
-              فهمت
+              {t("فهمت")}
             </button>
           </div>
         </div>

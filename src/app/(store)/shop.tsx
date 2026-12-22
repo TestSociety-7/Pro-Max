@@ -1,10 +1,12 @@
 "use client";
 
+import { copyText } from "@/lib/copy";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { onOpenProduct } from "./catalog";
 import { closeCheckout, openCheckout } from "./checkout";
 import { StickyOrder } from "./client";
+import { t, flow } from "./lang";
 import { ProductPage, type ProductView } from "./product";
 
 /** Tells the app bar which page is on screen ("home" or a product). */
@@ -124,7 +126,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
         toTop();
         if (morph) {
           unname();
-          const to = document.querySelector<HTMLElement>(".page-view .px-slide.is-on .px-pic");
+          const to = document.querySelector<HTMLElement>(".page-view .pd-slide.is-on .pd-pic");
           if (to) to.style.viewTransitionName = "pm-pic";
         }
       }) as { finished: Promise<void> };
@@ -198,7 +200,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
   const cur = at >= 0 ? products[at] : null;
   const next = n > 1 && at >= 0 ? products[(at + 1) % n] : null;
   const prev = n > 1 && at >= 0 ? products[(at - 1 + n) % n] : null;
-  // the neighbour being dragged in: 1 = next (comes from the left in Arabic), -1 = previous
+  // the neighbour being dragged in: 1 = next (comes from the left in Arabic and Hebrew, from the right in English), -1 = previous
   const [peek, setPeek] = useState<0 | 1 | -1>(0);
   const swipe = useRef<HTMLDivElement>(null);
   const live = useRef({ next, prev });
@@ -242,7 +244,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
       void box.offsetWidth;
       const ms = Math.round(200 + 220 * (1 - Math.min(1, Math.abs(fromX) / w)));
       box.style.transition = `transform ${ms}ms cubic-bezier(0.22, 0.8, 0.24, 1)`;
-      box.style.transform = `translate3d(${dir * w}px,0,0)`;
+      box.style.transform = `translate3d(${dir * flow() * w}px,0,0)`;
       setTimeout(() => {
         delete box.dataset.busy;
         land(dir);
@@ -293,7 +295,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
         box.style.setProperty("--py", `${window.scrollY}px`);
       }
       dx = mx > 0 ? mx - 10 : mx + 10;
-      const d = dx > 0 ? 1 : -1;
+      const d = dx * flow() > 0 ? 1 : -1;
       if (d !== dir) {
         dir = d;
         setPeek(d);
@@ -328,10 +330,10 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
       }
     };
     const key = (e: KeyboardEvent) => {
-      if (box.dataset.busy || document.documentElement.dataset.sheet || document.querySelector(".cart-sheet, .px-zoom, .track-sheet")) return;
+      if (box.dataset.busy || document.documentElement.dataset.sheet || document.querySelector(".cart-sheet, .pd-zoom, .track-sheet")) return;
       if ((e.target as HTMLElement).closest?.("input, select, textarea, video")) return;
-      if (e.key === "ArrowLeft") slide(1);
-      if (e.key === "ArrowRight") slide(-1);
+      if (e.key === "ArrowLeft") slide(flow() as 1 | -1);
+      if (e.key === "ArrowRight") slide(-flow() as 1 | -1);
     };
     box.addEventListener("pointerdown", down);
     box.addEventListener("pointermove", move);
@@ -340,7 +342,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
     box.addEventListener("click", eat, true);
     addEventListener("keydown", key);
     // the neighbours' pictures are ready before the finger moves
-    const warm = setTimeout(() => [next, prev].forEach((p) => p?.pic.src && (new Image().src = p.pic.src)), 600);
+    const warm = setTimeout(() => [next, prev].forEach((p) => p?.pic.full && (new Image().src = p.pic.full)), 600);
     return () => {
       clearTimeout(warm);
       cancelAnimationFrame(raf);
@@ -360,7 +362,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
   return (
     <>
       {(n > 1 || home) && (
-        <div ref={tabsRef} className="page-tabs pt-bubbles" role="tablist" aria-label="منتجاتنا">
+        <div ref={tabsRef} className="page-tabs pt-bubbles" role="tablist" aria-label={t("منتجاتنا")}>
           {home && (
             <button type="button" role="tab" aria-selected={false} className="tab-home" onClick={() => pick("home")}>
               <span className="tab-pic">
@@ -371,7 +373,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
                   <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
                 </svg>
               </span>
-              <span className="tab-name">كل المنتجات</span>
+              <span className="tab-name">{t("كل المنتجات")}</span>
             </button>
           )}
           {products.map((x) => (
@@ -397,7 +399,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
           )}
         </div>
       </div>
-      <StickyOrder key={`s-${view}`} was={cur.was} price={cur.price || "اطلب الآن"} open={anyOpen} name={cur.name} img={cur.pic.src} />
+      <StickyOrder key={`s-${view}`} was={cur.was} price={cur.price || t("اطلب الآن")} open={anyOpen} name={cur.name} img={cur.pic.src} />
     </>
   );
 }
@@ -413,13 +415,9 @@ async function shareLink(url: string, name: string): Promise<boolean> {
       if ((e as Error)?.name === "AbortError") return false;
     }
   }
-  try {
-    await navigator.clipboard.writeText(url);
-  } catch {
-    window.prompt("انسخ الرابط", url);
-    return false;
-  }
-  return true;
+  if (await copyText(url)) return true;
+  window.prompt(t("انسخ الرابط"), url);
+  return false;
 }
 
 /** Shares a link that opens this exact product page (?p=rack / ?p=salad). */
@@ -431,14 +429,14 @@ export function ShareButton({ item, name }: { item: string; name: string }) {
     setTimeout(() => setCopied(false), 2200);
   };
   return (
-    <button type="button" className="btn btn-ghost share-btn" onClick={share} aria-label={`مشاركة ${name}`}>
+    <button type="button" className="btn btn-ghost share-btn" onClick={share} aria-label={t("مشاركة {0}", name)}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <circle cx="18" cy="5" r="3" />
         <circle cx="6" cy="12" r="3" />
         <circle cx="18" cy="19" r="3" />
         <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
       </svg>
-      {copied ? "تم نسخ الرابط" : "مشاركة"}
+      {copied ? t("تم نسخ الرابط") : t("مشاركة")}
     </button>
   );
 }
@@ -452,14 +450,14 @@ export function VideoShareButton({ item, n, name }: { item: string; n: number; n
     setTimeout(() => setCopied(false), 2200);
   };
   return (
-    <button type="button" className="sv-share" onClick={share} aria-label={`مشاركة ${name}`}>
+    <button type="button" className="sv-share" onClick={share} aria-label={t("مشاركة {0}", name)}>
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <circle cx="18" cy="5" r="3" />
         <circle cx="6" cy="12" r="3" />
         <circle cx="18" cy="19" r="3" />
         <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
       </svg>
-      {copied ? "تم نسخ الرابط" : "مشاركة الفيديو"}
+      {copied ? t("تم نسخ الرابط") : t("مشاركة الفيديو")}
     </button>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { copyText } from "@/lib/copy";
+import { t, pieces } from "./lang";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { customerName, rememberName, rememberOrder } from "./customer";
 import { InstallCard, NotifyConsent } from "./CustomerApp";
@@ -69,34 +71,30 @@ export function ShortLink({ code }: { code: string }) {
     setCanShare(typeof navigator.share === "function");
   }, [code]);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setDone(true);
-      setTimeout(() => setDone(false), 1800);
-    } catch {
-      window.prompt("انسخ الرابط", url);
-    }
+    if (!(await copyText(url))) return void window.prompt(t("انسخ الرابط"), url);
+    setDone(true);
+    setTimeout(() => setDone(false), 1800);
   };
   const share = async () => {
     try {
-      await navigator.share({ title: "رابط تتبّع طلبي", url });
+      await navigator.share({ title: t("رابط تتبّع طلبي"), url });
     } catch {
       /* closed */
     }
   };
   return (
     <div className="short-link">
-      <span className="short-label">رابط تتبّع طلبك</span>
+      <span className="short-label">{t("رابط تتبّع طلبك")}</span>
       <a href={url} dir="ltr" className="short-url">
         {url.replace(/^https?:\/\//, "")}
       </a>
       <div className="short-actions">
         <button type="button" className="btn btn-ghost btn-small" onClick={copy}>
-          {done ? "تم النسخ ✓" : "نسخ"}
+          {done ? t("تم النسخ ✓") : t("نسخ")}
         </button>
         {canShare && (
           <button type="button" className="btn btn-ghost btn-small" onClick={share}>
-            مشاركة
+            {t("مشاركة")}
           </button>
         )}
       </div>
@@ -314,7 +312,7 @@ export function OrderForm(p: Props) {
       <span>{x.name}</span>
       <small className="item-price">
         {x.orderable && x.was ? <s className="item-was">{x.was}</s> : null}
-        {x.orderable ? `${money(x.priceCents, p.currency)}${x.includesDelivery ? " مع التوصيل" : ""}` : "غير متاح حالياً"}
+        {x.orderable ? `${money(x.priceCents, p.currency)}${x.includesDelivery ? t(" مع التوصيل") : ""}` : t("غير متاح حالياً")}
       </small>
     </label>
   );
@@ -328,14 +326,14 @@ export function OrderForm(p: Props) {
               <span className="wa-remind-icon" aria-hidden>
                 <WhatsAppIcon />
               </span>
-              <h3 id="wa-remind-title">تذكير مهم</h3>
-              <p>حُفظ طلبك في المتجر. سيفتح واتساب الآن، اضغط «إرسال» هناك لتأكيد طلبك.</p>
+              <h3 id="wa-remind-title">{t("تذكير مهم")}</h3>
+              <p>{t("حُفظ طلبك في المتجر. سيفتح واتساب الآن، اضغط «إرسال» هناك لتأكيد طلبك.")}</p>
               <span className="wa-remind-bar" aria-hidden />
               <a className="btn btn-whatsapp btn-block" href={state.whatsappUrl} onClick={() => {
                   if (state.ref) markWaOpened(state.ref, p.idempotencyKey);
                   setRemind(false);
                 }}>
-                <WhatsAppIcon /> افتح واتساب الآن
+                <WhatsAppIcon />{" "}{t("افتح واتساب الآن")}
               </a>
             </div>
           </div>
@@ -343,83 +341,71 @@ export function OrderForm(p: Props) {
         <Celebration run />
         <div className="success-3d" aria-hidden>
           <span className="success-ring" />
-          {extra ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={extra.img} alt="" width={260} height={260} className="success-photo" />
-          ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={isRack ? "/product/rack/cut-open-700.webp" : color === "beige" ? "/product/cut-beige-700.webp" : "/product/cut-black-700.webp"}
-            srcSet={isRack ? undefined : color === "beige" ? "/product/cut-beige-700.webp 1x, /product/cut-beige.webp 2x" : "/product/cut-black-700.webp 1x, /product/cut-black.webp 2x"}
-            alt=""
-            width={isRack ? 300 : 200}
-            height={isRack ? 193 : 360}
-            className={isRack ? "success-rack" : undefined}
-          />
-          )}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={extra ? extra.img : isRack ? p.cart?.products.rack?.img : color === "beige" ? "/product/beige-480.webp" : p.cart?.products.salad?.img} alt="" width={260} height={260} className="success-photo" />
           <span className="success-badge">
             <CheckIcon />
           </span>
         </div>
-        <h3>{state.ref ? `تم استلام طلبك، شكراً ${state.name}!` : `شكراً ${state.name}! خطوة أخيرة`}</h3>
+        <h3>{state.ref ? t("تم استلام طلبك، شكراً {0}!", state.name) : t("شكراً {0}! خطوة أخيرة", state.name)}</h3>
         {state.whatsappUrl && (
           <ol className="wa-steps">
             {state.ref ? (
               <>
                 <li className="done">
-                  <span aria-hidden>✓</span> تم حفظ الطلب
+                  <span aria-hidden>✓</span>{" "}{t("تم حفظ الطلب")}
                 </li>
                 <li className="now">
-                  <span aria-hidden>2</span> أرسل رسالة الطلب على واتساب لتأكيده
+                  <span aria-hidden>2</span>{" "}{t("أرسل رسالة الطلب على واتساب لتأكيده")}
                 </li>
               </>
             ) : (
               // WhatsApp-only checkout: the order counts once the message is sent
               <li className="now">
-                <span aria-hidden>!</span> أرسل رسالة الطلب على واتساب لإتمام طلبك
+                <span aria-hidden>!</span>{" "}{t("أرسل رسالة الطلب على واتساب لإتمام طلبك")}
               </li>
             )}
           </ol>
         )}
         {state.whatsappUrl && (
           <a className="btn btn-whatsapp btn-block wa-primary" href={state.whatsappUrl} onClick={() => state.ref && markWaOpened(state.ref, p.idempotencyKey)}>
-            <WhatsAppIcon /> إرسال الطلب على واتساب
+            <WhatsAppIcon />{" "}{t("إرسال الطلب على واتساب")}
           </a>
         )}
         {state.ref && (
         <p className="success-ref">
-          رقم الطلب: <strong dir="ltr">{state.ref}</strong>
+          {t("رقم الطلب:")}{" "}<strong dir="ltr">{state.ref}</strong>
         </p>
         )}
         <dl className="success-summary">
-          {!single && (
+          {!single && state.color !== "—" && (
             <div>
-              <dt>اللون</dt>
+              <dt>{t("اللون")}</dt>
               <dd>{state.color}</dd>
             </div>
           )}
           <div>
-            <dt>الكمية</dt>
+            <dt>{t("الكمية")}</dt>
             <dd>{state.quantity}</dd>
           </div>
           <div>
-            <dt>المبلغ عند الاستلام</dt>
+            <dt>{t("المبلغ عند الاستلام")}</dt>
             <dd>{state.total}</dd>
           </div>
         </dl>
         <p>
-          سنتصل بك على الرقم <bdi dir="ltr">{state.phone}</bdi> لتأكيد الطلب والعنوان
-          {p.deliveryEstimate ? `، والتوصيل المتوقع: ${p.deliveryEstimate}.` : "."} ستدفع نقداً عند الاستلام.
+          {t("سنتصل بك على الرقم")}{" "}<bdi dir="ltr">{state.phone}</bdi>{" "}{t("لتأكيد الطلب والعنوان")}
+          {p.deliveryEstimate ? t("، والتوصيل المتوقع: {0}.", p.deliveryEstimate) : "."}{" "}{t("ستدفع نقداً عند الاستلام.")}
         </p>
         {state.track && (
           <>
             {state.short && <ShortLink code={state.short} />}
             <a className="btn btn-primary btn-block track-cta" href={`/track/${state.track}`}>
-              تتبّع طلبك وفعّل الإشعارات
+              {t("تتبّع طلبك وفعّل الإشعارات")}
             </a>
           </>
         )}
-        {state.ref && <p className="muted">احتفظ برقم الطلب في حال احتجت للتواصل معنا.</p>}
+        {state.ref && <p className="muted">{t("احتفظ برقم الطلب في حال احتجت للتواصل معنا.")}</p>}
         {state.track && <InstallCard compact />}
         {state.track && p.vapidKey && <NotifyConsent vapidKey={p.vapidKey} delay={2200} token={state.track} />}
         <button
@@ -430,7 +416,7 @@ export function OrderForm(p: Props) {
             window.location.reload();
           }}
         >
-          طلب جديد
+          {t("طلب جديد")}
         </button>
       </div>
     );
@@ -439,14 +425,14 @@ export function OrderForm(p: Props) {
   if (!p.open) {
     return (
       <div className="order-closed" role="status">
-        <h3>الطلب عبر الموقع غير متاح حالياً</h3>
+        <h3>{t("الطلب عبر الموقع غير متاح حالياً")}</h3>
         <p>
           {p.supportPhone ? (
             <>
-              للطلب أو الاستفسار اتصل بنا على <a href={`tel:${p.supportPhone}`} dir="ltr">{p.supportPhone}</a>.
+              {t("للطلب أو الاستفسار اتصل بنا على")}{" "}<a href={`tel:${p.supportPhone}`} dir="ltr">{p.supportPhone}</a>.
             </>
           ) : (
-            "سيُفتح الطلب قريباً."
+            t("سيُفتح الطلب قريباً.")
           )}
         </p>
       </div>
@@ -456,7 +442,7 @@ export function OrderForm(p: Props) {
   const err = (k: keyof OrderInput) =>
     errors[k] ? (
       <p className="field-error" id={`err-${k}`}>
-        {errors[k]}
+        {t(errors[k]!)}
       </p>
     ) : null;
   const a11y = (k: keyof OrderInput) => ({
@@ -469,7 +455,7 @@ export function OrderForm(p: Props) {
       <input type="hidden" name="idempotencyKey" value={key} />
       <div className="hp" aria-hidden>
         <label>
-          اترك هذا الحقل فارغاً
+          {t("اترك هذا الحقل فارغاً")}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
@@ -477,9 +463,9 @@ export function OrderForm(p: Props) {
       {isCart && (
         <div className="field cart-in-form">
           <div className="cif-head">
-            <strong>سلتي · {ct.units} قطعة</strong>
+            <strong>{`${t("سلتي")} · ${pieces(ct.units)}`}</strong>
             <button type="button" className="cif-edit" onClick={openCart}>
-              تعديل السلة
+              {t("تعديل السلة")}
             </button>
           </div>
           <ul className="cif-lines">
@@ -487,7 +473,7 @@ export function OrderForm(p: Props) {
               <li key={`${e.k}:${e.c}`}>
                 <span className={`cif-pic${cp.cut ? "" : " is-photo"}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={e.k === "salad" && e.c === "beige" ? "/product/cut-beige-700.webp" : cp.img} alt="" />
+                  <img src={e.k === "salad" && e.c === "beige" ? "/product/beige-480.webp" : cp.img} alt="" />
                 </span>
                 <span className="cif-name">
                   {cp.name}
@@ -498,14 +484,14 @@ export function OrderForm(p: Props) {
             ))}
           </ul>
           <button type="button" className="cif-single" onClick={() => pickItem(firstOpen)}>
-            أو اطلب منتجاً واحداً فقط
+            {t("أو اطلب منتجاً واحداً فقط")}
           </button>
           <input type="hidden" name="cart" value={JSON.stringify(cartData.lines.map(({ e }) => ({ k: e.k, c: e.c, q: e.q })))} />
         </div>
       )}
       {!isCart && (p.rack || extras.length > 0) && (
         <fieldset className="field">
-          <legend>{pickerOpen ? "اختر المنتج" : "المنتج"}</legend>
+          <legend>{pickerOpen ? t("اختر المنتج") : t("المنتج")}</legend>
           {/* the chosen product only; «تغيير» shows them all (person 2026-12-17: easier checkout) */}
           <div className={`item-options${p.bundle ? " n3" : ""}${pickerOpen ? "" : " is-collapsed"}`} onChange={() => setPickerOpen(false)}>
             {order.map((k, i) => {
@@ -515,8 +501,8 @@ export function OrderForm(p: Props) {
                   <label key={k} className={`item-option${wide ? " item-wide" : ""}`}>
                     <input type="radio" name="item_pick" value="salad" checked={!single && !isBundle} disabled={!p.saladOpen} onChange={() => pickItem("salad")} />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/product/cut-black-700.webp" alt="" width={44} height={80} />
-                    <span>قطاعة السلطات Pro Max</span>
+                    <img src={p.cart?.products.salad?.img} alt="" width={64} height={64} className="item-photo" />
+                    <span>{p.cart?.products.salad?.name}</span>
                     <small className="item-price">
                       {!p.offers[0] && p.saladWas ? <s className="item-was">{p.saladWas}</s> : null}
                       {p.offers[0] ? money(p.offers[0].priceCents, p.currency) : money(p.unitCents, p.currency)}
@@ -528,11 +514,11 @@ export function OrderForm(p: Props) {
                   <label key={k} className={`item-option${wide ? " item-wide" : ""}`}>
                     <input type="radio" name="item_pick" value="rack" checked={isRack} disabled={!p.rack.orderable} onChange={() => pickItem("rack")} />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/product/rack/cut-open-700.webp" alt="" width={90} height={58} />
+                    <img src={p.cart?.products.rack?.img} alt="" width={64} height={64} className="item-photo" />
                     <span>{p.rack.name}</span>
                     <small className="item-price">
                       {p.rack.orderable && p.rack.was ? <s className="item-was">{p.rack.was}</s> : null}
-                      {p.rack.orderable ? `${money(p.rack.priceCents, p.currency)}${p.rack.includesDelivery ? " مع التوصيل" : ""}` : "السعر يُعلن قريباً"}
+                      {p.rack.orderable ? `${money(p.rack.priceCents, p.currency)}${p.rack.includesDelivery ? t(" مع التوصيل") : ""}` : t("السعر يُعلن قريباً")}
                     </small>
                   </label>
                 );
@@ -546,19 +532,19 @@ export function OrderForm(p: Props) {
                 {/* both products of the offer, side by side */}
                 <span className="bundle-pics" aria-hidden>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/product/rack/cut-open-700.webp" alt="" className="bp-rack" />
+                  <img src={p.cart?.products.rack?.img} alt="" className="item-photo" />
                   <span className="bp-plus">+</span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/product/cut-black-700.webp" alt="" className="bp-salad" />
+                  <img src={p.cart?.products.salad?.img} alt="" className="item-photo" />
                 </span>
                 <span>{p.bundle.title}</span>
-                <small className="item-price">{`${money(p.bundle.priceCents, p.currency)}${p.bundle.includesDelivery ? " مع التوصيل" : ""}`}</small>
+                <small className="item-price">{`${money(p.bundle.priceCents, p.currency)}${p.bundle.includesDelivery ? t(" مع التوصيل") : ""}`}</small>
               </label>
             )}
           </div>
           {!pickerOpen && (
             <button type="button" className="item-change" onClick={() => setPickerOpen(true)}>
-              تغيير المنتج
+              {t("تغيير المنتج")}
             </button>
           )}
         </fieldset>
@@ -570,7 +556,7 @@ export function OrderForm(p: Props) {
 
       {!single && !isBundle && p.offers.length > 0 && (
         <fieldset className="field" ref={packRef}>
-          <legend>{p.offers.length > 1 ? "اختر العرض" : "العرض"}</legend>
+          <legend>{p.offers.length > 1 ? t("اختر العرض") : t("العرض")}</legend>
           <div className="pack-options">
             {p.offers.map((o) => (
               <label key={o.id} className="pack-option">
@@ -580,7 +566,7 @@ export function OrderForm(p: Props) {
                 <span className="pack-name">
                   {o.title}
                   <small>
-                    {o.quantity === 1 ? "قطعة واحدة" : `${o.quantity} قطع`}{o.includesDelivery ? " · شامل التوصيل" : ""}
+                    {pieces(o.quantity)}{o.includesDelivery ? t(" · شامل التوصيل") : ""}
                   </small>
                 </span>
                 <span className="pack-price">{money(o.priceCents, p.currency)}</span>
@@ -593,9 +579,9 @@ export function OrderForm(p: Props) {
 
       {!single && (
       <fieldset className="field">
-        <legend>{offer ? "لون كل قطعة" : isBundle ? "لون قطاعة السلطات" : "اللون"}</legend>
+        <legend>{offer ? t("لون كل قطعة") : isBundle ? t("لون قطاعة السلطات") : t("اللون")}</legend>
         <div className={offer ? "unit-color" : undefined}>
-          {offer && <span className="unit-label">القطعة 1</span>}
+          {offer && <span className="unit-label">{t("القطعة 1")}</span>}
           <div className="color-options">
             {available.map((c) => (
               <label key={c.key} className={`color-option swatch-${c.key}`}>
@@ -619,7 +605,7 @@ export function OrderForm(p: Props) {
             const val = unitColors[n] ?? color;
             return (
               <div key={n} className="unit-color">
-                <span className="unit-label">القطعة {n}</span>
+                <span className="unit-label">{t("القطعة {0}", n)}</span>
                 <div className="color-options">
                   {available.map((c) => (
                     <label key={c.key} className={`color-option swatch-${c.key}`}>
@@ -652,9 +638,9 @@ export function OrderForm(p: Props) {
         <input type="hidden" name="quantity" value={offer ? offer.quantity : 1} />
       ) : (
         <div className="field">
-          <label htmlFor="quantity">الكمية</label>
+          <label htmlFor="quantity">{t("الكمية")}</label>
           <div className="qty">
-            <button type="button" aria-label="إنقاص الكمية" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1}>
+            <button type="button" aria-label={t("إنقاص الكمية")} onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1}>
               −
             </button>
             <input
@@ -670,7 +656,7 @@ export function OrderForm(p: Props) {
             />
             <button
               type="button"
-              aria-label="زيادة الكمية"
+              aria-label={t("زيادة الكمية")}
               onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
               disabled={qty >= maxQty}
             >
@@ -685,7 +671,7 @@ export function OrderForm(p: Props) {
         <input type="hidden" name="zone" value={p.zones[0].key} />
       ) : (
         <fieldset className="field">
-          <legend>منطقة التوصيل</legend>
+          <legend>{t("منطقة التوصيل")}</legend>
           <div className="zone-options">
             {p.zones.map((z) => (
               <label key={z.key} className="zone-option">
@@ -701,7 +687,7 @@ export function OrderForm(p: Props) {
                   {...a11y("zone")}
                 />
                 <span className="zone-name">{z.label}</span>
-                <span className="zone-fee">{deliveryIncluded ? (offer || isBundle ? "مشمول في العرض" : "مشمول في السعر") : z.feeCents ? `+ ${money(z.feeCents, p.currency)}` : "مشمول في السعر"}</span>
+                <span className="zone-fee">{deliveryIncluded ? (offer || isBundle ? t("مشمول في العرض") : t("مشمول في السعر")) : z.feeCents ? `+ ${money(z.feeCents, p.currency)}` : t("مشمول في السعر")}</span>
               </label>
             ))}
           </div>
@@ -710,16 +696,16 @@ export function OrderForm(p: Props) {
       )}
 
       <fieldset className="field contact-box">
-      <legend>معلومات التوصيل</legend>
+      <legend>{t("معلومات التوصيل")}</legend>
       <div className="field-row">
         <div className="field">
-          <label htmlFor="name">الاسم</label>
-          <input id="name" name="name" autoComplete="name" placeholder="الاسم الكامل" defaultValue={values.name} onBlur={onBlurValidate} maxLength={80} enterKeyHint="next" {...a11y("name")} />
+          <label htmlFor="name">{t("الاسم")}</label>
+          <input id="name" name="name" autoComplete="name" placeholder={t("الاسم الكامل")} defaultValue={values.name} onBlur={onBlurValidate} maxLength={80} enterKeyHint="next" {...a11y("name")} />
           {err("name")}
         </div>
 
         <div className="field">
-          <label htmlFor="phone">الهاتف</label>
+          <label htmlFor="phone">{t("الهاتف")}</label>
           <input
             id="phone"
             name="phone"
@@ -740,12 +726,12 @@ export function OrderForm(p: Props) {
 
       <div className="field-row">
         <div className="field">
-          <label htmlFor="area">المدينة / البلدة</label>
+          <label htmlFor="area">{t("المدينة / البلدة")}</label>
           <input
             id="area"
             name="area"
             autoComplete="address-level2"
-            placeholder="اسم مدينتك أو بلدتك"
+            placeholder={t("اسم مدينتك أو بلدتك")}
             defaultValue={values.area}
             onBlur={onBlurValidate}
             maxLength={80}
@@ -756,7 +742,7 @@ export function OrderForm(p: Props) {
         </div>
 
         <div className="field">
-          <label htmlFor="address">العنوان</label>
+          <label htmlFor="address">{t("العنوان")}</label>
           <input
             id="address"
             name="address"
@@ -764,7 +750,7 @@ export function OrderForm(p: Props) {
             defaultValue={values.address}
             onBlur={onBlurValidate}
             maxLength={300}
-            placeholder="الحي أو الشارع"
+            placeholder={t("الحي أو الشارع")}
             enterKeyHint="done"
             {...a11y("address")}
           />
@@ -776,38 +762,38 @@ export function OrderForm(p: Props) {
 
       <div className="summary" aria-live="polite">
         <div>
-          <span>{isCart ? `المنتجات (${ct.units} قطعة)` : extra ? `${extra.name} × ${qty}` : isBundle ? p.bundle!.title : offer ? offer.title : isRack ? `${p.rack!.name} × ${qty}` : `السعر × ${qty}`}</span>
+          <span>{isCart ? `${t("المنتجات")} (${pieces(ct.units)})` : extra ? `${extra.name} × ${qty}` : isBundle ? p.bundle!.title : offer ? offer.title : isRack ? `${p.rack!.name} × ${qty}` : t("السعر × {0}", qty)}</span>
           <span>{money(isCart ? ct.fullCents : subtotal, p.currency)}</span>
         </div>
         <div>
-          <span>التوصيل</span>
-          <span>{isCart ? (!zone ? "اختر المنطقة" : ct.extraDeliveryCents ? money(ct.extraDeliveryCents, p.currency) : ct.deliveryInPrice ? "مشمول في السعر" : "مجاني لهذا الطلب") : deliveryIncluded ? (offer || isBundle ? "مشمول في العرض" : "مشمول في السعر") : !zone ? "اختر المنطقة" : fee === 0 ? (zoneFeeCents === 0 ? "مشمول في السعر" : "مجاني لهذا الطلب") : money(fee, p.currency)}</span>
+          <span>{t("التوصيل")}</span>
+          <span>{isCart ? (!zone ? t("اختر المنطقة") : ct.extraDeliveryCents ? money(ct.extraDeliveryCents, p.currency) : ct.deliveryInPrice ? t("مشمول في السعر") : t("مجاني لهذا الطلب")) : deliveryIncluded ? (offer || isBundle ? t("مشمول في العرض") : t("مشمول في السعر")) : !zone ? t("اختر المنطقة") : fee === 0 ? (zoneFeeCents === 0 ? t("مشمول في السعر") : t("مجاني لهذا الطلب")) : money(fee, p.currency)}</span>
         </div>
         {isCart && ct.savedCents > 0 && (
           <div className="cs-save">
-            <span>توفير: توصيل واحد لكل الطلب</span>
+            <span>{t("توفير: توصيل واحد لكل الطلب")}</span>
             <span>−{money(ct.savedCents, p.currency)}</span>
           </div>
         )}
         <div className="summary-total">
-          <span>الإجمالي عند الاستلام</span>
+          <span>{t("الإجمالي عند الاستلام")}</span>
           <strong>{money(total, p.currency)}</strong>
         </div>
       </div>
 
       <p className="cod-note" id="cod-note">
-        <strong>الدفع نقداً عند الاستلام.</strong> لا تحتاج إلى بطاقة، ولن نطلب منك أي بيانات دفع.
+        <strong>{t("الدفع نقداً عند الاستلام.")}</strong>{" "}{t("لا تحتاج إلى بطاقة، ولن نطلب منك أي بيانات دفع.")}
       </p>
 
       {p.whatsappCheckout && (
         <p className="wa-reminder" role="note">
-          <WhatsAppIcon /> <span><strong>مهم:</strong> نحفظ طلبك أولاً، ثم نفتح واتساب. اضغط «إرسال» هناك لتأكيد الطلب.</span>
+          <WhatsAppIcon /> <span><strong>{t("مهم:")}</strong>{" "}{t("نحفظ طلبك أولاً، ثم نفتح واتساب. اضغط «إرسال» هناك لتأكيد الطلب.")}</span>
         </p>
       )}
 
       {state.status === "error" && (
         <p className="form-error" role="alert" ref={errorRef} tabIndex={-1}>
-          {state.message}
+          {t(state.message)}
         </p>
       )}
 
@@ -821,11 +807,11 @@ export function OrderForm(p: Props) {
         {p.whatsappCheckout && !pending && <WhatsAppIcon />}
         {pending
           ? p.whatsappCheckout
-            ? "جارٍ فتح واتساب…"
-            : "جارٍ إرسال الطلب…"
+            ? t("جارٍ فتح واتساب…")
+            : t("جارٍ إرسال الطلب…")
           : p.whatsappCheckout
-            ? `احفظ الطلب وافتح واتساب — ${money(total, p.currency)}`
-            : `تأكيد الطلب — ${money(total, p.currency)}`}
+            ? t("احفظ الطلب وافتح واتساب — {0}", money(total, p.currency))
+            : t("تأكيد الطلب — {0}", money(total, p.currency))}
       </button>
     </form>
   );

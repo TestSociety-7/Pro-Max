@@ -8,7 +8,7 @@ import { cartTotals } from "@/lib/cart";
 import { ADDED, OPEN_CART, addToCart, openCart, removeLine, setLine, useCart } from "./cart";
 import { chooseItem } from "./shop";
 import { openCheckout } from "./checkout";
-import { useSelectedColor } from "./client";
+import { t, locale, pieces } from "./lang";
 
 export type CartProduct = {
   name: string;
@@ -30,9 +30,9 @@ export type CartInfo = {
   freeFromCents: number;
 };
 
-export function money(cents: number, currency: string) {
+function money(cents: number, currency: string) {
   try {
-    return new Intl.NumberFormat("ar", { style: "currency", currency, maximumFractionDigits: cents % 100 ? 2 : 0, numberingSystem: "latn" } as Intl.NumberFormatOptions).format(cents / 100);
+    return new Intl.NumberFormat(locale(), { style: "currency", currency, maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
   } catch {
     return `${(cents / 100).toFixed(0)} ${currency}`;
   }
@@ -84,7 +84,7 @@ export function CartCount({ className = "" }: { className?: string }) {
 /** Cart button for the top bar. */
 export function TopCart() {
   return (
-    <button type="button" className="top-cart" data-cart-target onClick={openCart} aria-label="سلتي">
+    <button type="button" className="top-cart" data-cart-target onClick={openCart} aria-label={t("سلتي")}>
       <CartIcon />
       <CartCount />
     </button>
@@ -92,7 +92,7 @@ export function TopCart() {
 }
 
 /** «أضف للسلة» for a product page or a card. */
-export function AddToCart({ k, color = "", max = 10, label = "أضف للسلة", className = "btn btn-ghost btn-large add-cart" }: { k: string; color?: string; max?: number; label?: string; className?: string; img?: string }) {
+export function AddToCart({ k, color = "", max = 10, label = t("أضف للسلة"), className = "btn btn-ghost btn-large add-cart" }: { k: string; color?: string; max?: number; label?: string; className?: string; img?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -100,8 +100,8 @@ export function AddToCart({ k, color = "", max = 10, label = "أضف للسلة"
       className={`${className}${done ? " is-done" : ""}`}
       onClick={(e) => {
         // the salad maker's page passes its chosen colour through data-color
-        // on a product page the product itself lifts off the 3D stage and flies to the cart
-        const stage = e.currentTarget.closest(".px")?.querySelector(".px-stage");
+        // on a product page the product itself lifts off the photo and flies to the cart
+        const stage = e.currentTarget.closest(".pd")?.querySelector(".pd-stage");
         const sr = stage?.getBoundingClientRect();
         const from = sr && sr.bottom > 80 ? new DOMRect(sr.left + sr.width * 0.3, Math.max(70, sr.top + sr.height * 0.3), sr.width * 0.4, sr.height * 0.4) : e.currentTarget.getBoundingClientRect();
         addToCart(k, color, 1, max, from);
@@ -110,7 +110,7 @@ export function AddToCart({ k, color = "", max = 10, label = "أضف للسلة"
       }}
     >
       <CartIcon size={20} />
-      {done ? "تمت الإضافة ✓" : label}
+      {done ? t("تمت الإضافة ✓") : label}
     </button>
   );
 }
@@ -174,11 +174,11 @@ export function CartLayer({ info }: { info: CartInfo }) {
             <img src={toast.img} alt="" />
           </span>
           <span className="ct-text">
-            <small>تمت الإضافة إلى السلة</small>
+            <small>{t("تمت الإضافة إلى السلة")}</small>
             <strong>{toast.name}</strong>
           </span>
           <button type="button" onClick={() => { setToast(null); setOpen(true); }}>
-            عرض السلة
+            {t("عرض السلة")}
           </button>
         </div>
       )}
@@ -189,9 +189,9 @@ export function CartLayer({ info }: { info: CartInfo }) {
             <span className="cs-grip" aria-hidden />
             <header className="cs-head">
               <h2 id="cart-title">
-                سلتي {totals.units > 0 && <span className="cs-units">{totals.units} قطعة</span>}
+                {t("سلتي")}{" "}{totals.units > 0 && <span className="cs-units">{pieces(totals.units)}</span>}
               </h2>
-              <button type="button" className="cs-close" onClick={() => setOpen(false)} aria-label="إغلاق">
+              <button type="button" className="cs-close" onClick={() => setOpen(false)} aria-label={t("إغلاق")}>
                 ×
               </button>
             </header>
@@ -201,10 +201,10 @@ export function CartLayer({ info }: { info: CartInfo }) {
                 <span className="cs-empty-ic" aria-hidden>
                   <CartIcon size={46} />
                 </span>
-                <h3>سلتك فارغة</h3>
-                <p>أضف المنتجات التي تعجبك، واطلبها كلها مرة واحدة بتوصيل واحد.</p>
+                <h3>{t("سلتك فارغة")}</h3>
+                <p>{t("أضف المنتجات التي تعجبك، واطلبها كلها مرة واحدة بتوصيل واحد.")}</p>
                 <button type="button" className="btn btn-primary" onClick={shop}>
-                  تسوّق الآن
+                  {t("تسوّق الآن")}
                 </button>
               </div>
             ) : (
@@ -213,12 +213,12 @@ export function CartLayer({ info }: { info: CartInfo }) {
                   {lines.map(({ e, i, p }) => (
                     <li key={`${e.k}:${e.c}`} className="cs-line">
                       <span className={`cs-pic${p.cut ? "" : " is-photo"}`}>
-                        <img src={e.k === "salad" && e.c === "beige" ? "/product/cut-beige-700.webp" : p.img} alt="" />
+                        <img src={e.k === "salad" && e.c === "beige" ? "/product/beige-480.webp" : p.img} alt="" />
                       </span>
                       <div className="cs-info">
                         <strong>{p.name}</strong>
                         {p.colors.length > 1 && (
-                          <div className="cs-colors" role="radiogroup" aria-label="اللون">
+                          <div className="cs-colors" role="radiogroup" aria-label={t("اللون")}>
                             {p.colors.map((c) => (
                               <button key={c.key} type="button" role="radio" aria-checked={e.c === c.key} className={`cs-color swatch-${c.key}`} onClick={() => setLine(i, { c: c.key })}>
                                 <span className="dot" aria-hidden />
@@ -229,18 +229,18 @@ export function CartLayer({ info }: { info: CartInfo }) {
                         )}
                         <div className="cs-row">
                           <div className="cs-qty">
-                            <button type="button" onClick={() => (e.q > 1 ? setLine(i, { q: e.q - 1 }) : removeLine(i))} aria-label="أقل">
+                            <button type="button" onClick={() => (e.q > 1 ? setLine(i, { q: e.q - 1 }) : removeLine(i))} aria-label={t("أقل")}>
                               −
                             </button>
                             <span aria-live="polite">{e.q}</span>
-                            <button type="button" onClick={() => setLine(i, { q: Math.min(p.max, e.q + 1) })} disabled={e.q >= p.max} aria-label="أكثر">
+                            <button type="button" onClick={() => setLine(i, { q: Math.min(p.max, e.q + 1) })} disabled={e.q >= p.max} aria-label={t("أكثر")}>
                               +
                             </button>
                           </div>
                           <span className="cs-price">{money(p.priceCents * e.q, info.currency)}</span>
                         </div>
                       </div>
-                      <button type="button" className="cs-remove" onClick={() => removeLine(i)} aria-label={`حذف ${p.name}`}>
+                      <button type="button" className="cs-remove" onClick={() => removeLine(i)} aria-label={t("حذف {0}", p.name)}>
                         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
                           <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
                         </svg>
@@ -250,31 +250,30 @@ export function CartLayer({ info }: { info: CartInfo }) {
                 </ul>
                 <div className="cs-sum">
                   <div>
-                    <span>المنتجات</span>
+                    <span>{t("المنتجات")}</span>
                     <span>{money(totals.fullCents, info.currency)}</span>
                   </div>
                   {totals.savedCents > 0 && (
                     <div className="cs-save">
-                      <span>توفير: توصيل واحد لكل الطلب</span>
+                      <span>{t("توفير: توصيل واحد لكل الطلب")}</span>
                       <span>−{money(totals.savedCents, info.currency)}</span>
                     </div>
                   )}
                   <div>
-                    <span>التوصيل</span>
-                    <span>{totals.extraDeliveryCents ? money(totals.extraDeliveryCents, info.currency) : totals.deliveryInPrice ? "مشمول في السعر" : "مجاني"}</span>
+                    <span>{t("التوصيل")}</span>
+                    <span>{totals.extraDeliveryCents ? money(totals.extraDeliveryCents, info.currency) : totals.deliveryInPrice ? t("مشمول في السعر") : t("مجاني")}</span>
                   </div>
                   <div className="cs-total">
-                    <span>الإجمالي عند الاستلام</span>
+                    <span>{t("الإجمالي عند الاستلام")}</span>
                     <strong>{money(totals.totalCents, info.currency)}</strong>
                   </div>
-                  <small>السعر شامل التوصيل. تختار منطقتك في الخطوة التالية.</small>
+                  <small>{t("السعر شامل التوصيل. تختار منطقتك في الخطوة التالية.")}</small>
                 </div>
                 <div className="cs-actions">
-                  <button type="button" className="btn btn-primary btn-block cs-go" onClick={checkout}>
-                    إتمام الطلب · {money(totals.totalCents, info.currency)}
+                  <button type="button" className="btn btn-primary btn-block cs-go" onClick={checkout}>{t("إتمام الطلب · {0}", money(totals.totalCents, info.currency))}
                   </button>
                   <button type="button" className="btn btn-ghost btn-block" onClick={shop}>
-                    متابعة التسوق
+                    {t("متابعة التسوق")}
                   </button>
                 </div>
               </>
@@ -374,10 +373,4 @@ function fly(src: string, from: { x: number; y: number }) {
       navigator.vibrate?.(18);
     } catch {}
   };
-}
-
-/** «أضف للسلة» on the salad maker's page: adds the colour chosen on the page. */
-export function SaladAddToCart({ first, max, img }: { first: string; max: number; img: string }) {
-  const [color] = useSelectedColor(first);
-  return <AddToCart k="salad" color={color} max={max} img={img} />;
 }

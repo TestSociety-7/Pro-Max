@@ -1,11 +1,12 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/shoptime";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 
 function greeting() {
-  const h = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Jerusalem", hour: "numeric", hour12: false }));
+  const h = Number(new Date().toLocaleString("en-US", { timeZone: SHOP_TZ, hour: "numeric", hour12: false }));
   if (h >= 5 && h < 12) return "صباح الخير";
   if (h >= 12 && h < 18) return "مساء الخير";
   return "مساء النور";

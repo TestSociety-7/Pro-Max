@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/request";
 import { leavePresence, touchPresence } from "@/lib/db";
 import { activeSiteMessage } from "@/lib/ops";
 
@@ -8,10 +9,7 @@ const PATHS = new Set(["home", "order"]);
 
 /** Store visitors ping this every ~25s so the admin can see who is on the site right now. */
 export async function POST(req: Request) {
-  // same-origin only
-  const origin = req.headers.get("origin");
-  const host = req.headers.get("host");
-  if (origin && host && new URL(origin).host !== host) return new Response(null, { status: 403 });
+  if (!sameOrigin(req)) return new Response(null, { status: 403 });
 
   let body: { id?: unknown; path?: unknown; bye?: unknown };
   try {

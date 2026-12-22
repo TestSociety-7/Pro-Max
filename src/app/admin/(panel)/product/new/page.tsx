@@ -1,7 +1,7 @@
 import { requirePerm } from "@/lib/auth";
-import { newCustomProduct } from "@/lib/content";
 import { getShelf } from "@/lib/db";
-import { ProductEditor } from "../../../ProductEditor";
+import { newCustomProduct } from "@/lib/content";
+import { ProductForm } from "../../../ProductForm";
 import { ProductSwitch } from "../ProductSwitch";
 
 export default async function NewProductPage() {
@@ -13,8 +13,7 @@ export default async function NewProductPage() {
         <div><p className="eyebrow">المحتوى</p><h1>إضافة منتج</h1></div>
       </div>
       <ProductSwitch current="new" />
-      <p className="lead">صورة واسم وسعر تكفي. الخلفية والتصميم تلقائياً مثل باقي المنتجات.</p>
-      <ProductEditor p={newCustomProduct()} shelf={shelf} />
+      <ProductForm p={newCustomProduct()} shelf={shelf} />
     </>
   );
 }

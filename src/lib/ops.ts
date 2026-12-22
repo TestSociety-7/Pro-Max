@@ -1,3 +1,4 @@
+import { SHOP_TZ } from "@/lib/shoptime";
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { db, getOrder, makeShortCode, type Order } from "./db";
@@ -440,10 +441,6 @@ export async function listCustomerSubSources(): Promise<{ fromOrders: number; fr
   return { fromOrders: orders.size, fromAsk: ask, total: orders.size + ask };
 }
 
-export async function countCustomerDevices(): Promise<number> {
-  return (await listAllCustomerSubs()).length;
-}
-
 /** A phone said «نعم» on entering the store: keep its subscription for broadcasts. */
 export async function saveVisitorSub(endpoint: string, data: string) {
   await (await db()).query("INSERT INTO visitor_push (endpoint, data, created_at) VALUES (?, ?, ?) ON CONFLICT (endpoint) DO UPDATE SET data = excluded.data", [endpoint, data, nowIso()]);
@@ -466,7 +463,7 @@ export async function notifAnswerStats(): Promise<NotifAnswerStats> {
   const rows = await c.query("SELECT answer, COUNT(*) AS n FROM notif_answers GROUP BY answer");
   const by = (k: string) => Number(rows.find((r) => r.answer === k)?.n ?? 0);
   // today in Israel time
-  const day = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: SHOP_TZ });
   const since = new Date(new Date(`${day}T00:00:00Z`).getTime() - 3 * 3600_000).toISOString();
   const t = await c.query("SELECT answer, COUNT(*) AS n FROM notif_answers WHERE updated_at >= ? GROUP BY answer", [since]);
   const tb = (k: string) => Number(t.find((r) => r.answer === k)?.n ?? 0);
@@ -511,7 +508,7 @@ export async function deletePushStats(tags: string[] | "all") {
 }
 
 /** How the message behaves on a customer's screen (person 2026-12-18). */
-export type SiteMessageLook = { showSecs: number; maxViews: number; delaySecs: number; place: "top" | "bottom" };
+type SiteMessageLook = { showSecs: number; maxViews: number; delaySecs: number; place: "top" | "bottom" };
 export type SiteMessage = { id: string; title: string; body: string; url: string } & SiteMessageLook;
 export type SiteMessageStat = SiteMessage & { createdAt: string; untilAt: string; online: number; shown: number; opened: number };
 
@@ -688,7 +685,7 @@ export async function deliveredSince(sinceIso: string): Promise<{ orders: number
 
 /* --------------------------- short tracking link ------------------------ */
 
-export const SHORT_CODE_RE = /^[A-HJ-NP-Z2-9]{9}$/;
+const SHORT_CODE_RE = /^[A-HJ-NP-Z2-9]{9}$/;
 
 /** The order's short link code; old orders get one (and a tracking token) when first needed. */
 export async function ensureShortLink(o: Order): Promise<string> {

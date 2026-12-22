@@ -1,3 +1,5 @@
+import { pushSub } from "@/lib/request";
+import { getI18n } from "@/lib/i18n/server";
 import { ipKey } from "@/lib/ip";
 import { deleteCustomerSub, orderByToken, rateLimited, saveCustomerSub } from "@/lib/ops";
 
@@ -22,12 +24,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (await rateLimited(`push:${ipKey(req.headers)}`, 300, 60 * 60_000).catch(() => false)) return bad(429);
   const o = await orderByToken(token).catch(() => null);
   if (!o) return bad(404);
-  const body = await readJson(req);
-  const ep = body?.endpoint;
-  const keys = body?.keys as { p256dh?: unknown; auth?: unknown } | undefined;
-  if (typeof ep !== "string" || !/^https:\/\//.test(ep) || ep.length > 1000) return bad();
-  if (typeof keys?.p256dh !== "string" || typeof keys?.auth !== "string" || keys.p256dh.length > 200 || keys.auth.length > 100) return bad();
-  const ok = await saveCustomerSub(o.id, ep, JSON.stringify({ endpoint: ep, keys: { p256dh: keys.p256dh, auth: keys.auth } }));
+  const sub = pushSub(await readJson(req));
+  if (!sub) return bad();
+  const ok = await saveCustomerSub(o.id, sub.endpoint, JSON.stringify({ ...sub, lang: (await getI18n()).lang }));
   return ok ? Response.json({ ok: true }) : bad(409);
 }
 

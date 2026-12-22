@@ -45,6 +45,9 @@ export default async function RackPage() {
             <Field name="badge" label="شارة فوق السعر" hint="مثال: عرض لفترة محدودة. اتركه فارغاً لإخفائها.">
               <input {...f("badge")} defaultValue={r.badge} dir="auto" />
             </Field>
+            <Field name="warranty" label="الكفالة" hint="المدة فقط، مثال: سنة. تظهر «كفالة سنة» تحت السعر. اتركه فارغاً لإخفائها.">
+              <input {...f("warranty")} defaultValue={r.warranty} dir="auto" />
+            </Field>
             <Field name="maxPerOrder" label="أقصى كمية في الطلب">
               <input {...f("maxPerOrder")} inputMode="numeric" defaultValue={r.maxPerOrder} />
             </Field>
@@ -75,11 +78,11 @@ export default async function RackPage() {
           <ShelfFields shelf={shelf} k="rack" />
         </fieldset>
 
+        <input type="hidden" name="headline" value={r.headline} />
+        <input type="hidden" name="featuresTitle" value={r.featuresTitle} />
+        <input type="hidden" name="outro" value={r.outro} />
         <fieldset className="card">
           <legend>النص في صفحة المتجر</legend>
-          <input type="hidden" name="headline" value={r.headline} />
-          <input type="hidden" name="featuresTitle" value={r.featuresTitle} />
-          <input type="hidden" name="outro" value={r.outro} />
           <Field name="intro" label="الفقرة">
             <textarea {...f("intro")} rows={3} defaultValue={r.intro} dir="auto" />
           </Field>
