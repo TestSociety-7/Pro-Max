@@ -1,4 +1,3 @@
-import { keepFromIso } from "@/app/admin/fmt";
 // Account roles and permissions. Safe to import from client components (no secrets here).
 // The server decides everything; the client only uses this to hide buttons.
 
@@ -113,9 +112,9 @@ export function seesSales(role: Role): boolean {
   return role === "developer";
 }
 
-/** Every night at 00:00 Israel time the previous days' orders disappear from the panel for every
- *  account except the developer (person 2026-12-09). They are NOT deleted. Returns the ISO time
- *  orders must be created after (start of today, shop time), or null when the account sees everything. */
+/** An order leaves the panel 48 hours after it was placed, for every account except the developer
+ *  (person 2026-12-22; before that: every night at 00:00). It is NOT deleted. Returns the ISO time
+ *  orders must be created after, or null when the account sees everything. */
 export function ordersVisibleSince(role: Role, now = new Date()): string | null {
-  return role === "developer" ? null : keepFromIso(1, now);
+  return role === "developer" ? null : new Date(now.getTime() - 48 * 3600_000).toISOString();
 }
