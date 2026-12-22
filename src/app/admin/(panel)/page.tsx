@@ -327,7 +327,7 @@ export default async function OrdersPage({
             canCall={can(me, "customers.call")}
             canMark
             canSend={can(me, "customers.whatsapp")}
-            contact={me.role === "employee" ? { call: can(me, "customers.call"), whatsapp: can(me, "customers.whatsapp") } : undefined}
+            showPhone={me.role === "employee"}
             team={team}
             rows={orders.map((o) => ({
               id: o.id,

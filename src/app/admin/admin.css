@@ -2660,17 +2660,6 @@ img, video, svg, canvas { max-width: 100%; }
   .order-list li.swipe-row:has(.wam[data-leaving]) { animation-duration: 0.01s; animation-delay: 0s; }
 }
 
-/* employee: call and WhatsApp as two big buttons under each order (person 2026-12-22) */
-.swipe-row.has-contact .order-row { padding-inline-end: 16px; border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
-.swipe-row.has-contact:has(.o-copy) .order-row { padding-inline-end: 64px; }
-.swipe-row.has-contact .o-copy { inset-inline-end: 12px; }
-.o-contact { display: flex; gap: 8px; padding: 2px 12px 12px; border-inline: 1px solid var(--line); background: #111013; }
-.oc-btn { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 8px; border-radius: 13px; font-size: 0.92rem; font-weight: 700; text-decoration: none; white-space: nowrap; transition: transform 0.2s var(--ease); -webkit-tap-highlight-color: transparent; }
-.oc-btn:active { transform: scale(0.96); }
-.oc-btn svg { width: 19px; height: 19px; }
-.oc-call { color: #1a0c04; background: linear-gradient(180deg, var(--accent-2), var(--accent)); }
-.oc-wa { color: #8ff0bf; border: 1px solid rgba(62, 207, 142, 0.4); background: rgba(62, 207, 142, 0.12); }
-
 /* ---------------- calmer, denser panel (person 2026-12-22 «حسّن الستايل») ----------------
    One flat warm surface for every card, orange only for what you press or what needs you,
    and order cards where each piece of information has its own place on a phone. */
@@ -2679,7 +2668,7 @@ body.admin { background: radial-gradient(70% 320px at 85% -80px, rgba(242, 103, 
 
 .card, .soft-card, .account-card, .dev-tools, .more-tile, .live-visitors, .stat,
 .swipe-row .order-row { background: var(--surface); box-shadow: none; }
-.wam, .o-contact { background: var(--surface); }
+.wam, .o-actions { background: var(--surface); }
 .wam[data-mark="yes"] { background: linear-gradient(rgba(62, 207, 142, 0.08), rgba(62, 207, 142, 0.08)), var(--surface); }
 .wam[data-mark="no"] { background: linear-gradient(rgba(255, 107, 94, 0.08), rgba(255, 107, 94, 0.08)), var(--surface); }
 .a-btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
@@ -2722,22 +2711,16 @@ body.admin { background: radial-gradient(70% 320px at 85% -80px, rgba(242, 103, 
   .chips { margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
 
   /* order card: who and how much, then number, time and place, then what and its status */
-  .swipe-row .order-row,
-  .swipe-row.has-contact .order-row,
-  .swipe-row.has-contact:has(.o-copy) .order-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "main main total" "badge item item"; gap: 10px 10px; padding: 14px; }
+  .swipe-row .order-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "main main total" "badge item item"; gap: 10px 10px; padding: 14px; }
   .order-row .o-main { grid-area: main; align-items: flex-start; }
   .order-row .o-total { grid-area: total; font-size: 1.05rem; white-space: nowrap; }
   .order-row .badge { grid-area: badge; justify-self: start; align-self: center; }
   .order-row .o-item { grid-area: item; align-self: center; min-width: 0; min-height: 44px; display: flex; align-items: center; color: var(--text); text-align: start; padding-inline-end: 0; }
-  .swipe-card:has(> .o-copy) .o-item, .swipe-card:has(> .o-call) .o-item { padding-inline-end: 52px; }
-  .swipe-card:has(> .o-copy):has(> .o-call) .o-item { padding-inline-end: 104px; }
   .order-row .o-name { font-size: 1.02rem; line-height: 1.45; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .order-row .o-meta { font-size: 0.82rem; line-height: 1.65; }
   .order-row .o-ref { display: block; width: fit-content; }
   .o-dot { display: none; }
   .chips .wa-filter { min-height: 44px; }
-  .o-copy, .o-call { top: auto; bottom: 14px; width: 44px; height: 44px; transform: none; }
-  .o-copy:active, .o-call:active { transform: scale(0.92); }
 }
 
 /* audit log: choose the account, then everything / actions / opens and presses (person 2026-12-22) */
@@ -2766,12 +2749,48 @@ body.admin { background: radial-gradient(70% 320px at 85% -80px, rgba(242, 103, 
   html:has(.panel:not(.panel-solo)) body.admin { height: var(--app-h, 100vh); }
 }
 
-/* «إرسال التفاصيل للزبون»: the ready WhatsApp message (person 2026-12-22) */
-.o-contact { flex-wrap: wrap; }
-.oc-send { flex: 1 0 100%; color: #04140b; background: #3ecf8e; }
-.a-btn-send { color: #04140b; background: #3ecf8e; border-color: #3ecf8e; }
-.a-btn-send svg { width: 19px; height: 19px; }
-.swipe-row.has-send .order-row { border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
-@media (max-width: 699.98px) { .quick-actions .a-btn-send { flex: 1 0 100%; order: 9; } }
-@media (max-width: 380px) { .oc-call { font-size: 0.82rem; gap: 6px; } .oc-call svg { width: 16px; height: 16px; } }
-@media (min-width: 700px) { .oc-send { flex: 0 0 auto; padding: 0 22px; } }
+/* order card: one row of actions under the details, one line for the WhatsApp question (person 2026-12-22) */
+.swipe-row.has-actions .order-row { border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; padding-inline-end: 16px; }
+.swipe-row.has-actions .order-row:hover { transform: none; box-shadow: none; }
+.o-actions { display: flex; gap: 8px; padding: 0 12px 12px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+.has-wam .o-actions { border-bottom: 0; border-radius: 0; }
+.oa-send, .a-btn-send { color: #04140b; background: #3ecf8e; border-color: #3ecf8e; }
+.oa-send { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 8px; border-radius: 14px; font-size: 0.92rem; font-weight: 700; text-decoration: none; white-space: nowrap; transition: transform 0.2s var(--ease); -webkit-tap-highlight-color: transparent; }
+.oa-send svg, .a-btn-send svg { flex: none; width: 23px; height: 23px; }
+.sd-text { display: grid; line-height: 1.35; text-align: start; }
+.sd-text small { font-size: 0.74rem; font-weight: 600; opacity: 0.78; }
+.oa-icon:only-child { flex: 1; width: auto; height: 48px; grid-auto-flow: column; justify-content: center; align-items: center; gap: 8px; font-size: 0.9rem; }
+.oa-icon, .o-actions .o-copy { position: static; flex: none; display: grid; align-content: center; justify-items: center; gap: 3px; width: 62px; height: 56px; padding: 0; border-radius: 14px; border: 1px solid var(--line-2); background: var(--glass-2); color: var(--text); font: inherit; font-size: 0.74rem; font-weight: 700; line-height: 1.2; text-decoration: none; transform: none; transition: transform 0.2s var(--ease); -webkit-tap-highlight-color: transparent; }
+.oa-icon svg, .o-actions .o-copy svg { width: 19px; height: 19px; }
+.oa-call { color: var(--accent-2); }
+.o-actions .o-copy.is-done { color: var(--ok); }
+.oa-send:active, .oa-icon:active, .o-actions .o-copy:active { transform: scale(0.95); }
+.o-item bdi { margin-inline-start: 6px; font-variant-numeric: tabular-nums; }
+@media (max-width: 374.98px) { .oa-send svg { display: none; } .oa-icon, .o-actions .o-copy { width: 52px; } .o-actions { gap: 6px; } }
+@media (max-width: 899px) {
+  .swipe-row .order-row { padding-bottom: 12px; }
+  .order-row .o-item { min-height: 0; }
+  .wam { padding: 8px 12px; }
+}
+@media (min-width: 375px) and (max-width: 420px) {
+  .wam { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
+  .wam-q { grid-column: auto; font-size: 0.78rem; padding-inline-start: 0; white-space: nowrap; }
+  .wam-btn { gap: 5px; padding: 0 9px; font-size: 0.82rem; }
+}
+@media (min-width: 900px) {
+  /* a wide screen has room for the actions and the question on one line */
+  .swipe-row.has-actions.has-wam { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .has-actions.has-wam .swipe-card { grid-column: 1 / -1; }
+  .has-actions.has-wam .o-actions { align-items: center; padding: 10px 16px; border: 1px solid var(--line); border-top: 1px dashed var(--line-2); border-inline-end: 0; border-radius: 0; border-end-start-radius: var(--radius); }
+  .has-actions.has-wam .wam { border-inline-start: 0; border-end-start-radius: 0; }
+  .has-actions .wam-q { justify-self: end; }
+  .oa-send { flex: 0 0 auto; padding: 0 20px; }
+  .oa-icon:only-child { flex: 0 0 auto; padding: 0 20px; }
+}
+/* inside the order: the main action first, the rest share the next line */
+.quick-actions .a-btn-call { color: var(--accent-2); }
+@media (max-width: 699.98px) {
+  .quick-actions { gap: 8px; }
+  .quick-actions .a-btn { min-width: 0; padding-inline: 8px; font-size: 0.88rem; white-space: nowrap; }
+  .quick-actions .a-btn-send { flex: 1 0 100%; min-height: 52px; font-size: 0.98rem; }
+}

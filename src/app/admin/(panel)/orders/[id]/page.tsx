@@ -16,7 +16,6 @@ import { ContactLink, SendDetails } from "../../../ContactLink";
 import { WaMarkBar } from "../../../WaMarkBar";
 import { WaNotice } from "../../../WaTeams";
 import { IcArrow, IcPhone } from "../../../icons";
-import { whatsappDigits } from "@/lib/validation";
 import { fmtDate } from "../../../fmt";
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -47,7 +46,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const m = (c: number) => formatMoney(c, o.currency);
   // bundles are saved as "product · offer title"
   const isOffer = o.productName.includes(" · ");
-  const wa = whatsappDigits(o.phone);
   const step = flowStep(o.status);
   const side = o.status === "delayed" || o.status === "failed";
   const reminder = `تذكير: طلبك رقم ${o.ref} قيد المتابعة لدينا، وسنتواصل معك قريباً.`;
@@ -77,19 +75,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       )}
 
       <div className="quick-actions">
+        {can(me, "customers.whatsapp") && <SendDetails order={{ id: o.id, ref: o.ref, name: o.customerName, phone: o.phone, waText }} className="a-btn a-btn-send" />}
         {can(me, "customers.call") && (
-          <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="a-btn a-btn-primary">
+          <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="a-btn a-btn-call">
             <IcPhone /> اتصال
           </ContactLink>
         )}
-        {can(me, "customers.whatsapp") && wa && (
-          <ContactLink orderId={o.id} href={`https://wa.me/${wa}`} external className="a-btn a-btn-wa">
-            واتساب
-          </ContactLink>
-        )}
-        {can(me, "customers.whatsapp") && <SendDetails order={{ id: o.id, ref: o.ref, name: o.customerName, phone: o.phone, waText }} className="a-btn a-btn-send" />}
         {can(me, "orders.copy") && <CopyOrder text={waText} />}
-        {short && <CopyOrder text={`/t/${short}`} absolute label="نسخ رابط التتبّع" />}
+        {short && <CopyOrder text={`/t/${short}`} absolute label="رابط التتبّع" />}
       </div>
 
       <div className="wam-page">

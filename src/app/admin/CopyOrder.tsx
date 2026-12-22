@@ -45,7 +45,7 @@ export function CopyOrder({ text: raw, compact = false, label = "نسخ الطل
   if (compact) {
     return (
       <button type="button" className={`o-copy${done ? " is-done" : ""}`} onClick={onClick} aria-label={done ? "تم النسخ" : label} title={label}>
-        {done ? <IcCheck /> : <IcCopy />}
+        {done ? <IcCheck /> : <IcCopy />} <span>{done ? "تم" : "نسخ"}</span>
       </button>
     );
   }

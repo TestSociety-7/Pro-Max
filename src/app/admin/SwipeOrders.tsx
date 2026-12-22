@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { IcPhone, IcWhatsApp } from "./icons";
+import { IcPhone } from "./icons";
 import { ContactLink, SendDetails } from "./ContactLink";
-import { whatsappDigits } from "@/lib/validation";
 import { CopyOrder } from "./CopyOrder";
 
 import { OrderThumb } from "./OrderThumb";
@@ -34,11 +33,11 @@ export type OrderRow = {
 };
 
 /** Order cards (read-only list; orders can't be deleted from the admin). */
-export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, canSend = false, contact, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; /** «إرسال التفاصيل للزبون» under each order */ canSend?: boolean; /** big call / WhatsApp buttons under each order (employee account) */ contact?: { call: boolean; whatsapp: boolean }; team?: "yes" | "no"; hrefBase?: string }) {
+export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, canSend = false, showPhone = false, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; /** «إرسال التفاصيل للزبون» under each order */ canSend?: boolean; /** the customer's number written on the card (employee account) */ showPhone?: boolean; team?: "yes" | "no"; hrefBase?: string }) {
   return (
     <ul className="order-list">
       {rows.map((o, i) => (
-        <li key={o.id} className={`swipe-row${canMark ? " has-wam" : ""}${contact ? " has-contact" : canSend ? " has-send" : ""}`} style={{ ["--i" as string]: Math.min(i, 12) }}>
+        <li key={o.id} className={`swipe-row${canMark ? " has-wam" : ""}${canSend || canCall || canCopy ? " has-actions" : ""}`} style={{ ["--i" as string]: Math.min(i, 12) }}>
           <div className="swipe-card">
             <Link href={`${hrefBase}/${o.id}`} className="order-row" draggable={false}>
               <span className={`o-main${o.pics ? " has-pic" : ""}`}>
@@ -62,31 +61,26 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = fa
               </span>
               <span className="o-item" dir="auto">
                 {o.item}
+                {showPhone && (
+                  <>
+                    {" "}
+                    · <bdi dir="ltr">{o.phone}</bdi>
+                  </>
+                )}
               </span>
               <span className="o-total">{o.total}</span>
               <span className={`badge badge-${o.status}`}>{o.statusLabel}</span>
             </Link>
-            {canCopy && <CopyOrder text={o.waText} compact />}
-            {canCall && !contact && (
-              <a href={`tel:${o.phone}`} className="o-call" aria-label={`اتصل بـ ${o.name}`}>
-                <IcPhone />
-              </a>
-            )}
           </div>
-          {(canSend || contact?.call || contact?.whatsapp) && (
-            <div className="o-contact">
-              {contact?.call && (
-                <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="oc-btn oc-call">
-                  <IcPhone /> <span className="sr-only">اتصال بـ {o.name}</span>
-                  <bdi dir="ltr">{o.phone}</bdi>
+          {(canSend || canCall || canCopy) && (
+            <div className="o-actions">
+              {canSend && <SendDetails order={o} className="oa-send" />}
+              {canCall && (
+                <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="oa-icon oa-call" label={`اتصل بـ ${o.name}`}>
+                  <IcPhone /> <span>اتصال</span>
                 </ContactLink>
               )}
-              {contact?.whatsapp && (
-                <ContactLink orderId={o.id} href={`https://wa.me/${whatsappDigits(o.phone)}`} external className="oc-btn oc-wa">
-                  <IcWhatsApp /> واتساب
-                </ContactLink>
-              )}
-              {canSend && <SendDetails order={o} className="oc-btn oc-send" />}
+              {canCopy && <CopyOrder text={o.waText} compact />}
             </div>
           )}
           {canMark && <WaMarkBar id={o.id} name={o.name} mark={o.waReceived ?? ""} team={team} />}
