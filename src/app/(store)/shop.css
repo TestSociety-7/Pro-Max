@@ -1,9 +1,5 @@
 /* The order's trip, installing the app, swiping between products and full-screen pictures. */
 
-:root {
-  --stage: radial-gradient(60% 45% at 50% 58%, #fffaf3, transparent 75%), linear-gradient(180deg, #eadccb, #dcc8b0);
-}
-
 /* ================= swiping between products ================= */
 .px-clip { overflow-x: clip; }
 .px-swipe { position: relative; touch-action: pan-y; }
@@ -55,7 +51,7 @@ html[data-swiped] .page-view { animation: none; }
 .jr-road { position: relative; display: grid; gap: 22px; }
 .jr-road::before { content: ""; position: absolute; top: 22px; bottom: 44px; inset-inline-start: 23px; width: 2px; background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, transparent) 0 7px, transparent 7px 14px); }
 .jr-road li { display: grid; grid-template-columns: 48px 1fr; gap: 14px; align-items: start; }
-.jr-ic { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 17px; color: var(--accent-text); background: #f6e2d2; box-shadow: 0 0 0 5px var(--card); }
+.jr-ic { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 17px; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 16%, var(--card)); box-shadow: 0 0 0 5px var(--card); }
 .jr-ic svg, .jr-van svg { width: 25px; height: 25px; }
 .jr-road b { display: block; font-size: 1.04rem; line-height: 1.5; }
 .jr-road p { margin: 0; color: var(--muted); font-size: 0.88rem; line-height: 1.7; }
@@ -131,7 +127,7 @@ html[data-swiped] .page-view { animation: none; }
 .ig-close { top: 14px; width: 44px; height: 44px; }
 .ig-os { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 16px; background: rgb(var(--ink) / 0.06); }
 .ig-os button { min-height: 44px; border: 0; border-radius: 13px; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
-.ig-os button[aria-selected="true"] { background: #fff; color: #160c06; }
+.ig-os button[aria-selected="true"] { background: var(--pick); color: var(--pick-ink); }
 .ig-body { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; }
 .ig .ph { width: clamp(132px, 38vw, 176px); }
 .track-sheet .ig-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; line-height: 1.6; }
