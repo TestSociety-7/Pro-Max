@@ -222,7 +222,10 @@ self.onmessage = async (e) => {
     let x1 = -1;
     let y1 = -1;
     for (let i = 0; i < g.length; i++) {
-      const q = Math.min(1, Math.max(0, (ba[i] * g[i] + bb[i] - 0.3) / 0.45));
+      let q = Math.min(1, Math.max(0, (ba[i] * g[i] + bb[i] - 0.3) / 0.45));
+      // the photo only decides near the outline: no holes inside the product, no crumbs outside it
+      q = Math.max(q, Math.min(1, (a[i] - 0.75) / 0.2));
+      q = Math.min(q, Math.max(0, (a[i] - 0.08) / 0.3));
       px[i * 4 + 3] = q < 0.04 ? 0 : q * 255;
       if (q > 0.2) {
         const x = i % w;

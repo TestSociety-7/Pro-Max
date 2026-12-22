@@ -15,7 +15,7 @@ let worker: Worker | null = null;
 let seq = 0;
 /** Runs in the background, so the page stays smooth; the files load once, on first use. */
 function removeBackground(px: ImageData): Promise<Reply> {
-  worker ??= new Worker("/cutout/v1/worker.js?v=2");
+  worker ??= new Worker("/cutout/v1/worker.js?v=3");
   const w = worker;
   const id = ++seq;
   return new Promise((resolve, reject) => {
