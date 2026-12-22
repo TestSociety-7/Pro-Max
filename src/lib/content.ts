@@ -768,3 +768,9 @@ export function orderWhatsappText(
   else first = `ماكنه سلطه ${o.color}`;
   return whatsappOrderLines(first, o, town, zoneLabel).join("\n");
 }
+
+/** Did the order's WhatsApp message reach the shop? Marked by hand on the orders page ("" = not marked yet). */
+export type WaMark = "" | "yes" | "no";
+export function isWaMark(v: unknown): v is WaMark {
+  return v === "" || v === "yes" || v === "no";
+}

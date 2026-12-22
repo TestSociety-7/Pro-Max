@@ -18,6 +18,7 @@ import {
   withBuiltins,
   type CustomProduct,
   MEDIA_ID,
+  type WaMark,
 } from "./content";
 
 // Storage adapter. Works with either:
@@ -307,6 +308,8 @@ async function migrate(s: Store) {
     ["short_code", "TEXT NOT NULL DEFAULT ''"],
     // «سلتي»: the products of a cart order as JSON ('' = a single-product order)
     ["cart_items", "TEXT NOT NULL DEFAULT ''"],
+    // «وصلت» / «ما وصلت»: the admin's own mark for the WhatsApp message (person 2026-12-22)
+    ["wa_received", "TEXT NOT NULL DEFAULT ''"],
   ];
   await addColumns(s, "orders", added);
   // which account a sign-in / a phone with notifications belongs to ('' = the main developer login)
@@ -497,6 +500,8 @@ export type Order = {
   waText: string;
   /** "unknown" = order from before this was tracked (or WhatsApp checkout off) */
   waStatus: "opened" | "not_opened" | "unknown";
+  /** the admin's mark: did the WhatsApp message arrive? */
+  waReceived: WaMark;
   /** secret part of the customer's tracking link ("" until first needed for old orders) */
   trackToken: string;
   /** assigned driver account (0 = none) */
@@ -554,6 +559,7 @@ function rowToOrder(r: Record<string, unknown>): Order {
     adminNote: String(r.admin_note ?? ""),
     waText: String(r.wa_text ?? ""),
     waStatus: r.wa_opened_at ? "opened" : Number(r.wa_track) === 1 ? "not_opened" : "unknown",
+    waReceived: r.wa_received === "yes" || r.wa_received === "no" ? r.wa_received : "",
     trackToken: String(r.track_token ?? ""),
     driverId: Number(r.driver_id ?? 0) || 0,
     driverAcceptedAt: String(r.driver_accepted_at ?? ""),
@@ -584,7 +590,7 @@ function makeRef(): string {
   return `PM-${s}`;
 }
 
-type ServerFields = "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod" | "companyId" | "readyAt" | "shortCode" | "cartItems";
+type ServerFields = "waReceived" | "trackToken" | "driverId" | "driverAcceptedAt" | "deliveryNote" | "failReason" | "paymentMethod" | "companyId" | "readyAt" | "shortCode" | "cartItems";
 export type NewOrder = Omit<Order, "id" | "ref" | "createdAt" | "status" | "statusUpdatedAt" | "adminNote" | "waText" | "waStatus" | ServerFields> & {
   waText?: string;
   /** WhatsApp checkout is on, so whether it opens is recorded */
@@ -668,17 +674,20 @@ export async function countWhatsappNotOpened(createdSince?: string | null): Prom
   return Number(rows[0]?.n ?? 0);
 }
 
-export async function listOrders(opts: {
+type OrderFilter = {
   status?: OrderStatus | "all";
   q?: string;
-  limit?: number;
   waMissing?: boolean;
+  /** only orders the admin marked «وصلت» / «ما وصلت» */
+  waReceived?: "yes" | "no";
   driverId?: number;
   companyId?: number;
   statuses?: OrderStatus[];
   /** only orders created at or after this ISO time (non-developer accounts: last 24 hours) */
   createdSince?: string | null;
-}) {
+};
+
+function orderWhere(opts: OrderFilter) {
   const where: string[] = [];
   const args: (string | number)[] = [];
   if (opts.createdSince) {
@@ -698,6 +707,10 @@ export async function listOrders(opts: {
     args.push(...opts.statuses);
   }
   if (opts.waMissing) where.push("wa_track = 1 AND wa_opened_at = ''");
+  if (opts.waReceived) {
+    where.push("wa_received = ?");
+    args.push(opts.waReceived);
+  }
   if (opts.status && opts.status !== "all") {
     where.push("status = ?");
     args.push(opts.status);
@@ -711,11 +724,32 @@ export async function listOrders(opts: {
     const like = `%${q.replace(/[%_]/g, "")}%`;
     args.push(like, like, like, like, like);
   }
-  const sql = `SELECT * FROM orders ${where.length ? "WHERE " + where.join(" AND ") : ""}
+  return { sql: where.length ? "WHERE " + where.join(" AND ") : "", args };
+}
+
+export async function listOrders(opts: OrderFilter & { limit?: number }) {
+  const { sql: where, args } = orderWhere(opts);
+  const sql = `SELECT * FROM orders ${where}
                ORDER BY created_at DESC LIMIT ?`;
   args.push(Math.max(Math.floor(opts.limit ?? 200), 1));
   const rows = await (await db()).query(sql, args);
   return rows.map(rowToOrder);
+}
+
+/** The admin's mark: the order's WhatsApp message arrived, did not arrive, or "" to clear it. */
+export async function setWaReceived(orderId: number, mark: WaMark) {
+  await (await db()).query("UPDATE orders SET wa_received = ? WHERE id = ?", [mark, orderId]);
+}
+
+/** How many orders carry each mark, per status (same filters as the list, so numbers and list always agree). */
+export async function waMarkCounts(opts: OrderFilter): Promise<{ status: string; mark: WaMark; n: number }[]> {
+  const { sql, args } = orderWhere(opts);
+  const rows = await (await db()).query(`SELECT status, wa_received, COUNT(*) AS n FROM orders ${sql} GROUP BY status, wa_received`, args);
+  return rows.map((r) => ({
+    status: String(r.status),
+    mark: r.wa_received === "yes" || r.wa_received === "no" ? r.wa_received : "",
+    n: Number(r.n),
+  }));
 }
 
 /** Totals over ALL orders (no row limit), for the admin summary cards. */

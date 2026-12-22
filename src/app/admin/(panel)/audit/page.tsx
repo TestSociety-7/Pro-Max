@@ -11,6 +11,7 @@ const ACTION_LABEL: Record<string, string> = {
   logout: "تسجيل خروج",
   "sessions.revokeAll": "خروج من كل الأجهزة",
   "order.status": "تغيير حالة طلب",
+  "order.waReceived": "رسالة واتساب",
   "order.assign": "إسناد التوصيل",
   "order.note": "ملاحظة داخلية",
   "order.edit": "تعديل معلومات الزبون",

@@ -6,6 +6,8 @@ import { CopyOrder } from "./CopyOrder";
 
 import { OrderThumb } from "./OrderThumb";
 import type { OrderPic } from "@/lib/stock";
+import type { WaMark } from "@/lib/content";
+import { WaMarkBar } from "./WaMarkBar";
 
 export type OrderRow = {
   id: number;
@@ -21,6 +23,8 @@ export type OrderRow = {
   /** the exact WhatsApp order message, for the copy button */
   waText: string;
   waStatus: "opened" | "not_opened" | "unknown";
+  /** the admin's «وصلت» / «ما وصلت» mark */
+  waReceived?: WaMark;
   /** assigned driver's name ("" = none or hidden) */
   driver?: string;
   /** product photo(s) for the card */
@@ -28,11 +32,11 @@ export type OrderRow = {
 };
 
 /** Order cards (read-only list; orders can't be deleted from the admin). */
-export function SwipeOrders({ rows, canCopy = true, canCall = true, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; hrefBase?: string }) {
+export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; team?: "yes" | "no"; hrefBase?: string }) {
   return (
     <ul className="order-list">
       {rows.map((o, i) => (
-        <li key={o.id} className="swipe-row" style={{ ["--i" as string]: Math.min(i, 12) }}>
+        <li key={o.id} className={`swipe-row${canMark ? " has-wam" : ""}`} style={{ ["--i" as string]: Math.min(i, 12) }}>
           <div className="swipe-card">
             <Link href={`${hrefBase}/${o.id}`} className="order-row" draggable={false}>
               <span className={`o-main${o.pics ? " has-pic" : ""}`}>
@@ -67,6 +71,7 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, hrefBase = "
               </a>
             )}
           </div>
+          {canMark && <WaMarkBar id={o.id} name={o.name} mark={o.waReceived ?? ""} team={team} />}
         </li>
       ))}
     </ul>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { actorOf, can, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
-import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings, listOrders } from "@/lib/db";
+import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings, listOrders, setWaReceived } from "@/lib/db";
 import {
   acceptAssignment,
   addOrderEvent,
@@ -26,7 +26,7 @@ import {
   USERNAME_RE,
 } from "@/lib/ops";
 import { assignDelivery, changeStatus, markReady, messageCustomer } from "@/lib/orderflow";
-import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, toCents } from "@/lib/content";
+import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, isWaMark, toCents } from "@/lib/content";
 import { cleanPhone } from "@/lib/validation";
 import { EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, ordersVisibleSince, type Role } from "@/lib/roles";
 import { deleteUserSessions } from "@/lib/db";
@@ -254,6 +254,26 @@ export async function deleteAllOrdersForever() {
   await audit(await actorOf(me), "order.deleteAll", `${n} طلب`);
   refresh();
   redirect("/admin");
+}
+
+/** «وصلت» / «ما وصلت» on an order card: did its WhatsApp message arrive? Internal only, the customer is not told. */
+export async function markWaReceived(orderId: number, mark: string): Promise<{ ok: boolean }> {
+  const me = await requirePerm("orders.status");
+  if (!Number.isInteger(orderId) || orderId < 1 || !isWaMark(mark)) return { ok: false };
+  try {
+    const o = await getOrder(orderId);
+    const since = ordersVisibleSince(me.role);
+    if (!o || (since && o.createdAt < since)) return { ok: false };
+    if (o.waReceived !== mark) {
+      await setWaReceived(o.id, mark);
+      await audit(await actorOf(me), "order.waReceived", o.ref, mark === "yes" ? "وصلت" : mark === "no" ? "ما وصلت" : "بدون تحديد");
+    }
+  } catch (e) {
+    console.error("markWaReceived", e);
+    return { ok: false };
+  }
+  revalidatePath("/admin");
+  return { ok: true };
 }
 
 /** One tap: every open order this account can see moves to «في الطريق» (same path as changing each order by hand). */

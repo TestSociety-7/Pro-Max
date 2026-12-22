@@ -3,7 +3,7 @@ import { ordersVisibleSince, seesSales } from "@/lib/roles";
 import { can, requirePerm } from "@/lib/auth";
 import { listStaff } from "@/lib/ops";
 import { IcPlus, IcTrash } from "../icons";
-import { countOrdersBefore, countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats } from "@/lib/db";
+import { countOrdersBefore, countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats, waMarkCounts } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import { BULK_SHIP_FROM, ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, orderWhatsappText } from "@/lib/content";
 import { CountUp, Tilt } from "../LiveTools";
@@ -11,6 +11,7 @@ import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
 import { ConfirmDelete } from "../ConfirmDelete";
 import { deleteAllOrdersForever, deleteOldOrdersForever, shipAllOrders } from "../staff-actions";
+import { WaTeams } from "../WaTeams";
 import { ConfirmShipAll } from "../ConfirmShipAll";
 import { LiveVisitors } from "../LiveVisitors";
 import { LiveSearch } from "../LiveSearch";
@@ -28,6 +29,7 @@ export default async function OrdersPage({
     welcome?: string;
     n?: string;
     wa?: string;
+    team?: string;
   }>;
 }) {
   const me = await requirePerm("orders.view");
@@ -38,27 +40,31 @@ export default async function OrdersPage({
   // searching is its own permission for employees
   const q = can(me, "orders.search") ? (sp.q ?? "").slice(0, 80) : "";
   const waMissing = sp.wa === "0";
+  // «وصلت» / «ما وصلت» teams (same people who can change an order's status)
+  const canMark = can(me, "orders.status");
+  const team = canMark && (sp.team === "yes" || sp.team === "no") ? sp.team : undefined;
   const PAGE = 200;
   const shown = Math.max(PAGE, Math.floor(Number(sp.n) || PAGE));
 
   let data;
   try {
-    const [stats, orders, product, settings, rack, extras, waMissingCount, staff] = await Promise.all([
+    const [stats, orders, product, settings, rack, extras, waMissingCount, staff, marks] = await Promise.all([
       orderStats(new Date(Date.now() - 2 * 86400000).toISOString(), visibleSince),
-      listOrders({ status, q, limit: shown + 1, waMissing, createdSince: visibleSince }),
+      listOrders({ status, q, limit: shown + 1, waMissing, waReceived: team, createdSince: visibleSince }),
       getProduct(),
       getSettings(),
       getRack(),
       getCustomProducts().catch(() => []),
       countWhatsappNotOpened(visibleSince).catch(() => 0),
       manager ? listStaff().catch(() => []) : Promise.resolve([]),
+      canMark ? waMarkCounts({ q, waMissing, createdSince: visibleSince }) : Promise.resolve([]),
     ]);
     const dupExtra = manager
       ? await findDuplicateGroups()
           .then((g) => g.reduce((n, x) => n + x.extra.length, 0))
           .catch(() => 0)
       : 0;
-    data = { stats, orders, product, settings, dupExtra, rack, extras, waMissingCount, staff };
+    data = { stats, orders, product, settings, dupExtra, rack, extras, waMissingCount, staff, marks };
   } catch (err) {
     console.error("admin orders", err);
     return (
@@ -68,7 +74,7 @@ export default async function OrdersPage({
       </div>
     );
   }
-  const { stats, product, settings, dupExtra, rack, extras, waMissingCount, staff } = data;
+  const { stats, product, settings, dupExtra, rack, extras, waMissingCount, staff, marks } = data;
   const driverName = new Map(staff.map((u) => [u.id, u.name]));
   const hasMore = data.orders.length > shown;
   const orders = hasMore ? data.orders.slice(0, shown) : data.orders;
@@ -91,11 +97,33 @@ export default async function OrdersPage({
   const money = (c: number) => (isValidCurrency(cur) ? formatMoney(c, cur) : String(c / 100));
   const orderingClosed = !(product.price > 0 && isValidCurrency(cur));
 
+  // numbers on the three team buttons follow the chosen status, like the list itself
+  const inStatus = marks.filter((m) => (status === "all" ? m.status !== "cancelled" : m.status === status));
+  const sumOf = (list: typeof marks) => list.reduce((n, m) => n + m.n, 0);
+  const teamCounts = {
+    all: sumOf(inStatus),
+    yes: sumOf(inStatus.filter((m) => m.mark === "yes")),
+    no: sumOf(inStatus.filter((m) => m.mark === "no")),
+  };
+  // inside a team the status chips count that team only
+  const chipCount = (s: string) => (team ? sumOf(marks.filter((m) => m.mark === team && m.status === s)) : (counts[s] ?? 0));
+  const chipAll = team ? sumOf(marks.filter((m) => m.mark === team && m.status !== "cancelled")) : totalCount - (counts.cancelled ?? 0);
+  const teamHref = (t?: "yes" | "no") => {
+    const params = new URLSearchParams();
+    if (status !== "all") params.set("status", status);
+    if (q) params.set("q", q);
+    if (waMissing) params.set("wa", "0");
+    if (t) params.set("team", t);
+    const qs = params.toString();
+    return `/admin${qs ? `?${qs}` : ""}`;
+  };
+
   const tab = (s: string) => {
     const params = new URLSearchParams();
     if (s !== "all") params.set("status", s);
     if (q) params.set("q", q);
     if (waMissing) params.set("wa", "0");
+    if (team) params.set("team", team);
     const qs = params.toString();
     return `/admin${qs ? `?${qs}` : ""}`;
   };
@@ -104,6 +132,7 @@ export default async function OrdersPage({
     if (status !== "all") params.set("status", status);
     if (q) params.set("q", q);
     if (waMissing) params.set("wa", "0");
+    if (team) params.set("team", team);
     params.set("n", String(shown + PAGE));
     return `/admin?${params.toString()}`;
   };
@@ -215,6 +244,10 @@ export default async function OrdersPage({
         </form>
       )}
 
+      {canMark && totalCount > 0 && (
+        <WaTeams team={team} counts={teamCounts} hrefs={{ all: teamHref(), yes: teamHref("yes"), no: teamHref("no") }} />
+      )}
+
       <div className="toolbar">
         <nav className="chips" aria-label="تصفية حسب الحالة">
           {(waMissingCount > 0 || waMissing) && (
@@ -224,6 +257,7 @@ export default async function OrdersPage({
                 if (status !== "all") params.set("status", status);
                 if (q) params.set("q", q);
                 if (!waMissing) params.set("wa", "0");
+                if (team) params.set("team", team);
                 const qs = params.toString();
                 return `/admin${qs ? `?${qs}` : ""}`;
               })()}
@@ -235,11 +269,11 @@ export default async function OrdersPage({
             </Link>
           )}
           <Link href={tab("all")} aria-current={status === "all" ? "page" : undefined}>
-            الكل <span>{totalCount - (counts.cancelled ?? 0)}</span>
+            الكل <span>{chipAll}</span>
           </Link>
           {ORDER_STATUSES.map((s) => (
             <Link key={s} href={tab(s)} aria-current={status === s ? "page" : undefined} className={`chip-${s}`}>
-              {STATUS_LABEL[s]} <span>{counts[s] ?? 0}</span>
+              {STATUS_LABEL[s]} <span>{chipCount(s)}</span>
             </Link>
           ))}
         </nav>
@@ -247,6 +281,7 @@ export default async function OrdersPage({
         <form className="search" role="search" action="/admin">
           {status !== "all" && <input type="hidden" name="status" value={status} />}
           {waMissing && <input type="hidden" name="wa" value="0" />}
+          {team && <input type="hidden" name="team" value={team} />}
           <label htmlFor="q" className="sr-only">
             ابحث في الطلبات
           </label>
@@ -268,6 +303,13 @@ export default async function OrdersPage({
               <h2>لا توجد طلبات بعد</h2>
               <p>ستظهر هنا طلبات الدفع عند الاستلام فور وصولها، مع إشعار على هاتفك.</p>
             </>
+          ) : team && teamCounts[team] === 0 && !q ? (
+            <>
+              <h2>{team === "yes" ? "لا توجد طلبات في «وصلت»" : "لا توجد طلبات في «ما وصلت»"}</h2>
+              <p>
+                اضغط «{team === "yes" ? "وصلت" : "ما وصلت"}» على أي طلب في <Link href={teamHref()}>الكل</Link> فينتقل إلى هنا.
+              </p>
+            </>
           ) : (
             <>
               <h2>لا توجد نتائج</h2>
@@ -282,6 +324,8 @@ export default async function OrdersPage({
           <SwipeOrders
             canCopy={can(me, "orders.copy")}
             canCall={can(me, "customers.call")}
+            canMark={canMark}
+            team={team}
             rows={orders.map((o) => ({
               id: o.id,
               ref: o.ref,
@@ -295,6 +339,7 @@ export default async function OrdersPage({
               phone: o.phone,
               waText: orderWhatsappText(o, rack, extras),
               waStatus: o.waStatus,
+              waReceived: o.waReceived,
               driver: manager && o.driverId ? driverName.get(o.driverId) ?? "سائق محذوف" : "",
               pics: pics.get(o.id),
             }))}

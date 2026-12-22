@@ -14,6 +14,7 @@ export const IcTrash = () => (<svg {...P}><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4
 export const IcGift = () => (<svg {...P}><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" /></svg>);
 export const IcCopy = () => (<svg {...P}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>);
 export const IcCheck = () => (<svg {...P}><path d="M20 6 9 17l-5-5" /></svg>);
+export const IcX = () => (<svg {...P}><path d="M18 6 6 18M6 6l12 12" /></svg>);
 export const IcPlus = () => (<svg {...P}><path d="M12 5v14M5 12h14" /></svg>);
 export const IcImage = () => (<svg {...P}><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="m21 15-5-5L5 21" /></svg>);
 export const IcUsers = () => (<svg {...P}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></svg>);
