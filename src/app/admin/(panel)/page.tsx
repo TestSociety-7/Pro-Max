@@ -42,7 +42,7 @@ export default async function OrdersPage({
   const waMissing = sp.wa === "0";
   // «وصلت» / «ما وصلت» teams: every account that opens this page (person 2026-12-22)
   const team = sp.team === "yes" || sp.team === "no" ? sp.team : undefined;
-  const PAGE = 200;
+  const PAGE = 40; // more on «عرض المزيد»; 200 cards at once were too heavy for a phone
   const shown = Math.max(PAGE, Math.floor(Number(sp.n) || PAGE));
 
   let data;

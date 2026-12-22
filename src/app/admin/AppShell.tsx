@@ -124,6 +124,9 @@ export function AppShell() {
       settle();
     };
     /** nothing outside the content may drag the screen (the bar, the page behind it) */
+    const onBodyScroll = () => {
+      if (phone.matches && document.body.scrollTop) document.body.scrollTop = 0;
+    };
     const onWindowScroll = () => {
       if (phone.matches && (window.scrollY || window.scrollX)) window.scrollTo(0, 0);
     };
@@ -139,6 +142,7 @@ export function AppShell() {
     vv?.addEventListener("scroll", settle);
     window.addEventListener("resize", onViewport);
     window.addEventListener("scroll", onWindowScroll, { passive: true });
+    document.body.addEventListener("scroll", onBodyScroll, { passive: true });
     window.addEventListener("pageshow", onViewport);
     document.addEventListener("visibilitychange", onViewport);
     body.addEventListener("scroll", onScroll, { passive: true });
@@ -156,6 +160,7 @@ export function AppShell() {
       vv?.removeEventListener("scroll", settle);
       window.removeEventListener("resize", onViewport);
       window.removeEventListener("scroll", onWindowScroll);
+      document.body.removeEventListener("scroll", onBodyScroll);
       window.removeEventListener("pageshow", onViewport);
       document.removeEventListener("visibilitychange", onViewport);
       body.removeEventListener("scroll", onScroll);
