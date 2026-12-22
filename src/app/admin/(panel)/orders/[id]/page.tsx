@@ -12,7 +12,7 @@ import { AdminForm, Field } from "../../../AdminForm";
 import { setOrderStatus } from "../../../actions";
 import { assignOrder, deleteOrderForever, editCustomer, editOrderItems, sendCustomerMessage } from "../../../staff-actions";
 import { ConfirmDelete } from "../../../ConfirmDelete";
-import { ContactLink } from "../../../ContactLink";
+import { ContactLink, SendDetails } from "../../../ContactLink";
 import { WaMarkBar } from "../../../WaMarkBar";
 import { WaNotice } from "../../../WaTeams";
 import { IcArrow, IcPhone } from "../../../icons";
@@ -87,6 +87,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             واتساب
           </ContactLink>
         )}
+        {can(me, "customers.whatsapp") && <SendDetails order={{ id: o.id, ref: o.ref, name: o.customerName, phone: o.phone, waText }} className="a-btn a-btn-send" />}
         {can(me, "orders.copy") && <CopyOrder text={waText} />}
         {short && <CopyOrder text={`/t/${short}`} absolute label="نسخ رابط التتبّع" />}
       </div>

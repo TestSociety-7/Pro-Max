@@ -137,7 +137,7 @@ export async function auditActivity(actor: Actor, events: Activity[]) {
     const o = byId.get(idOf(e));
     // the target is the order when there is one, otherwise the page; the detail is what was pressed or who the order is for
     const contact = e.kind === "call" || e.kind === "whatsapp";
-    const detail = (contact && o ? [o.name, o.phone] : [e.label, o?.name]).filter(Boolean).join(" · ");
+    const detail = (contact && o ? [o.name, o.phone, e.label.startsWith("إرسال التفاصيل") ? "رسالة تفاصيل الطلب" : ""] : [e.label, o?.name]).filter(Boolean).join(" · ");
     args.push(e.at, actor.id, actor.name.slice(0, 80), actor.role, contact ? `customer.${e.kind}` : `ui.${e.kind}`, (o?.ref ?? e.path).slice(0, 120), detail.slice(0, 300), (actor.ip ?? "").slice(0, 40));
   }
   await c.query(

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { IcPhone, IcWhatsApp } from "./icons";
-import { ContactLink } from "./ContactLink";
+import { ContactLink, SendDetails } from "./ContactLink";
 import { whatsappDigits } from "@/lib/validation";
 import { CopyOrder } from "./CopyOrder";
 
@@ -34,11 +34,11 @@ export type OrderRow = {
 };
 
 /** Order cards (read-only list; orders can't be deleted from the admin). */
-export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, contact, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; /** big call / WhatsApp buttons under each order (employee account) */ contact?: { call: boolean; whatsapp: boolean }; team?: "yes" | "no"; hrefBase?: string }) {
+export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, canSend = false, contact, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; /** «إرسال التفاصيل للزبون» under each order */ canSend?: boolean; /** big call / WhatsApp buttons under each order (employee account) */ contact?: { call: boolean; whatsapp: boolean }; team?: "yes" | "no"; hrefBase?: string }) {
   return (
     <ul className="order-list">
       {rows.map((o, i) => (
-        <li key={o.id} className={`swipe-row${canMark ? " has-wam" : ""}${contact ? " has-contact" : ""}`} style={{ ["--i" as string]: Math.min(i, 12) }}>
+        <li key={o.id} className={`swipe-row${canMark ? " has-wam" : ""}${contact ? " has-contact" : canSend ? " has-send" : ""}`} style={{ ["--i" as string]: Math.min(i, 12) }}>
           <div className="swipe-card">
             <Link href={`${hrefBase}/${o.id}`} className="order-row" draggable={false}>
               <span className={`o-main${o.pics ? " has-pic" : ""}`}>
@@ -73,19 +73,20 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = fa
               </a>
             )}
           </div>
-          {contact && (contact.call || contact.whatsapp) && (
+          {(canSend || contact?.call || contact?.whatsapp) && (
             <div className="o-contact">
-              {contact.call && (
+              {contact?.call && (
                 <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="oc-btn oc-call">
                   <IcPhone /> <span className="sr-only">اتصال بـ {o.name}</span>
                   <bdi dir="ltr">{o.phone}</bdi>
                 </ContactLink>
               )}
-              {contact.whatsapp && (
+              {contact?.whatsapp && (
                 <ContactLink orderId={o.id} href={`https://wa.me/${whatsappDigits(o.phone)}`} external className="oc-btn oc-wa">
                   <IcWhatsApp /> واتساب
                 </ContactLink>
               )}
+              {canSend && <SendDetails order={o} className="oc-btn oc-send" />}
             </div>
           )}
           {canMark && <WaMarkBar id={o.id} name={o.name} mark={o.waReceived ?? ""} team={team} />}

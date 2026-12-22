@@ -769,6 +769,11 @@ export function orderWhatsappText(
   return whatsappOrderLines(first, o, town, zoneLabel).join("\n");
 }
 
+/** The ready message staff send to the customer from the order (person 2026-12-22): the same order lines, asking to confirm. */
+export function customerWhatsappText(o: { ref: string; customerName: string }, orderText: string): string {
+  return `مرحباً ${o.customerName}، هذه تفاصيل طلبك من برو ماكس رقم ${o.ref}:\n\n${orderText}\n\nإذا كل التفاصيل صحيحة، رد علينا بكلمة «تأكيد».`;
+}
+
 /** Did the order's WhatsApp message reach the shop? Marked by hand on the orders page ("" = not marked yet). */
 export type WaMark = "" | "yes" | "no";
 export function isWaMark(v: unknown): v is WaMark {
