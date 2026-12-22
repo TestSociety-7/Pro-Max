@@ -99,6 +99,55 @@ function mainParts(m) {
   for (let i = 0; i < m.length; i++) if (!near[i]) m[i] = 0;
 }
 
+/** Is everything behind the product one calm surface? */
+function plain(src, m) {
+  let n = 0;
+  let busy = 0;
+  for (let y = 0; y < N - 4; y++)
+    for (let x = 0; x < N - 4; x++) {
+      const i = y * N + x;
+      if (m[i] > 0.03 || m[i + 4] > 0.03 || m[i + 4 * N] > 0.03) continue;
+      n++;
+      let d = 0;
+      for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(src[i * 3 + c] - src[(i + 4) * 3 + c]), Math.abs(src[i * 3 + c] - src[(i + 4 * N) * 3 + c]));
+      if (d > 14) busy++;
+    }
+  return n > 0.08 * N * N && busy < 0.06 * n;
+}
+
+/** Fills its own outline (no gaps between separate things) or has a short, smooth edge. */
+function solid(m, area) {
+  const on = (x, y) => x >= 0 && y >= 0 && x < N && y < N && m[y * N + x] > 0.5;
+  const pts = [];
+  let rim = 0;
+  for (let x = 0; x < N; x++)
+    for (let y = 0; y < N; y++) {
+      if (!on(x, y)) continue;
+      if (on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1)) continue;
+      rim++;
+      pts.push([x, y]);
+    }
+  const half = (list) => {
+    const h = [];
+    for (const p of list) {
+      while (h.length > 1) {
+        const [a, b] = [h[h.length - 2], h[h.length - 1]];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        h.pop();
+      }
+      h.push(p);
+    }
+    return h.slice(0, -1);
+  };
+  const hull = [...half(pts), ...half(pts.slice().reverse())];
+  let a2 = 0;
+  hull.forEach((p, k) => {
+    const q = hull[(k + 1) % hull.length];
+    a2 += p[0] * q[1] - p[1] * q[0];
+  });
+  return area > 0.9 * (Math.abs(a2) / 2) || (4 * Math.PI * area) / (rim * rim) > 0.6;
+}
+
 self.onmessage = async (e) => {
   const { id, w, h, data } = e.data;
   try {
@@ -132,7 +181,10 @@ self.onmessage = async (e) => {
       const y = (i / N) | 0;
       if ((x < 3 || y < 3 || x > N - 4 || y > N - 4) && m[i] > 0.5) edge++;
     }
-    const good = area > 0.05 * N * N && area < 0.82 * N * N && unsure < 0.4 * area && edge < 0.12 * (12 * N);
+    const sure = area > 0.05 * N * N && area < 0.82 * N * N && unsure < 0.4 * area && edge < 0.12 * (12 * N);
+    // a studio photo is trusted; in a busy scene only one solid, simple shape is (people, food
+    // and boxes around the product make a ragged outline), otherwise the photo stays as it is
+    const good = sure && (plain(src, m) || solid(m, area));
 
     // back to full size, with the edges following the photo itself (guided filter)
     const a = new Float32Array(w * h);
