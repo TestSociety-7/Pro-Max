@@ -13,6 +13,8 @@ import { setOrderStatus } from "../../../actions";
 import { assignOrder, deleteOrderForever, editCustomer, editOrderItems, sendCustomerMessage } from "../../../staff-actions";
 import { ConfirmDelete } from "../../../ConfirmDelete";
 import { ContactLink } from "../../../ContactLink";
+import { WaMarkBar } from "../../../WaMarkBar";
+import { WaNotice } from "../../../WaTeams";
 import { IcArrow, IcPhone } from "../../../icons";
 import { fmtDate } from "../../../fmt";
 
@@ -87,6 +89,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {can(me, "orders.copy") && <CopyOrder text={waText} />}
         {short && <CopyOrder text={`/t/${short}`} absolute label="نسخ رابط التتبّع" />}
       </div>
+
+      {can(me, "orders.status") && (
+        <div className="wam-page">
+          <WaMarkBar id={o.id} name={o.customerName} mark={o.waReceived} />
+          <WaNotice />
+        </div>
+      )}
 
       <div className="detail-grid">
         <section className="card">

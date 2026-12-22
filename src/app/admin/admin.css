@@ -2629,6 +2629,9 @@ html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(
 .swipe-row.has-wam .order-row { border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
 .swipe-row.has-wam .order-row:hover { transform: none; box-shadow: none; }
 .wam { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 9px 12px 11px 11px; border: 1px solid var(--line); border-top: 1px dashed var(--line-2); border-radius: 0 0 var(--radius) var(--radius); background: #111013; transition: background-color 0.25s; }
+/* same question inside the order page */
+.wam-page { margin: 0 0 18px; }
+.wam-page .wam { border: 1px solid var(--line); border-radius: var(--radius); }
 .wam-q { color: var(--text); font-size: 0.84rem; font-weight: 600; padding-inline-start: 4px; }
 .wam[data-mark] .wam-q { color: var(--muted); }
 .wam[data-mark="yes"] { background: linear-gradient(rgba(62, 207, 142, 0.07), rgba(62, 207, 142, 0.07)), #111013; }

@@ -273,6 +273,7 @@ export async function markWaReceived(orderId: number, mark: string): Promise<{ o
     return { ok: false };
   }
   revalidatePath("/admin");
+  revalidatePath(`/admin/orders/${orderId}`);
   return { ok: true };
 }
 

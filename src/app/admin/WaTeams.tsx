@@ -18,10 +18,8 @@ const TEAMS = [
   { key: "no", label: "ما وصلت", Icon: IcX },
 ] as const;
 
-/** Splits the orders into «وصلت» and «ما وصلت» (was the WhatsApp message received?), with an undo after each tap. */
-export function WaTeams({ team, counts, hrefs }: { team?: "yes" | "no"; counts: Record<Team, number>; hrefs: Record<Team, string> }) {
-  const router = useRouter();
-  const [active, setActive] = useOptimistic<Team>(team ?? "all");
+/** «تراجع» / error message after a tap on «وصلت» or «ما وصلت» (orders list and order page). */
+export function WaNotice() {
   const [, startTransition] = useTransition();
   const [notice, setNotice] = useState<WaMarkNotice | null>(null);
 
@@ -44,6 +42,35 @@ export function WaTeams({ team, counts, hrefs }: { team?: "yes" | "no"; counts: 
     });
   };
 
+  if (!notice) return null;
+  // on <body>: the page wrapper is animated, which would pin a fixed message to the page end instead of the screen
+  return createPortal(
+    <div key={`${notice.id}-${notice.next}-${notice.ok}`} role="status" className={`ob-toast ${notice.ok ? "ok" : "err"} wat-toast`}>
+      {notice.ok ? <IcCheck /> : <IcX />}
+      <span className="wat-toast-text">
+        {!notice.ok ? (
+          "لم يُحفظ الاختيار. تحقق من الإنترنت واضغط مرة أخرى."
+        ) : (
+          <>
+            <bdi>{notice.name}</bdi>: {notice.next === "yes" ? "وصلت" : notice.next === "no" ? "ما وصلت" : "بدون تحديد"}
+          </>
+        )}
+      </span>
+      {notice.ok && (
+        <button type="button" onClick={() => undo(notice)}>
+          تراجع
+        </button>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+/** Splits the orders into «وصلت» and «ما وصلت» (was the WhatsApp message received?), with an undo after each tap. */
+export function WaTeams({ team, counts, hrefs }: { team?: "yes" | "no"; counts: Record<Team, number>; hrefs: Record<Team, string> }) {
+  const router = useRouter();
+  const [active, setActive] = useOptimistic<Team>(team ?? "all");
+  const [, startTransition] = useTransition();
   const left = counts.all - counts.yes - counts.no;
   return (
     <section className="wat" aria-label="رسائل واتساب">
@@ -81,32 +108,7 @@ export function WaTeams({ team, counts, hrefs }: { team?: "yes" | "no"; counts: 
           <small>{left > 0 ? `بدون تحديد: ${left}` : "تم تحديد كل الطلبات"}</small>
         </div>
       )}
-      {/* on <body>: the page wrapper is animated, which would pin a fixed message to the page end instead of the screen */}
-      {notice &&
-        createPortal(
-          <div
-            key={`${notice.id}-${notice.next}-${notice.ok}`}
-            role="status"
-            className={`ob-toast ${notice.ok ? "ok" : "err"} wat-toast`}
-          >
-            {notice.ok ? <IcCheck /> : <IcX />}
-            <span className="wat-toast-text">
-              {!notice.ok ? (
-                "لم يُحفظ الاختيار. تحقق من الإنترنت واضغط مرة أخرى."
-              ) : (
-                <>
-                  <bdi>{notice.name}</bdi>: {notice.next === "yes" ? "وصلت" : notice.next === "no" ? "ما وصلت" : "بدون تحديد"}
-                </>
-              )}
-            </span>
-            {notice.ok && (
-              <button type="button" onClick={() => undo(notice)}>
-                تراجع
-              </button>
-            )}
-          </div>,
-          document.body,
-        )}
+      <WaNotice />
     </section>
   );
 }
