@@ -19,5 +19,6 @@ export function navFor(s: Staff): { side: NavKey[]; tabs: NavKey[] } {
   // delivery-company accounts still open their own pages)
   if (s.role === "developer") return { side, tabs: ["orders", "product", "offers", "notify", "more"] }; // person 2026-12-18: «إرسال إشعار» instead of «التقارير» (still in «المزيد»)
   // person 2026-12-09: «التقارير» is developer only
-  return { side, tabs: ["orders", "product", "offers", "settings", "more"] };
+  // person 2026-12-22: «الزبائن» in front of the manager (nothing else in the bar changed)
+  return { side, tabs: ["orders", "customers", "product", "offers", "settings", "more"] };
 }

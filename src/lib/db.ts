@@ -275,6 +275,11 @@ async function migrate(s: Store) {
       shown INTEGER NOT NULL DEFAULT 0,
       opened INTEGER NOT NULL DEFAULT 0
     )`,
+    // last time the manager opened each customer's chat from «رسالة للزبائن» (person 2026-12-22)
+    `CREATE TABLE IF NOT EXISTS customer_wa (
+      phone_key TEXT PRIMARY KEY,
+      at TEXT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS app_installs (
       device TEXT PRIMARY KEY,
       platform TEXT NOT NULL,

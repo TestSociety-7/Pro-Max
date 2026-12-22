@@ -28,6 +28,7 @@ const ACTION_LABEL: Record<string, string> = {
   "customer.message": "رسالة للزبون",
   "customer.call": "اتصال بالزبون",
   "customer.whatsapp": "فتح واتساب الزبون",
+  "customers.whatsapp": "رسالة واتساب للزبائن",
   "account.create": "إنشاء حساب",
   "account.update": "تعديل حساب",
   "account.delete": "حذف حساب",
