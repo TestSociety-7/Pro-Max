@@ -2662,3 +2662,14 @@ html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(
   .wam-btn[aria-pressed="true"] svg { animation: none; }
   .order-list li.swipe-row:has(.wam[data-leaving]) { animation-duration: 0.01s; animation-delay: 0s; }
 }
+
+/* employee: call and WhatsApp as two big buttons under each order (person 2026-12-22) */
+.swipe-row.has-contact .order-row { padding-inline-end: 16px; border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
+.swipe-row.has-contact:has(.o-copy) .order-row { padding-inline-end: 64px; }
+.swipe-row.has-contact .o-copy { inset-inline-end: 12px; }
+.o-contact { display: flex; gap: 8px; padding: 2px 12px 12px; border-inline: 1px solid var(--line); background: #111013; }
+.oc-btn { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 8px; border-radius: 13px; font-size: 0.92rem; font-weight: 700; text-decoration: none; white-space: nowrap; transition: transform 0.2s var(--ease); -webkit-tap-highlight-color: transparent; }
+.oc-btn:active { transform: scale(0.96); }
+.oc-btn svg { width: 19px; height: 19px; }
+.oc-call { color: #1a0c04; background: linear-gradient(180deg, var(--accent-2), var(--accent)); }
+.oc-wa { color: #8ff0bf; border: 1px solid rgba(62, 207, 142, 0.4); background: rgba(62, 207, 142, 0.12); }

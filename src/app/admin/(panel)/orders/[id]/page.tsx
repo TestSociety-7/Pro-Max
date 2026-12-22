@@ -16,6 +16,7 @@ import { ContactLink } from "../../../ContactLink";
 import { WaMarkBar } from "../../../WaMarkBar";
 import { WaNotice } from "../../../WaTeams";
 import { IcArrow, IcPhone } from "../../../icons";
+import { whatsappDigits } from "@/lib/validation";
 import { fmtDate } from "../../../fmt";
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -46,7 +47,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const m = (c: number) => formatMoney(c, o.currency);
   // bundles are saved as "product · offer title"
   const isOffer = o.productName.includes(" · ");
-  const wa = o.phone.replace(/[^\d]/g, "");
+  const wa = whatsappDigits(o.phone);
   const step = flowStep(o.status);
   const side = o.status === "delayed" || o.status === "failed";
   const reminder = `تذكير: طلبك رقم ${o.ref} قيد المتابعة لدينا، وسنتواصل معك قريباً.`;
@@ -90,12 +91,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {short && <CopyOrder text={`/t/${short}`} absolute label="نسخ رابط التتبّع" />}
       </div>
 
-      {can(me, "orders.status") && (
-        <div className="wam-page">
-          <WaMarkBar id={o.id} name={o.customerName} mark={o.waReceived} />
-          <WaNotice />
-        </div>
-      )}
+      <div className="wam-page">
+        <WaMarkBar id={o.id} name={o.customerName} mark={o.waReceived} />
+        <WaNotice />
+      </div>
 
       <div className="detail-grid">
         <section className="card">

@@ -40,9 +40,8 @@ export default async function OrdersPage({
   // searching is its own permission for employees
   const q = can(me, "orders.search") ? (sp.q ?? "").slice(0, 80) : "";
   const waMissing = sp.wa === "0";
-  // «وصلت» / «ما وصلت» teams (same people who can change an order's status)
-  const canMark = can(me, "orders.status");
-  const team = canMark && (sp.team === "yes" || sp.team === "no") ? sp.team : undefined;
+  // «وصلت» / «ما وصلت» teams: every account that opens this page (person 2026-12-22)
+  const team = sp.team === "yes" || sp.team === "no" ? sp.team : undefined;
   const PAGE = 200;
   const shown = Math.max(PAGE, Math.floor(Number(sp.n) || PAGE));
 
@@ -57,7 +56,7 @@ export default async function OrdersPage({
       getCustomProducts().catch(() => []),
       countWhatsappNotOpened(visibleSince).catch(() => 0),
       manager ? listStaff().catch(() => []) : Promise.resolve([]),
-      canMark ? waMarkCounts({ q, waMissing, createdSince: visibleSince }) : Promise.resolve([]),
+      waMarkCounts({ q, waMissing, createdSince: visibleSince }),
     ]);
     const dupExtra = manager
       ? await findDuplicateGroups()
@@ -139,12 +138,12 @@ export default async function OrdersPage({
 
   return (
     <>
-      {sp.welcome === "1" && (
-        <Welcome storeName={settings.storeName} newCount={counts.new ?? 0} todayCount={todayCount} />
+      {(sp.welcome === "1" || me.role === "employee") && (
+        <Welcome name={me.role === "employee" ? me.name : undefined} signedIn={sp.welcome === "1"} storeName={settings.storeName} newCount={counts.new ?? 0} todayCount={todayCount} />
       )}
       <div className="page-head">
         <div>
-          <p className="eyebrow">نظرة عامة</p>
+          <p className="eyebrow">{me.role === "employee" ? <>أهلاً <bdi>{me.name}</bdi></> : "نظرة عامة"}</p>
           <h1>الطلبات</h1>
         </div>
         {manager && <LiveVisitors />}
@@ -244,7 +243,7 @@ export default async function OrdersPage({
         </form>
       )}
 
-      {canMark && totalCount > 0 && (
+      {totalCount > 0 && (
         <WaTeams team={team} counts={teamCounts} hrefs={{ all: teamHref(), yes: teamHref("yes"), no: teamHref("no") }} />
       )}
 
@@ -324,7 +323,8 @@ export default async function OrdersPage({
           <SwipeOrders
             canCopy={can(me, "orders.copy")}
             canCall={can(me, "customers.call")}
-            canMark={canMark}
+            canMark
+            contact={me.role === "employee" ? { call: can(me, "customers.call"), whatsapp: can(me, "customers.whatsapp") } : undefined}
             team={team}
             rows={orders.map((o) => ({
               id: o.id,

@@ -336,6 +336,19 @@ async function migrate(s: Store) {
   }
   // drivers that belong to a delivery company account
   await addColumns(s, "staff_users", [["parent_id", "INTEGER NOT NULL DEFAULT 0"]]);
+  // one time: employees that already exist get the call and WhatsApp buttons (person 2026-12-22);
+  // the developer can still switch them off per account afterwards
+  if (!(await s.query(`SELECT 1 FROM content WHERE id = 'employee_contact_on'`)).length) {
+    for (const u of await s.query(`SELECT id, perms FROM staff_users WHERE role = 'employee'`)) {
+      let perms: unknown = [];
+      try {
+        perms = JSON.parse(String(u.perms));
+      } catch {}
+      const next = [...new Set([...(Array.isArray(perms) ? perms : []), "customers.call", "customers.whatsapp"])];
+      await s.query(`UPDATE staff_users SET perms = ? WHERE id = ?`, [JSON.stringify(next), Number(u.id)]);
+    }
+    await s.query(`INSERT INTO content (id, data, updated_at) VALUES ('employee_contact_on', '1', ?) ON CONFLICT (id) DO NOTHING`, [new Date().toISOString()]);
+  }
   // «إرسال إشعار» full control (person 2026-12-18): seconds on screen, times per customer, delay, place
   await addColumns(s, "site_messages", [
     ["show_secs", "INTEGER NOT NULL DEFAULT 12"],

@@ -28,7 +28,7 @@ import {
 import { assignDelivery, changeStatus, markReady, messageCustomer } from "@/lib/orderflow";
 import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, isWaMark, toCents } from "@/lib/content";
 import { cleanPhone } from "@/lib/validation";
-import { EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, ordersVisibleSince, type Role } from "@/lib/roles";
+import { EMPLOYEE_DEFAULT_PERMS, EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, ordersVisibleSince, type Role } from "@/lib/roles";
 import { deleteUserSessions } from "@/lib/db";
 import type { FormState } from "./actions";
 import { isKeepDays, keepFromIso } from "./fmt";
@@ -258,7 +258,7 @@ export async function deleteAllOrdersForever() {
 
 /** «وصلت» / «ما وصلت» on an order card: did its WhatsApp message arrive? Internal only, the customer is not told. */
 export async function markWaReceived(orderId: number, mark: string): Promise<{ ok: boolean }> {
-  const me = await requirePerm("orders.status");
+  const me = await requirePerm("orders.view");
   if (!Number.isInteger(orderId) || orderId < 1 || !isWaMark(mark)) return { ok: false };
   try {
     const o = await getOrder(orderId);
@@ -393,7 +393,7 @@ function readAccount(fd: FormData, allowed: Role[], isNew: boolean) {
   if (!isRole(role) || !allowed.includes(role)) errors.role = "اختر دوراً مسموحاً.";
   // the new-account form is only name, password, role: a new employee starts with «عرض الطلبات»
   // (the switch that used to be on by default); the developer changes the rest on the account card
-  const empPerms = isNew && perms.length === 0 ? ["orders.view" as const] : perms;
+  const empPerms = isNew && perms.length === 0 ? [...EMPLOYEE_DEFAULT_PERMS] : perms;
   return { errors, name, username, password, role: role as Role, perms: role === "employee" ? empPerms : [] };
 }
 

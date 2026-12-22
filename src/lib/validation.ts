@@ -30,6 +30,17 @@ export function cleanPhone(raw: string): string {
   return normalizeDigits(raw).replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
 }
 
+/** The number the way WhatsApp links need it: country code, digits only (customers write 05X…).
+ *  059 / 056 are Palestinian networks (970), the rest are 972. */
+export function whatsappDigits(raw: string): string {
+  let d = cleanPhone(raw).replace("+", "").replace(/^00/, "");
+  const country = d.match(/^97[02]/)?.[0] ?? "";
+  if (country) return country + d.slice(3).replace(/^0/, "");
+  if (d.startsWith("0")) d = d.slice(1);
+  else if (!/^5\d{8}$/.test(d)) return d; // another country, already complete
+  return (/^5[69]/.test(d) ? "970" : "972") + d;
+}
+
 const ZONES = ["inside", "westbank"];
 
 export function validateOrder(

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { EMPLOYEE_PERMS, ROLE_LABEL, type Role } from "@/lib/roles";
+import { EMPLOYEE_DEFAULT_PERMS, EMPLOYEE_PERMS, ROLE_LABEL, type Role } from "@/lib/roles";
 import { Field } from "./AdminForm";
 import { f } from "./fieldProps";
 
@@ -49,7 +49,7 @@ export function AccountFields({
           <legend>صلاحيات الموظف</legend>
           {EMPLOYEE_PERMS.map((p) => (
             <label key={p.key} className="switch">
-              <input type="checkbox" name="perms" value={p.key} defaultChecked={initial ? initial.perms.includes(p.key) : p.key === "orders.view"} />
+              <input type="checkbox" name="perms" value={p.key} defaultChecked={initial ? initial.perms.includes(p.key) : (EMPLOYEE_DEFAULT_PERMS as readonly string[]).includes(p.key)} />
               <span aria-hidden />
               {p.label}
             </label>
