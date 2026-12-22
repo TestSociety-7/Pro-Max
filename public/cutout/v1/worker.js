@@ -83,7 +83,20 @@ function mainParts(m) {
     }
   }
   const top = Math.max(...size);
-  for (let i = 0; i < m.length; i++) if (id[i] && size[id[i]] < top * 0.15) m[i] = 0;
+  const near = new Uint8Array(m.length);
+  const R = 5;
+  for (let i = 0; i < m.length; i++) {
+    if (!id[i]) continue;
+    if (size[id[i]] < top * 0.15) {
+      m[i] = 0;
+      continue;
+    }
+    const x = i % N;
+    const y = (i / N) | 0;
+    for (let v = Math.max(0, y - R); v <= Math.min(N - 1, y + R); v++) near.fill(1, v * N + Math.max(0, x - R), v * N + Math.min(N - 1, x + R) + 1);
+  }
+  // faint leftovers away from the product would show as dust and push it off the ground
+  for (let i = 0; i < m.length; i++) if (!near[i]) m[i] = 0;
 }
 
 self.onmessage = async (e) => {

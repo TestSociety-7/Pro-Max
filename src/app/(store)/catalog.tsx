@@ -225,7 +225,7 @@ export function Catalog({ items, deals = [], cats = [] }: { items: CatalogItem[]
         <label className="cat-sort">
           <span className="sr-only">الترتيب</span>
           <select name="catalog-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-            <option value="default">الترتيب الافتراضي</option>
+            <option value="default">الترتيب</option>
             <option value="low">السعر: الأقل أولاً</option>
             <option value="high">السعر: الأعلى أولاً</option>
           </select>

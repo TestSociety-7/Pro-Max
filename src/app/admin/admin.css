@@ -2018,6 +2018,7 @@ html, body.admin { overflow-x: clip; max-width: 100%; }
 }
 .img-tools .img-del { color: var(--err); }
 .img-add {
+  position: relative;
   display: grid; place-items: center; align-content: center; gap: 6px;
   aspect-ratio: 1; border-radius: 14px;
   border: 1.5px dashed rgba(242, 103, 34, 0.55);

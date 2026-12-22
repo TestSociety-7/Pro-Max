@@ -51,6 +51,7 @@ html[data-swiped] .px-pic, html.vt-page .px-pic, .px-peek .px-pic { animation: n
 .px-stage.on-video .px-count { display: none; }
 .px-hint { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; color: #fff; background: rgba(12, 9, 7, 0.88); border: 1px solid var(--line-2); pointer-events: none; animation: px-hint 5s var(--ease) both; }
 .px-hint svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; animation: px-hand 1.6s ease-in-out infinite; }
+.on-video .px-hint { display: none; }
 @keyframes px-hint { 0% { opacity: 0; transform: translateY(10px); } 8%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes px-hand { 0%, 100% { transform: translateX(-6px) rotate(-8deg); } 50% { transform: translateX(6px) rotate(8deg); } }
 
@@ -220,7 +221,7 @@ html[data-swiped] .px-pic, html.vt-page .px-pic, .px-peek .px-pic { animation: n
 
 /* ================= home: products, all on the same stage ================= */
 .catalog .cat-head { margin: 0 0 -20px; padding: 0; border: 0; flex-wrap: nowrap; scroll-margin-top: 78px; }
-.cat-head > div { display: flex; align-items: baseline; gap: 10px; }
+.cat-head > div { display: grid; gap: 0; }
 .cat-head h2 { overflow: hidden; text-overflow: ellipsis; }
 .cat-head small { margin: 0; padding: 0; white-space: nowrap; }
 .cat-sort select { height: 44px; max-width: 40vw; border-radius: 14px; font-size: 0.8rem; }
