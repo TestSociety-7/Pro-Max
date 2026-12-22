@@ -23,7 +23,7 @@ export default async function MorePage() {
       <div className="page-head">
         <div>
           <p className="eyebrow">{ROLE_LABEL[me.role]}</p>
-          <h1 dir="auto">{me.name}</h1>
+          <h1><bdi>{me.name}</bdi></h1>
         </div>
       </div>
       <div className="more-grid">

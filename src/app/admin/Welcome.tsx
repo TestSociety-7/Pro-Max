@@ -14,24 +14,23 @@ function greeting() {
 const SEEN = "pm_admin_hello";
 
 /** Welcome after signing in: 3D logo, greeting and today's summary.
- *  With a name (employee) it greets by name, also each time the panel is opened again while still signed in. */
-export function Welcome({ storeName, newCount, todayCount, name, signedIn = true }: { storeName: string; newCount: number; todayCount: number; name?: string; signedIn?: boolean }) {
+ *  Every account is greeted by its name (person 2026-12-22): after signing in, and once each time the panel is
+ *  opened again while still signed in. */
+export function Welcome({ name, summary, signedIn }: { name: string; summary: string; signedIn: boolean }) {
   const router = useRouter();
   const [phase, setPhase] = useState<"in" | "out" | "gone">("gone");
   const [hello, setHello] = useState("أهلاً بك");
 
   useEffect(() => {
     setHello(greeting());
-    if (name) {
-      let seen = false;
-      try {
-        seen = sessionStorage.getItem(SEEN) === "1";
-        sessionStorage.setItem(SEEN, "1");
-      } catch {}
-      if (!signedIn && seen) return;
-    }
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem(SEEN) === "1";
+      sessionStorage.setItem(SEEN, "1");
+    } catch {}
+    if (!signedIn && seen) return;
     setPhase("in");
-    if (window.location.search.includes("welcome=1")) router.replace("/admin", { scroll: false }); // drop ?welcome=1 so a reload doesn't replay it
+    if (window.location.search.includes("welcome=1")) router.replace(window.location.pathname, { scroll: false }); // drop ?welcome=1 so a reload doesn't replay it
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const t1 = setTimeout(() => setPhase("out"), reduce ? 1200 : 2600);
     const t2 = setTimeout(() => setPhase("gone"), reduce ? 1300 : 3300);
@@ -55,19 +54,10 @@ export function Welcome({ storeName, newCount, todayCount, name, signedIn = true
       </div>
       <p className="welcome-hi">{hello} 👋</p>
       <h2 className="welcome-title">
-        {name ? (
-          <>
-            أهلاً <bdi>{name}</bdi>
-          </>
-        ) : (
-          <>
-            أهلاً بك في لوحة تحكم <span dir="ltr">{storeName}</span>
-          </>
-        )}
+        أهلاً <bdi>{name}</bdi>
       </h2>
       <p className="welcome-sub">
-        {newCount > 0 ? `لديك ${newCount} ${newCount === 1 ? "طلب جديد" : "طلبات جديدة"} بانتظار التأكيد` : "لا توجد طلبات جديدة بانتظارك"}
-        {todayCount > 0 ? ` · ${todayCount} اليوم` : ""}
+        {summary}
       </p>
       <span className="welcome-bar" aria-hidden />
     </div>,

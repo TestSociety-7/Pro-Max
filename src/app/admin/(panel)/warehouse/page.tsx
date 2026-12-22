@@ -1,4 +1,5 @@
-import { can, requirePerm } from "@/lib/auth";
+import { can, greetName, requirePerm } from "@/lib/auth";
+import { Welcome } from "../../Welcome";
 import { listOrders } from "@/lib/db";
 import { listStaff } from "@/lib/ops";
 import { stockOverview } from "@/lib/stock";
@@ -11,7 +12,7 @@ import { fmtDate } from "../../fmt";
 import { OrderThumb } from "../../OrderThumb";
 import { orderPics } from "@/lib/stock";
 
-export default async function WarehousePage() {
+export default async function WarehousePage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const me = await requirePerm("orders.prepare");
   // the warehouse sees confirmed orders (the aunt confirms first) until they leave with the driver
   const [orders, staff] = await Promise.all([listOrders({ statuses: ["confirmed", "preparing"], limit: 500 }), listStaff().catch(() => [])]);
@@ -23,6 +24,7 @@ export default async function WarehousePage() {
 
   return (
     <>
+      {me.role === "supplier" && <Welcome name={greetName(me)} signedIn={(await searchParams).welcome === "1"} summary={todo.length > 0 ? `لديك ${todo.length} للتجهيز` : "لا توجد طلبات للتجهيز الآن"} />}
       <div className="page-head">
         <div>
           <p className="eyebrow">مرحباً {me.name}</p>

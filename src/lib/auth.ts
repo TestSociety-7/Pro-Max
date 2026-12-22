@@ -96,6 +96,9 @@ export async function setMainRole(role: Role) {
   await writeContent("main_account", { role });
   lastMainRole = role;
 }
+/** The name to greet an account with: the main login's label is not a person's name. */
+export const greetName = (s: Staff) => (s.main && s.role !== "developer" ? "بك" : s.name);
+
 function mainStaff(role: Role): Staff {
   return {
     id: 0,

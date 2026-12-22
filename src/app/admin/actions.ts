@@ -117,7 +117,7 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
   await startSession(staff);
   await audit({ id: staff.id, name: staff.name, role: staff.role, ip: key }, "login", staff.username);
   const home = homeFor(staff.role);
-  redirect(home === "/admin" ? "/admin?welcome=1" : home);
+  redirect(`${home}?welcome=1`); // every account is greeted (person 2026-12-22)
 }
 
 export async function logoutEverywhere() {
@@ -343,7 +343,7 @@ export type NewOrderAlert = { id: number; ref: string; name: string; summary: st
 
 /** Live alerts while the admin is open: orders created after `afterId`. Pass 0 to just get the current latest id. */
 export async function liveVisitors(): Promise<{ total: number; ordering: number }> {
-  await requirePerm("reports.view");
+  await requirePerm("orders.view"); // the employee sees these two numbers too (person 2026-12-22)
   try {
     return await countLiveVisitors();
   } catch (err) {

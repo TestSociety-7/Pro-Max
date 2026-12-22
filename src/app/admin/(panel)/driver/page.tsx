@@ -1,6 +1,7 @@
 import { ordersVisibleSince, seesSales } from "@/lib/roles";
 import { redirect } from "next/navigation";
-import { requireStaff } from "@/lib/auth";
+import { greetName, requireStaff } from "@/lib/auth";
+import { Welcome } from "../../Welcome";
 import { listOrders } from "@/lib/db";
 import { STATUS_LABEL, formatMoney } from "@/lib/content";
 import { SwipeOrders, type OrderRow } from "../../SwipeOrders";
@@ -8,7 +9,7 @@ import { fmtDate } from "../../fmt";
 import { shopDayStart } from "@/lib/shoptime";
 import { orderPics } from "@/lib/stock";
 
-export default async function DriverHome() {
+export default async function DriverHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const me = await requireStaff();
   if (me.role !== "driver") redirect("/admin");
   // only orders assigned to this driver are ever loaded
@@ -42,6 +43,7 @@ export default async function DriverHome() {
 
   return (
     <>
+      <Welcome name={greetName(me)} signedIn={(await searchParams).welcome === "1"} summary={open.length > 0 ? `لديك ${open.length} بانتظار التوصيل` : "لا توجد توصيلات الآن"} />
       <div className="page-head">
         <div>
           <p className="eyebrow">مرحباً {me.name}</p>

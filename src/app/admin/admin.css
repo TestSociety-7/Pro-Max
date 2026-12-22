@@ -2674,3 +2674,72 @@ html[data-kb] .tabbar { opacity: 0; pointer-events: none; transform: translateY(
 .oc-btn svg { width: 19px; height: 19px; }
 .oc-call { color: #1a0c04; background: linear-gradient(180deg, var(--accent-2), var(--accent)); }
 .oc-wa { color: #8ff0bf; border: 1px solid rgba(62, 207, 142, 0.4); background: rgba(62, 207, 142, 0.12); }
+
+/* ---------------- calmer, denser panel (person 2026-12-22 «حسّن الستايل») ----------------
+   One flat warm surface for every card, orange only for what you press or what needs you,
+   and order cards where each piece of information has its own place on a phone. */
+:root { --surface: #131114; --surface-2: #1a171b; --line: rgba(255, 240, 228, 0.085); --line-2: rgba(255, 240, 228, 0.15); }
+body.admin { background: radial-gradient(70% 320px at 85% -80px, rgba(242, 103, 34, 0.13), transparent 70%) no-repeat, var(--bg); }
+
+.card, .soft-card, .account-card, .dev-tools, .more-tile, .live-visitors, .stat,
+.swipe-row .order-row { background: var(--surface); box-shadow: none; }
+.wam, .o-contact { background: var(--surface); }
+.wam[data-mark="yes"] { background: linear-gradient(rgba(62, 207, 142, 0.08), rgba(62, 207, 142, 0.08)), var(--surface); }
+.wam[data-mark="no"] { background: linear-gradient(rgba(255, 107, 94, 0.08), rgba(255, 107, 94, 0.08)), var(--surface); }
+.a-btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.a-btn-primary:hover { box-shadow: 0 8px 22px -12px rgba(242, 103, 34, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.brand-cube { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+
+/* bars: solid, so the list never shows through the labels */
+.panel-top { background: #0b0a0c; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.o-when { white-space: nowrap; }
+.tabbar { background: #171418; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 14px 34px -10px #000; }
+.tabbar .nav-link { font-size: 0.72rem; border-radius: 16px; }
+.tabbar .nav-link[aria-current="page"] { color: var(--accent-2); background: rgba(242, 103, 34, 0.13); box-shadow: none; }
+.side .nav-link[aria-current="page"] { background: rgba(242, 103, 34, 0.14); box-shadow: inset -3px 0 0 var(--accent); }
+
+/* summary numbers */
+.stat { align-content: start; }
+.stat-hot { border-color: rgba(242, 103, 34, 0.4); background: linear-gradient(160deg, rgba(242, 103, 34, 0.24), rgba(242, 103, 34, 0.07)), var(--surface); }
+.stat-foot { font-size: 0.78rem; }
+.chips a { min-height: 44px; }
+
+/* «المزيد»: a menu you can scan, icon beside its name */
+.more-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.more-tile { grid-template-columns: auto minmax(0, 1fr); place-items: center start; gap: 12px; min-height: 72px; padding: 12px 14px; text-align: start; }
+.more-tile svg { box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: 13px; background: rgba(242, 103, 34, 0.12); }
+.more-tile:hover { transform: none; background: var(--surface-2); }
+.more-tile:active { transform: scale(0.98); }
+
+@media (max-width: 899px) {
+  /* title and its main button share a line, live visitors sit under them */
+  .page-head { align-items: center; margin-bottom: 14px; }
+  .page-head .lv-row { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .live-visitors { flex-wrap: nowrap; justify-content: center; gap: 6px; padding: 7px 8px; font-size: 0.8rem; white-space: nowrap; }
+  .live-visitors .lv-num { font-size: 1rem; }
+  .live-visitors .lv-unit { display: none; }
+  .nudge { margin-bottom: 12px; padding: 12px 14px; }
+  .dev-tools { margin-bottom: 12px; }
+  .dev-tools summary { padding: 9px 12px; }
+  .stats { gap: 8px; margin-bottom: 14px; }
+  .stat { gap: 1px; padding: 12px 14px; }
+  .chips { margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+
+  /* order card: who and how much, then number, time and place, then what and its status */
+  .swipe-row .order-row,
+  .swipe-row.has-contact .order-row,
+  .swipe-row.has-contact:has(.o-copy) .order-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "main main total" "badge item item"; gap: 10px 10px; padding: 14px; }
+  .order-row .o-main { grid-area: main; align-items: flex-start; }
+  .order-row .o-total { grid-area: total; font-size: 1.05rem; white-space: nowrap; }
+  .order-row .badge { grid-area: badge; justify-self: start; align-self: center; }
+  .order-row .o-item { grid-area: item; align-self: center; min-width: 0; min-height: 44px; display: flex; align-items: center; color: var(--text); text-align: start; padding-inline-end: 0; }
+  .swipe-card:has(> .o-copy) .o-item, .swipe-card:has(> .o-call) .o-item { padding-inline-end: 52px; }
+  .swipe-card:has(> .o-copy):has(> .o-call) .o-item { padding-inline-end: 104px; }
+  .order-row .o-name { font-size: 1.02rem; line-height: 1.45; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .order-row .o-meta { font-size: 0.82rem; line-height: 1.65; }
+  .order-row .o-ref { display: block; width: fit-content; }
+  .o-dot { display: none; }
+  .chips .wa-filter { min-height: 44px; }
+  .o-copy, .o-call { top: auto; bottom: 14px; width: 44px; height: 44px; transform: none; }
+  .o-copy:active, .o-call:active { transform: scale(0.92); }
+}

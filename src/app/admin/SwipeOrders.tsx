@@ -48,7 +48,7 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = fa
                   {o.name}
                 </span>
                 <span className="o-meta">
-                  <span className="o-ref">{o.ref}</span> · {o.meta}
+                  <bdi className="o-ref">{o.ref}</bdi><span className="o-dot"> · </span><span className="o-when">{o.meta}</span>
                   {o.area ? (
                     <>
                       {" "}

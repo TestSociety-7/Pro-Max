@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ordersVisibleSince, seesSales } from "@/lib/roles";
-import { can, requirePerm } from "@/lib/auth";
+import { can, greetName, requirePerm } from "@/lib/auth";
 import { listStaff } from "@/lib/ops";
 import { IcPlus, IcTrash } from "../icons";
 import { countOrdersBefore, countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats, waMarkCounts } from "@/lib/db";
@@ -86,6 +86,10 @@ export default async function OrdersPage({
     : [];
   const today = dayKey(new Date());
   const todayCount = stats.recentCreated.filter((d) => dayKey(d) === today).length;
+  const newCount = counts.new ?? 0;
+  const hello =
+    (newCount > 0 ? `لديك ${newCount} ${newCount === 1 ? "طلب جديد" : "طلبات جديدة"} بانتظار التأكيد` : "لا توجد طلبات جديدة بانتظارك") +
+    (todayCount > 0 ? ` · ${todayCount} اليوم` : "");
   const shipAllCount = BULK_SHIP_FROM.reduce((n, s) => n + (counts[s] ?? 0), 0);
   const openCount = totalCount - (counts.delivered ?? 0) - (counts.cancelled ?? 0);
   const toCollect = Object.entries(stats.cents)
@@ -138,15 +142,13 @@ export default async function OrdersPage({
 
   return (
     <>
-      {(sp.welcome === "1" || me.role === "employee") && (
-        <Welcome name={me.role === "employee" ? me.name : undefined} signedIn={sp.welcome === "1"} storeName={settings.storeName} newCount={counts.new ?? 0} todayCount={todayCount} />
-      )}
+      <Welcome name={greetName(me)} signedIn={sp.welcome === "1"} summary={hello} />
       <div className="page-head">
         <div>
-          <p className="eyebrow">{me.role === "employee" ? <>أهلاً <bdi>{me.name}</bdi></> : "نظرة عامة"}</p>
+          <p className="eyebrow">أهلاً <bdi>{greetName(me)}</bdi></p>
           <h1>الطلبات</h1>
         </div>
-        {manager && <LiveVisitors />}
+        <LiveVisitors />
         {can(me, "orders.create") && (
           <Link href="/admin/orders/new" className="a-btn a-btn-primary">
             <IcPlus /> طلب جديد

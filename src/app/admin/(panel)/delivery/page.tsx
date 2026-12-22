@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { seesSales } from "@/lib/roles";
-import { requirePerm } from "@/lib/auth";
+import { greetName, requirePerm } from "@/lib/auth";
+import { Welcome } from "../../Welcome";
 import { listOrders } from "@/lib/db";
 import { cashByDriver, listStaff } from "@/lib/ops";
 import { STATUS_LABEL, formatMoney } from "@/lib/content";
@@ -12,7 +13,7 @@ import { fmtDate } from "../../fmt";
 import { OrderThumb } from "../../OrderThumb";
 import { orderPics } from "@/lib/stock";
 
-export default async function DeliveryCompanyPage() {
+export default async function DeliveryCompanyPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const me = await requirePerm("delivery.manage");
   const [orders, staff, today] = await Promise.all([
     me.role === "developer" ? listOrders({ limit: 500 }).then((l) => l.filter((o) => o.companyId > 0)) : listOrders({ companyId: me.id, limit: 500 }),
@@ -32,6 +33,7 @@ export default async function DeliveryCompanyPage() {
 
   return (
     <>
+      {me.role === "delivery" && <Welcome name={greetName(me)} signedIn={(await searchParams).welcome === "1"} summary={unassigned.length > 0 ? `لديك ${unassigned.length} بدون سائق` : "كل الطلبات لها سائق"} />}
       <div className="page-head">
         <div>
           <p className="eyebrow">مرحباً {me.name}</p>
