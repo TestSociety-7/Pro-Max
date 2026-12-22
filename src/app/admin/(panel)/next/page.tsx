@@ -8,7 +8,7 @@ import { orderPics } from "@/lib/stock";
 import { whatsappDigits } from "@/lib/validation";
 import { CallAnswer, QueueNote } from "../../CallQueue";
 import { ContactLink } from "../../ContactLink";
-import { fmtDate, leftText } from "../../fmt";
+import { fmtWhen, leftText } from "../../fmt";
 import { IcArrow, IcPhone, IcPin, IcWhatsApp } from "../../icons";
 import { OrderNote } from "../../OrderNote";
 import { OrderThumb } from "../../OrderThumb";
@@ -49,7 +49,7 @@ export default async function NextOrderPage() {
             <div>
               <h2 dir="auto">{o.customerName}</h2>
               <p>
-                {o.ref} · {fmtDate(o.createdAt)}
+                <bdi>{o.ref}</bdi> · {fmtWhen(o.createdAt)}
               </p>
               {o.callResult && (
                 <p className="cq-again">

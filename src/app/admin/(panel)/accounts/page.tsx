@@ -6,6 +6,7 @@ import { AdminForm, Field } from "../../AdminForm";
 import { AccountFields } from "../../AccountFields";
 import { ConfirmDelete } from "../../ConfirmDelete";
 import { createAccount, removeAccount, setMainAccountRole, updateAccount } from "../../staff-actions";
+import { IcPlus } from "../../icons";
 import { fmtDate } from "../../fmt";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
@@ -42,12 +43,20 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       )}
 
       {me.role === "developer" && (
-        <section className="card">
-          <h2>حساب جديد</h2>
+        <details className="card add-fold">
+          <summary>
+            <span className="td-ic">
+              <IcPlus />
+            </span>
+            <span className="td-t">
+              <b>حساب جديد</b>
+              <small>اسم وكلمة مرور ودور</small>
+            </span>
+          </summary>
           <AdminForm action={createAccount} submitLabel="إنشاء الحساب">
             <AccountFields roles={roles} idPrefix="new-" companies={companies} />
           </AdminForm>
-        </section>
+        </details>
       )}
 
       <ul className="account-list">
@@ -55,7 +64,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
           <li className="account-card">
             <div className="account-head">
               <span className="acc-avatar" aria-hidden>
-                ★
+                P
               </span>
               <span>
                 <strong>الحساب الرئيسي</strong>

@@ -5,6 +5,7 @@ import "./admin.css";
 import "./products.css";
 import "./customers.css";
 import "./work.css";
+import "./ui.css";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#08080a",
+  themeColor: "#0f0b09",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,

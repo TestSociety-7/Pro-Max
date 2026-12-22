@@ -12,6 +12,14 @@ export function fmtDate(iso: string, withYear = false) {
   });
 }
 
+/** «اليوم 11:27 م», «أمس 09:20 م», or the date for older ones: easier to read in a list */
+export function fmtWhen(iso: string) {
+  const day = dayKey(iso);
+  const near = day === dayKey(new Date()) ? "اليوم" : day === dayKey(new Date(Date.now() - 86_400_000)) ? "أمس" : "";
+  if (!near) return fmtDate(iso);
+  return `${near} ${new Date(iso).toLocaleTimeString("ar-u-nu-latn", { timeZone: SHOP_TZ, hour: "2-digit", minute: "2-digit" })}`;
+}
+
 /** day and month only */
 export function fmtDay(iso: string) {
   return new Date(iso).toLocaleDateString("ar-u-nu-latn", { timeZone: SHOP_TZ, day: "numeric", month: "short" });

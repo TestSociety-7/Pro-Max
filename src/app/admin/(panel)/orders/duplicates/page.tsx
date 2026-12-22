@@ -5,7 +5,7 @@ import { findDuplicateGroups } from "@/lib/duplicates";
 import { removeDuplicateOrders } from "../../../actions";
 import { DupDelete } from "../../../DupDelete";
 import { IcArrow } from "../../../icons";
-import { fmtDate } from "../../../fmt";
+import { fmtWhen } from "../../../fmt";
 
 export const dynamic = "force-dynamic";
 
@@ -34,46 +34,55 @@ export default async function DuplicatesPage() {
         </div>
       ) : (
         <>
-          <div className="soft-card">
+          <section className="card dup-top">
             <p>
-              وجدنا {groups.length} مجموعة فيها {extraCount} طلب مكرر (نفس رقم الهاتف ونفس المنتج واللون والكمية والسعر
-              خلال 24 ساعة). عند الحذف يبقى أول طلب من كل مجموعة ويُحذف الباقي.
+              <b className="count">{extraCount}</b> طلب مكرر في {groups.length} {groups.length > 10 ? "مجموعة" : "مجموعات"}
             </p>
-            {canDelete ? (
-              <form action={removeDuplicateOrders} style={{ marginTop: 12 }}>
+            <p className="a-hint">
+              المكرر: نفس الهاتف والمنتج واللون والكمية والسعر خلال 24 ساعة.{" "}
+              {canDelete ? "عند الحذف يبقى أول طلب من كل مجموعة ويُحذف الباقي." : "الحذف النهائي للطلبات متاح لحساب المطوّر فقط."}
+            </p>
+            {canDelete && (
+              <form action={removeDuplicateOrders}>
                 <DupDelete label={`حذف كل المكرر (${extraCount})`} />
               </form>
-            ) : (
-              <p className="muted" style={{ marginTop: 8 }}>الحذف النهائي للطلبات متاح لحساب المطوّر فقط.</p>
             )}
-          </div>
+          </section>
 
-          {groups.map((g) => (
-            <div key={g.key} className="soft-card" style={{ marginTop: 14 }}>
-              <p>
-                <strong dir="auto">{g.keep.customerName}</strong> · <span dir="ltr">{g.keep.phone}</span> ·{" "}
-                <span dir="auto">{g.keep.productName}</span> · {g.keep.quantity} × {g.keep.color} ·{" "}
-                {formatMoney(g.keep.totalCents, g.keep.currency)}
-              </p>
-              <ul style={{ margin: "10px 0", paddingInlineStart: 18, lineHeight: 1.9 }}>
-                <li>
-                  <Link href={`/admin/orders/${g.keep.id}`}>{g.keep.ref}</Link> · {fmtDate(g.keep.createdAt)} ·{" "}
-                  <strong>يبقى</strong>
-                </li>
-                {g.extra.map((o) => (
-                  <li key={o.id}>
-                    <Link href={`/admin/orders/${o.id}`}>{o.ref}</Link> · {fmtDate(o.createdAt)} · يُحذف
-                  </li>
-                ))}
-              </ul>
-              {canDelete && (
-                <form action={removeDuplicateOrders}>
-                  <input type="hidden" name="key" value={g.key} />
-                  <DupDelete label={`حذف المكرر (${g.extra.length}) وإبقاء واحد`} />
-                </form>
-              )}
-            </div>
-          ))}
+          <div className="dups">
+            {groups.map((g) => (
+              <section key={g.key} className="card dup">
+                <header>
+                  <div>
+                    <h2 dir="auto">{g.keep.customerName}</h2>
+                    <bdi dir="ltr">{g.keep.phone}</bdi>
+                  </div>
+                  <strong>{formatMoney(g.keep.totalCents, g.keep.currency)}</strong>
+                </header>
+                <p dir="auto">
+                  {g.keep.productName}
+                  {g.keep.color && g.keep.color !== "—" ? ` · ${g.keep.color}` : ""} × {g.keep.quantity}
+                </p>
+                <ul>
+                  {[g.keep, ...g.extra].map((o, i) => (
+                    <li key={o.id}>
+                      <Link href={`/admin/orders/${o.id}`}>
+                        <bdi className="o-ref">{o.ref}</bdi>
+                        <span>{fmtWhen(o.createdAt)}</span>
+                        <em className={i ? "" : "is-first"}>{i ? "مكرر" : "الأول"}</em>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {canDelete && (
+                  <form action={removeDuplicateOrders}>
+                    <input type="hidden" name="key" value={g.key} />
+                    <DupDelete label={`حذف المكرر (${g.extra.length}) وإبقاء واحد`} />
+                  </form>
+                )}
+              </section>
+            ))}
+          </div>
         </>
       )}
     </>

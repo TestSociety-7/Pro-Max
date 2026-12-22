@@ -94,10 +94,18 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             </dd>
             <dt>العنوان</dt>
             <dd dir="auto">{o.address}</dd>
-            <dt>المدينة / المنطقة</dt>
-            <dd dir="auto">{o.area || "—"}</dd>
-            <dt>ملاحظة التوصيل</dt>
-            <dd dir="auto">{o.note || "—"}</dd>
+            {o.area && (
+              <>
+                <dt>المنطقة</dt>
+                <dd dir="auto">{o.area}</dd>
+              </>
+            )}
+            {o.note && (
+              <>
+                <dt>ملاحظة التوصيل</dt>
+                <dd dir="auto">{o.note}</dd>
+              </>
+            )}
           </dl>
           {can(me, "orders.edit") && (
             <details className="fold">
@@ -176,8 +184,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <>
                 <dt>المنتج</dt>
                 <dd dir="auto">{o.productName}</dd>
-                <dt>اللون</dt>
-                <dd dir="auto">{o.color}</dd>
+                {o.color && o.color !== "—" && (
+                  <>
+                    <dt>اللون</dt>
+                    <dd dir="auto">{o.color}</dd>
+                  </>
+                )}
                 <dt>الكمية</dt>
                 <dd>{o.quantity}</dd>
                 {isOffer ? (
@@ -200,10 +212,18 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               نقداً عند الاستلام
               {o.status === "delivered" && seesSales(me.role) ? " · تم التحصيل" : ""}
             </dd>
-            <dt>المخزن</dt>
-            <dd>{o.readyAt ? `جاهز للاستلام · ${fmtDate(o.readyAt)}` : o.status === "confirmed" || o.status === "preparing" ? "قيد التجهيز" : "—"}</dd>
-            <dt>شركة التوصيل</dt>
-            <dd>{o.companyId ? (company?.name ?? "شركة محذوفة") : "—"}</dd>
+            {(o.readyAt || o.status === "confirmed" || o.status === "preparing") && (
+              <>
+                <dt>المخزن</dt>
+                <dd>{o.readyAt ? `جاهز للاستلام · ${fmtDate(o.readyAt)}` : "قيد التجهيز"}</dd>
+              </>
+            )}
+            {o.companyId > 0 && (
+              <>
+                <dt>شركة التوصيل</dt>
+                <dd>{company?.name ?? "شركة محذوفة"}</dd>
+              </>
+            )}
             <dt>السائق</dt>
             <dd>
               {o.driverId ? (driver?.name ?? "سائق محذوف") : "غير مُسند"}

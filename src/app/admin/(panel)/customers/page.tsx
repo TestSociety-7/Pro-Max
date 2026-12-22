@@ -4,7 +4,7 @@ import { listCustomers } from "@/lib/ops";
 import { formatMoney } from "@/lib/content";
 import { whatsappDigits } from "@/lib/validation";
 import { CustomersBoard, type CustomerRow } from "../../CustomersBoard";
-import { fmtDay } from "../../fmt";
+import { dayKey, fmtDay } from "../../fmt";
 
 /** Every customer, and one WhatsApp message for the ones the manager picks (person 2026-12-22). */
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -22,7 +22,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       area: c.area,
       orders: c.orders,
       open: c.openOrders,
-      last: fmtDay(c.lastAt),
+      last: dayKey(c.lastAt) === dayKey(new Date()) ? "اليوم" : fmtDay(c.lastAt),
       messaged: c.messagedAt ? fmtDay(c.messagedAt) : "",
       collected: sales ? formatMoney(c.deliveredCents, c.currency) : "",
       // the orders page hides previous days from everyone but the developer

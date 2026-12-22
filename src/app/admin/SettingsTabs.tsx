@@ -25,10 +25,10 @@ export function SettingsTabs({ names, children }: { names: { title: string; line
         {names.map((n, i) => (
           <button key={n.title} type="button" role="tab" id={`set-t${i}`} aria-controls={`set-p${i}`} aria-selected={on === i} onClick={() => setOn(i)}>
             <b>{n.title}</b>
-            <small>{n.line}</small>
           </button>
         ))}
       </div>
+      <p className="set-line">{names[on].line}</p>
       <div ref={box}>
         {Children.toArray(children).map((c, i) => (
           <div key={i} role="tabpanel" id={`set-p${i}`} aria-labelledby={`set-t${i}`} hidden={on !== i}>

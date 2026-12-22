@@ -33,7 +33,7 @@ export function Translations({ groups }: { groups: TextGroup[] }) {
           <section key={g.title} className="card tr">
             <h2>{g.title}</h2>
             {g.rows.map((r) => (
-              <Row key={r.text} r={r} />
+              <Row key={r.text} r={r} titled={r.text === g.title} />
             ))}
           </section>
         ))
@@ -47,10 +47,10 @@ export function Translations({ groups }: { groups: TextGroup[] }) {
   );
 }
 
-function Row({ r }: { r: TextRow }) {
+function Row({ r, titled }: { r: TextRow; /** the group already carries this text as its title */ titled: boolean }) {
   return (
     <div className="tr-row">
-      <p dir="auto">{r.text}</p>
+      {!titled && <p dir="auto">{r.text}</p>}
       <div className="grid-2">
         {LANGS.map((l) => (
           <Field key={l.id} text={r.text} lang={l} initial={r[l.id]} />

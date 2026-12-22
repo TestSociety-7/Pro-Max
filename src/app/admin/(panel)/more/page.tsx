@@ -1,50 +1,68 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { can, requireStaff } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/roles";
 import { logout } from "../../actions";
-import { IcBell, IcBox, IcChart, IcGift, IcGear, IcGlobe, IcKey, IcLogout, IcShield, IcStore, IcUsers } from "../../icons";
+import { IcBell, IcBox, IcChart, IcGear, IcGift, IcGlobe, IcKey, IcLogout, IcPlus, IcShield, IcStore, IcUsers } from "../../icons";
+import { RowGroup } from "../../Rows";
+
+const only = <T,>(list: (T | false)[]) => list.filter((x) => x !== false) as T[];
 
 export default async function MorePage() {
   const me = await requireStaff();
   if (me.role === "employee") redirect("/admin"); // employees see only the orders
-  const items = [
-    can(me, "products.manage") && { href: "/admin/products", label: "المنتجات", Icon: IcBox },
-    can(me, "products.manage") && { href: "/admin/offers", label: "العروض", Icon: IcGift },
-    can(me, "products.manage") && { href: "/admin/translations", label: "الترجمة", Icon: IcGlobe },
-    can(me, "customers.manage") && { href: "/admin/customers", label: "الزبائن", Icon: IcUsers },
-    me.role === "developer" && { href: "/admin/accounts", label: "الحسابات", Icon: IcKey },
-    me.role === "developer" && { href: "/admin/reports", label: "التقارير", Icon: IcChart }, // developer only (person 2026-12-09)
-    me.role === "developer" && { href: "/admin/notify", label: "إرسال إشعار", Icon: IcBell }, // developer only (person 2026-12-11)
-    can(me, "audit.view") && { href: "/admin/audit", label: "سجل التدقيق", Icon: IcShield },
-    can(me, "settings.manage") && { href: "/admin/settings", label: "الإعدادات", Icon: IcGear },
-  ].filter(Boolean) as { href: string; label: string; Icon: () => React.JSX.Element }[];
+  const products = can(me, "products.manage");
+  const dev = me.role === "developer"; // accounts, reports and notifications: developer only (person 2026-12-09, 2026-12-11)
   return (
-    <>
-      <div className="page-head">
+    <div className="more">
+      <header className="me-card">
+        <span className="acc-avatar" aria-hidden>
+          {me.name.trim().charAt(0) || "P"}
+        </span>
         <div>
-          <p className="eyebrow">{ROLE_LABEL[me.role]}</p>
-          <h1><bdi>{me.name}</bdi></h1>
+          <h1>
+            <bdi>{me.name}</bdi>
+          </h1>
+          <p>{ROLE_LABEL[me.role]}</p>
         </div>
-      </div>
-      <div className="more-grid">
-        {items.map(({ href, label, Icon }) => (
-          <Link key={href} href={href} className="more-tile">
-            <Icon />
-            <span>{label}</span>
-          </Link>
-        ))}
-        <a href="/" target="_blank" rel="noopener" className="more-tile">
-          <IcStore />
-          <span>عرض المتجر</span>
-        </a>
-        <form action={logout} className="more-tile-form" data-logged>
-          <button type="submit" className="more-tile">
-            <IcLogout />
-            <span>تسجيل الخروج</span>
+      </header>
+
+      <RowGroup
+        title="المتجر"
+        rows={only([
+          products && { href: "/admin/products", Icon: IcBox, title: "المنتجات", line: "الأسعار والصور والكميات" },
+          products && { href: "/admin/product/new", Icon: IcPlus, title: "إضافة منتج", line: "صورة واسم وسعر" },
+          products && { href: "/admin/offers", Icon: IcGift, title: "العروض", line: "تخفيض سريع وعروض بوقت محدد" },
+          can(me, "customers.manage") && { href: "/admin/customers", Icon: IcUsers, title: "الزبائن", line: "أرقامهم ورسالة واتساب لهم" },
+          products && { href: "/admin/translations", Icon: IcGlobe, title: "الترجمة", line: "أسماء المنتجات بالعبراني والإنجليزي" },
+        ])}
+      />
+      <RowGroup
+        title="الفريق والمتابعة"
+        rows={only([
+          dev && { href: "/admin/accounts", Icon: IcKey, title: "الحسابات", line: "من يدخل اللوحة وصلاحياته" },
+          dev && { href: "/admin/reports", Icon: IcChart, title: "التقارير", line: "المبيعات والتحصيل والمقارنة" },
+          dev && { href: "/admin/notify", Icon: IcBell, title: "إرسال إشعار", line: "رسالة لهواتف الزبائن أو داخل الموقع" },
+          can(me, "audit.view") && { href: "/admin/audit", Icon: IcShield, title: "سجل التدقيق", line: "من فعل ماذا ومتى" },
+        ])}
+      />
+      <RowGroup
+        title="عام"
+        rows={only([
+          can(me, "settings.manage") && { href: "/admin/settings", Icon: IcGear, title: "الإعدادات", line: "اسم المتجر والتوصيل والتواصل" },
+          { href: "/", Icon: IcStore, title: "عرض المتجر", line: "كما يراه الزبون", external: true },
+        ])}
+      >
+        <form action={logout} data-logged>
+          <button type="submit" className="row row-out">
+            <span className="td-ic">
+              <IcLogout />
+            </span>
+            <span className="td-t">
+              <b>تسجيل الخروج</b>
+            </span>
           </button>
         </form>
-      </div>
-    </>
+      </RowGroup>
+    </div>
   );
 }

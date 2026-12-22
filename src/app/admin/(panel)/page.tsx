@@ -3,11 +3,11 @@ import { ordersVisibleSince, seesSales } from "@/lib/roles";
 import { can, greetName, requirePerm } from "@/lib/auth";
 import { listStaff } from "@/lib/ops";
 import { canConfirm } from "@/lib/queue";
-import { IcPhone, IcPlus, IcTrash } from "../icons";
+import { IcCopy, IcPhone, IcPlus, IcTrash } from "../icons";
 import { countOrdersBefore, countWhatsappNotOpened, getCustomProducts, getProduct, getRack, getSettings, listOrders, orderStats, waMarkCounts } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import { BULK_SHIP_FROM, ORDER_STATUSES, STATUS_LABEL, formatMoney, isStatus, isValidCurrency, orderWhatsappText } from "@/lib/content";
-import { CountUp, Tilt } from "../LiveTools";
+import { Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
 import { ConfirmDelete } from "../ConfirmDelete";
@@ -17,7 +17,7 @@ import { ConfirmShipAll } from "../ConfirmShipAll";
 import { LiveVisitors } from "../LiveVisitors";
 import { LiveSearch } from "../LiveSearch";
 import { Welcome } from "../Welcome";
-import { KEEP_DAYS, dayKey, fmtDate, keepFromIso } from "../fmt";
+import { KEEP_DAYS, dayKey, fmtWhen, keepFromIso } from "../fmt";
 import { KeepDaysCleaner } from "../KeepDaysCleaner";
 import { orderPics, type OrderPic } from "@/lib/stock";
 
@@ -89,7 +89,7 @@ export default async function OrdersPage({
   const todayCount = stats.recentCreated.filter((d) => dayKey(d) === today).length;
   const newCount = counts.new ?? 0;
   const hello =
-    (newCount > 0 ? `لديك ${newCount} ${newCount === 1 ? "طلب جديد" : "طلبات جديدة"} بانتظار التأكيد` : "لا توجد طلبات جديدة بانتظارك") +
+    (newCount > 0 ? `${newCount === 1 ? "طلب جديد" : newCount === 2 ? "طلبان جديدان" : newCount <= 10 ? `${newCount} طلبات جديدة` : `${newCount} طلباً جديداً`} بانتظار التأكيد` : "لا توجد طلبات جديدة بانتظارك") +
     (todayCount > 0 ? ` · ${todayCount} اليوم` : "");
   const shipAllCount = BULK_SHIP_FROM.reduce((n, s) => n + (counts[s] ?? 0), 0);
   const openCount = totalCount - (counts.delivered ?? 0) - (counts.cancelled ?? 0);
@@ -148,6 +148,7 @@ export default async function OrdersPage({
         <div>
           <p className="eyebrow">أهلاً <bdi>{greetName(me)}</bdi></p>
           <h1>الطلبات</h1>
+          {manager && <p className="page-sub">{hello}</p>}
         </div>
         <LiveVisitors />
         {can(me, "orders.create") && (
@@ -164,7 +165,7 @@ export default async function OrdersPage({
           </span>
           <span className="td-t">
             <b>دورك الآن</b>
-            <small>أكّد الطلبات الجديدة واحداً بعد واحد</small>
+            <small>أكّد الجديد طلباً بعد طلب</small>
           </span>
           <span className="td-go">ابدأ · {newCount}</span>
         </Link>
@@ -180,16 +181,33 @@ export default async function OrdersPage({
         </Link>
       )}
 
-      {dupExtra > 0 && (
-        <Link href="/admin/orders/duplicates" className="nudge">
-          <span className="nudge-dot" aria-hidden />
-          يوجد {dupExtra} طلب مكرر، اضغط لمراجعتها{can(me, "orders.delete") ? " وحذف الزائد" : ""}
-          <span className="nudge-go" aria-hidden>
-            ←
-          </span>
-        </Link>
+      {seesSales(me.role) && (
+        <section className="stats" aria-label="التحصيل">
+          <Tilt className="stat">
+            <span className="stat-label">للتحصيل عند التسليم</span>
+            <span className="stat-value stat-money">{money(toCollect)}</span>
+            <span className="stat-foot">{openCount} طلب مفتوح</span>
+          </Tilt>
+          <Tilt className="stat">
+            <span className="stat-label">تم تحصيله</span>
+            <span className="stat-value stat-money">{money(delivered)}</span>
+            <span className="stat-foot">{counts.delivered ?? 0} طلب تم توصيله</span>
+          </Tilt>
+        </section>
       )}
 
+      {/* what is done to many orders at once, on one line */}
+      <div className="o-tools">
+        {can(me, "orders.status") && shipAllCount > 0 && (
+          <form action={shipAllOrders}>
+            <ConfirmShipAll count={shipAllCount} />
+          </form>
+        )}
+        {dupExtra > 0 && (
+          <Link href="/admin/orders/duplicates" className="a-btn">
+            <IcCopy /> المكررة <b className="count">{dupExtra}</b>
+          </Link>
+        )}
       {isDev && totalCount > 0 && (
         <details className="dev-tools">
           <summary>
@@ -219,45 +237,7 @@ export default async function OrdersPage({
           </div>
         </details>
       )}
-
-      {manager && (
-      <section className="stats" aria-label="ملخص">
-        <Tilt className="stat stat-hot">
-          <span className="stat-label">طلبات جديدة</span>
-          <span className="stat-value">
-            <CountUp value={counts.new ?? 0} />
-          </span>
-          <span className="stat-foot">بانتظار التأكيد</span>
-        </Tilt>
-        <Tilt className="stat">
-          <span className="stat-label">طلبات اليوم</span>
-          <span className="stat-value">
-            <CountUp value={todayCount} />
-          </span>
-          <span className="stat-foot">من أصل {totalCount} طلب</span>
-        </Tilt>
-        {seesSales(me.role) && (
-        <>
-        <Tilt className="stat">
-          <span className="stat-label">للتحصيل عند التسليم</span>
-          <span className="stat-value stat-money">{money(toCollect)}</span>
-          <span className="stat-foot">{openCount} طلب مفتوح</span>
-        </Tilt>
-        <Tilt className="stat">
-          <span className="stat-label">تم تحصيله</span>
-          <span className="stat-value stat-money">{money(delivered)}</span>
-          <span className="stat-foot">{counts.delivered ?? 0} طلب تم توصيله</span>
-        </Tilt>
-        </>
-        )}
-      </section>
-      )}
-
-      {can(me, "orders.status") && shipAllCount > 0 && (
-        <form action={shipAllOrders} className="ship-all-row">
-          <ConfirmShipAll count={shipAllCount} />
-        </form>
-      )}
+      </div>
 
       {totalCount > 0 && (
         <WaTeams team={team} counts={teamCounts} hrefs={{ all: teamHref(), yes: teamHref("yes"), no: teamHref("no") }} />
@@ -347,9 +327,10 @@ export default async function OrdersPage({
               id: o.id,
               ref: o.ref,
               name: o.customerName,
-              meta: fmtDate(o.createdAt),
+              meta: fmtWhen(o.createdAt),
               area: o.area,
-              item: `${o.quantity} × ${o.color}`,
+              item: [o.productName, o.color === "—" || o.productName.includes(o.color) ? "" : o.color].filter(Boolean).join(" · "),
+              qty: `× ${o.quantity}`,
               total: formatMoney(o.totalCents, o.currency),
               status: o.status,
               statusLabel: STATUS_LABEL[o.status],

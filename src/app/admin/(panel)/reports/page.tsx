@@ -122,14 +122,14 @@ export default async function ReportsPage() {
               )}
             </div>
             {p.products.length > 0 && (
-              <dl className="dl">
+              <ol className="rank">
                 {p.products.map(([name, n]) => (
-                  <div key={name} style={{ display: "contents" }}>
-                    <dt dir="auto">{name}</dt>
-                    <dd>{n}</dd>
-                  </div>
+                  <li key={name} style={{ ["--w" as string]: `${(n / p.products[0][1]) * 100}%` }}>
+                    <span dir="auto">{name}</span>
+                    <b>{n}</b>
+                  </li>
                 ))}
-              </dl>
+              </ol>
             )}
           </section>
         ))}
@@ -230,19 +230,19 @@ export default async function ReportsPage() {
           {byProduct.size === 0 ? (
             <p className="muted">لا توجد طلبات.</p>
           ) : (
-            <dl className="dl">
+            <ol className="rank">
               {[...byProduct.entries()]
                 .sort((a, b) => b[1].n - a[1].n)
-                .map(([p, v]) => (
-                  <div key={p} style={{ display: "contents" }}>
-                    <dt dir="auto">{p}</dt>
-                    <dd>
+                .map(([p, v], _, all) => (
+                  <li key={p} style={{ ["--w" as string]: `${(v.n / all[0][1].n) * 100}%` }}>
+                    <span dir="auto">{p}</span>
+                    <b>
                       {v.n}
-                      {sales && <> · {money(v.cents)}</>}
-                    </dd>
-                  </div>
+                      {sales && <small>{money(v.cents)}</small>}
+                    </b>
+                  </li>
                 ))}
-            </dl>
+            </ol>
           )}
         </section>
 

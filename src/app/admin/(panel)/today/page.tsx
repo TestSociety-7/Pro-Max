@@ -11,6 +11,7 @@ import { dayKey, leftText } from "../../fmt";
 import { IcBox, IcClock, IcCopy, IcGift, IcPhone, IcPlus, IcStore } from "../../icons";
 import { LiveVisitors } from "../../LiveVisitors";
 import { CountUp, Tilt } from "../../LiveTools";
+import { RowGroup } from "../../Rows";
 import { Welcome } from "../../Welcome";
 
 export const metadata = { title: "اليوم" };
@@ -131,25 +132,14 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         )}
       </section>
 
-      <section aria-labelledby="td-quick">
-        <h2 id="td-quick" className="td-h">
-          اختصارات
-        </h2>
-        <div className="more-grid">
-          <Link href="/admin/offers" className="more-tile">
-            <IcGift />
-            <span>عروض وتخفيضات</span>
-          </Link>
-          <Link href="/admin/product/new" className="more-tile">
-            <IcPlus />
-            <span>إضافة منتج</span>
-          </Link>
-          <a href="/" target="_blank" rel="noopener" className="more-tile">
-            <IcStore />
-            <span>عرض المتجر</span>
-          </a>
-        </div>
-      </section>
+      <RowGroup
+        title="اختصارات"
+        rows={[
+          { href: "/admin/offers", Icon: IcGift, title: "عروض وتخفيضات", line: "خفّض سعر منتج أو مدّد عرضاً" },
+          { href: "/admin/product/new", Icon: IcPlus, title: "إضافة منتج", line: "صورة واسم وسعر" },
+          { href: "/", Icon: IcStore, title: "عرض المتجر", line: "كما يراه الزبون", external: true },
+        ]}
+      />
     </>
   );
 }

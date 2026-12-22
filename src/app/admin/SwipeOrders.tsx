@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { IcPhone } from "./icons";
+import { IcPhone, IcTruck } from "./icons";
 import { ContactLink, SendDetails } from "./ContactLink";
 import { CopyOrder } from "./CopyOrder";
-
 import { OrderThumb } from "./OrderThumb";
 import type { OrderPic } from "@/lib/stock";
 import type { WaMark } from "@/lib/content";
@@ -17,6 +16,8 @@ export type OrderRow = {
   meta: string;
   area: string;
   item: string;
+  /** × how many */
+  qty?: string;
   total: string;
   status: string;
   statusLabel: string;
@@ -36,42 +37,46 @@ export type OrderRow = {
 export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, canSend = false, showPhone = false, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; /** «إرسال التفاصيل للزبون» under each order */ canSend?: boolean; /** the customer's number written on the card (employee account) */ showPhone?: boolean; team?: "yes" | "no"; hrefBase?: string }) {
   return (
     <ul className="order-list">
-      {rows.map((o, i) => (
-        <li key={o.id} className={`swipe-row${canMark ? " has-wam" : ""}${canSend || canCall || canCopy ? " has-actions" : ""}`} style={{ ["--i" as string]: Math.min(i, 12) }}>
-          <div className="swipe-card">
+      {rows.map((o) => (
+        <li key={o.id} className="swipe-row">
             <Link href={`${hrefBase}/${o.id}`} className="order-row" draggable={false}>
-              <span className={`o-main${o.pics ? " has-pic" : ""}`}>
-                {o.pics && <OrderThumb pics={o.pics} />}
-                <span className="o-txt">
+              {o.pics && <OrderThumb pics={o.pics} />}
+              <span className="o-txt">
                 <span className="o-name" dir="auto">
                   {o.name}
                 </span>
-                <span className="o-meta">
-                  <bdi className="o-ref">{o.ref}</bdi><span className="o-dot"> · </span><span className="o-when">{o.meta}</span>
-                  {o.area ? (
-                    <>
-                      {" "}
-                      · <span dir="auto">{o.area}</span>
-                    </>
-                  ) : null}
+                <span className="o-item" dir="auto">
+                  <span>{o.item}</span> {o.qty && <b>{o.qty}</b>}
                 </span>
-                {o.waStatus === "not_opened" && <span className="wa-flag">لم يفتح واتساب</span>}
-                {o.driver && <span className="driver-flag">🚚 {o.driver}</span>}
+                <span className="o-meta">
+                  <span className="o-when">{o.meta}</span>
+                  {o.area && (
+                    <>
+                      {" · "}
+                      <bdi>{o.area}</bdi>
+                    </>
+                  )}
                 </span>
               </span>
-              <span className="o-item" dir="auto">
-                {o.item}
+              <span className="o-side">
+                <span className="o-total">{o.total}</span>
+                <span className={`badge badge-${o.status}`}>{o.statusLabel}</span>
+              </span>
+              <span className="o-foot">
+                <bdi className="o-ref">{o.ref}</bdi>
                 {showPhone && (
-                  <>
-                    {" "}
-                    · <bdi dir="ltr">{o.phone}</bdi>
-                  </>
+                  <bdi dir="ltr" className="o-phone">
+                    {o.phone}
+                  </bdi>
+                )}
+                {o.waStatus === "not_opened" && <span className="wa-flag">لم يفتح واتساب</span>}
+                {o.driver && (
+                  <span className="driver-flag">
+                    <IcTruck /> <bdi>{o.driver}</bdi>
+                  </span>
                 )}
               </span>
-              <span className="o-total">{o.total}</span>
-              <span className={`badge badge-${o.status}`}>{o.statusLabel}</span>
             </Link>
-          </div>
           {(canSend || canCall || canCopy) && (
             <div className="o-actions">
               {canSend && <SendDetails order={o} className="oa-send" />}

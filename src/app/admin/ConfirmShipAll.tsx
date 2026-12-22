@@ -23,7 +23,7 @@ export function ConfirmShipAll({ count }: { count: number }) {
       }}
     >
       <IcTruck />
-      {pending ? "جارٍ التحديث…" : armed ? `اضغط مرة أخرى لتأكيد (${count})` : `كل الطلبات ← في الطريق (${count})`}
+      {pending ? "جارٍ التحديث…" : armed ? `اضغط مرة أخرى لتأكيد (${count})` : <>الكل في الطريق <b className="count">{count}</b></>}
     </button>
   );
 }
