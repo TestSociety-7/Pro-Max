@@ -24,7 +24,7 @@ export default async function DriverOrder({ params }: { params: Promise<{ id: st
   const events = (await listOrderEvents(o.id).catch(() => [])).filter((e) => e.kind === "status" || e.kind === "accept" || e.kind === "assign");
   const closed = o.status === "delivered" || o.status === "cancelled";
   const visibleSince = ordersVisibleSince(me.role);
-  if (closed && visibleSince && o.createdAt < visibleSince) redirect("/admin/driver"); // finished + older than 48 hours
+  if (closed && visibleSince && o.createdAt < visibleSince) redirect("/admin/driver"); // finished + from before the current two days
 
   return (
     <>
