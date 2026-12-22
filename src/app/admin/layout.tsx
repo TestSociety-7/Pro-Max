@@ -20,11 +20,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// Opening the panel: hide it before it is drawn when the greeting is about to show (Welcome.tsx).
+const HELLO_BOOT = `try{if(!sessionStorage.getItem("pm_admin_hello")&&localStorage.getItem("pm_admin_home")===location.pathname)document.documentElement.setAttribute("data-hello","wait")}catch(e){}`;
+
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/admin/manifest.webmanifest" crossOrigin="use-credentials" />
+        <script dangerouslySetInnerHTML={{ __html: HELLO_BOOT }} />
       </head>
       <body className="admin">{children}</body>
     </html>

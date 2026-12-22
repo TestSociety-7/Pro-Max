@@ -1684,23 +1684,26 @@ fieldset.card legend + * {
   text-align: center;
   background:
     radial-gradient(60% 50% at 50% 40%, rgba(242, 103, 34, 0.28), transparent 70%),
-    rgba(8, 8, 10, 0.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+    #08080a;
   perspective: 900px;
   cursor: pointer;
   animation: fade 0.4s both;
 }
 .welcome-out {
-  animation: welcome-out 0.7s var(--ease) forwards;
+  animation: welcome-out 0.45s var(--ease) forwards;
 }
 @keyframes welcome-out {
   to {
     opacity: 0;
-    transform: scale(1.06);
-    filter: blur(6px);
+    transform: scale(1.04);
   }
 }
+/* the greeting first, alone; then the panel comes in. If the greeting never arrives (a failed load), the panel
+   shows by itself after 6 seconds. */
+html[data-hello="wait"] .panel { animation: hello-wait 6s step-end both !important; }
+html[data-hello="enter"] .panel { animation: hello-enter 0.5s var(--ease) backwards; }
+@keyframes hello-wait { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes hello-enter { from { opacity: 0; } }
 .welcome-cube {
   position: relative;
   width: 110px;
