@@ -1,5 +1,5 @@
-/* The store's look (person 2026-12-22): large photos, espresso and one orange. All dark (person 2026-12-22);
-   the colours have names at the top of store.css. */
+/* The store's look (person 2026-12-22): large photos, espresso and one orange. Dark, or light when
+   the customer picks it; the colours of both have names at the top of store.css. */
 
 .topbar.topbar-app, .app-bar, .sticky-order, .announce, .footer, .bn, .pb, .jr-phone, .ph, .ins .btn, #pm-splash, .site-note, .cart-toast, .pd-zoom, .wb-card {
   --bg: #14100e;
@@ -7,7 +7,12 @@
   --panel: rgb(24 18 15 / 0.96);
   color: var(--text);
 }
-.topbar.topbar-app, .announce, .footer { background: #14100e; }
+[data-theme="light"] :is(.topbar.topbar-app, .app-bar, .sticky-order, .announce, .footer, #pm-splash, .site-note, .cart-toast, .wb-card) {
+  --bg: #fffaf4;
+  --card: #ffffff;
+  --panel: rgb(255 250 244 / 0.97);
+}
+.topbar.topbar-app, .announce, .footer { background: var(--bar); }
 .topbar.topbar-app { overflow: visible; z-index: 40; }
 .topbar.topbar-app::after { display: none; }
 .footer { border-top: 0; margin-top: 44px; border-radius: 30px 30px 0 0; }
@@ -33,7 +38,12 @@
 @keyframes lg-in { from { opacity: 0; transform: translateY(-6px); } }
 .lg-row { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--glass); }
 .lg-row button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
-.lg-row button[aria-pressed="true"] { background: #f8f2ea; color: #1c1410; }
+.lg-row button[aria-pressed="true"] { background: var(--pick); color: var(--pick-ink); }
+.th { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; background: var(--glass); color: var(--text); cursor: pointer; }
+.th svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.th:active svg { transform: scale(0.85) rotate(-20deg); }
+/* the sun leads to light, the moon leads back to dark */
+:root:not([data-theme="light"]) .th-moon, [data-theme="light"] .th-sun { display: none; }
 
 /* ---------- old price, new price ---------- */
 .prc { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.45em; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -46,7 +56,7 @@
 .prc.is-drop b { opacity: 0.85; }
 .prc.is-done b { transform-origin: 50% 80%; animation: prc-land 0.7s cubic-bezier(0.2, 1.5, 0.4, 1); }
 @keyframes prc-cut { from { transform: rotate(-9deg) scaleX(0); } }
-@keyframes prc-land { 35% { transform: scale(1.09); color: #fff; } }
+@keyframes prc-land { 35% { transform: scale(1.09); color: var(--text); } }
 .prc b { display: inline-block; }
 .bn-copy .prc { font-size: 1.5rem; --strike: #ff7a30; }
 .bn-copy .prc s { color: rgb(248 242 234 / 0.72); }
@@ -110,10 +120,10 @@
 @keyframes qty-pop { from { transform: scale(0.6); } }
 
 /* the cart under the thumb while shopping on the home page */
-.cart-bar { position: fixed; z-index: 45; inset-inline: 10px; bottom: calc(92px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; max-width: 520px; margin-inline: auto; padding: 7px; border-radius: 22px; background: #241a15; color: var(--text); box-shadow: inset 0 0 0 1px rgb(255 149 80 / 0.4), 0 18px 40px -12px rgb(0 0 0 / 0.8); animation: cb-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+.cart-bar { position: fixed; z-index: 45; inset-inline: 10px; bottom: calc(92px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; max-width: 520px; margin-inline: auto; padding: 7px; border-radius: 22px; background: var(--menu); color: var(--text); box-shadow: inset 0 0 0 1px rgb(255 149 80 / 0.4), 0 18px 40px -12px rgb(var(--shade) / 0.8); animation: cb-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 .cb-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 0 5px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .cb-pics { display: flex; flex: none; }
-.cb-pics img { width: 40px; height: 40px; border-radius: 13px; object-fit: cover; background: var(--photo); box-shadow: 0 0 0 2px #241a15; }
+.cb-pics img { width: 40px; height: 40px; border-radius: 13px; object-fit: cover; background: var(--photo); box-shadow: 0 0 0 2px var(--card); }
 .cb-pics img + img { margin-inline-start: -16px; }
 .cb-text { display: grid; line-height: 1.35; white-space: nowrap; }
 .cb-text small { color: var(--muted); font-size: 0.76rem; font-weight: 700; }
@@ -404,7 +414,8 @@ body:has(.cart-bar) .footer { padding-bottom: calc(190px + env(safe-area-inset-b
 }
 /* the smallest phones */
 @media (max-width: 359.9px) {
-  .topbar.topbar-app { gap: 4px; }
+  .topbar.topbar-app { gap: 4px; padding-inline: 8px; }
+  .topbar-app .tb-side { gap: 4px; }
   .topbar-app .lg-btn svg { display: none; }
   .topbar-app .lg-btn { padding: 0 4px; }
   .topbar-app [data-cart-target] { flex: none; }

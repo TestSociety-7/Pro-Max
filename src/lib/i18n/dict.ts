@@ -21,6 +21,7 @@ export const DICT: [ar: string, he: string, en: string][] = [
   ["لحظة…", "רגע…", "One moment…"],
   ["السابق", "הקודם", "Previous"],
   ["التالي", "הבא", "Next"],
+  ["تبديل بين الفاتح والداكن", "מעבר בין בהיר לכהה", "Switch between light and dark"],
   ["العودة للمتجر", "חזרה לחנות", "Back to the store"],
   ["تواصل معنا", "יצירת קשר", "Contact us"],
   ["تابعنا على إنستغرام @p.max.co00", "עקבו אחרינו באינסטגרם @p.max.co00", "Follow us on Instagram @p.max.co00"],

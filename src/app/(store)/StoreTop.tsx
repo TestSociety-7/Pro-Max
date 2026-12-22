@@ -1,6 +1,7 @@
 import { MyOrdersLink } from "./CustomerApp";
 import { AppBar } from "./appbar";
 import { LangSwitch } from "./lang";
+import { ThemeSwitch } from "./theme";
 import { getI18n } from "@/lib/i18n/server";
 
 /** The store's name in the middle of the top bar, in the customer's language. */
@@ -26,6 +27,7 @@ export async function SubPage({ on = "page", children }: { on?: "track" | "page"
           <a href="/" className="tb-back" aria-label={t("العودة للمتجر")}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </a>
+          <ThemeSwitch />
         </div>
         <Wordmark />
         <div className="tb-side tb-end">

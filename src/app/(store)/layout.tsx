@@ -34,6 +34,9 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+// Light or dark before anything is painted; ?theme=light or ?theme=dark in a link picks one.
+const THEME_BOOT = `try{var q=/[?&]theme=(light|dark)\\b/.exec(location.search);if(q)localStorage.setItem("pm_theme",q[1]);if((q?q[1]:localStorage.getItem("pm_theme"))==="light")document.documentElement.dataset.theme="light"}catch(e){}`;
+
 const IMG_RETRY = `(function(){function r(i){if(i.dataset.r)return;var s=i.currentSrc||i.src;if(!s)return;i.dataset.r="1";setTimeout(function(){i.removeAttribute("srcset");i.src=s+(s.indexOf("?")<0?"?":"&")+"r=1"},600)}addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="IMG")r(t)},true);addEventListener("load",function(){document.querySelectorAll("img").forEach(function(i){if(i.complete&&!i.naturalWidth&&(i.currentSrc||i.src))r(i)})})})();`;
 
 // Splash on the first customer visit and the first launch from the home-screen icon; ?splash=1 forces it.
@@ -55,6 +58,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
     <html lang={lang} dir={dir} suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         {/* If a photo fails to load (weak mobile signal), try it once more instead of leaving a broken "?" icon. */}
         <script dangerouslySetInnerHTML={{ __html: IMG_RETRY }} />
         <script dangerouslySetInnerHTML={{ __html: APP_BOOT }} />

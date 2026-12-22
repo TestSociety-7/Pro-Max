@@ -17,6 +17,7 @@ import type { BundleView, OfferView } from "./offers";
 import { iconFor } from "./FeatureIcon";
 import type { Photo, ProductView, Video } from "./product";
 import { LangRow, LangSwitch } from "./lang";
+import { ThemeSwitch } from "./theme";
 import { getI18n } from "@/lib/i18n/server";
 import { langHref } from "@/lib/i18n/core";
 import { hasPolicies } from "./policies/parts";
@@ -361,6 +362,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
       <header className="topbar topbar-app">
         <div className="tb-side tb-start">
           <MyOrdersLink />
+          <ThemeSwitch />
           {phone && (
             <a className="topbar-phone" href={`tel:${phone}`}>
               <PhoneIcon />
