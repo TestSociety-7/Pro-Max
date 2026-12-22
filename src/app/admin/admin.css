@@ -2754,14 +2754,14 @@ body.admin { background: radial-gradient(70% 320px at 85% -80px, rgba(242, 103, 
    can move it (person 2026-12-22, home-screen app on iPhone). See AppShell.tsx */
 @media (max-width: 959.98px) {
   html:has(.panel:not(.panel-solo)) { height: 100%; overflow: hidden; overscroll-behavior: none; }
-  html:has(.panel:not(.panel-solo)) body.admin { position: fixed; top: 0; left: 0; right: 0; width: 100%; height: 100svh; height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
+  html:has(.panel:not(.panel-solo)) body.admin { position: fixed; left: 0; right: 0; width: 100%; height: 100svh; height: var(--app-h, 100dvh); min-height: 0; overflow: hidden; overscroll-behavior: none; top: var(--app-y, 0px); }
   .panel:not(.panel-solo) { position: relative; height: 100%; min-height: 0; }
   .panel:not(.panel-solo) .panel-body { height: 100%; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
-  .panel:not(.panel-solo) .panel-main { min-height: calc(100% - 63px - env(safe-area-inset-top)); }
+  .panel:not(.panel-solo) .panel-main { min-height: calc(100% + 1px); padding-bottom: calc(110px + env(safe-area-inset-bottom) + var(--kb, 0px)); }
   .tabbar { position: absolute; }
-  html[data-kb] .tabbar { visibility: hidden; }
+  .tabbar { touch-action: none; }
 }
 @media (max-width: 959.98px) and (display-mode: standalone) {
   /* the installed app has no browser bars: 100vh is the whole screen */
-  html:has(.panel:not(.panel-solo)) body.admin { height: 100vh; }
+  html:has(.panel:not(.panel-solo)) body.admin { height: var(--app-h, 100vh); }
 }
