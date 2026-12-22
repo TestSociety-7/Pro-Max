@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requirePerm } from "@/lib/auth";
+import { getMainRole, requirePerm } from "@/lib/auth";
 import { STATUS_LABEL, isStatus } from "@/lib/content";
 import { listAudit, listStaff, type AuditEntry } from "@/lib/ops";
 import { ROLE_SHORT, isRole } from "@/lib/roles";
@@ -28,6 +28,7 @@ const ACTION_LABEL: Record<string, string> = {
   "customer.message": "رسالة للزبون",
   "customer.call": "اتصال بالزبون",
   "customer.whatsapp": "فتح واتساب الزبون",
+  "customers.whatsapp": "رسالة واتساب للزبائن",
   "account.create": "إنشاء حساب",
   "account.update": "تعديل حساب",
   "account.delete": "حذف حساب",
@@ -92,7 +93,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().slice(0, 80);
   const kind = sp.kind === "do" || sp.kind === "ui" ? sp.kind : undefined;
-  const staff = await listStaff().catch(() => []);
+  const [staff, mainRole] = await Promise.all([listStaff().catch(() => []), getMainRole()]);
   const who = sp.who !== undefined && /^\d{1,9}$/.test(sp.who) ? Number(sp.who) : undefined;
   const shown = Math.min(Math.max(PAGE, Math.floor(Number(sp.n) || PAGE)), 5000);
   const actions = q ? Object.keys(ACTION_LABEL).filter((k) => ACTION_LABEL[k].includes(q)) : [];
@@ -108,7 +109,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     const qs = p.toString();
     return `/admin/audit${qs ? `?${qs}` : ""}`;
   };
-  const people = [{ id: 0, name: "الحساب الرئيسي", role: "" }, ...staff.map((u) => ({ id: u.id, name: u.name, role: ROLE_SHORT[u.role] as string }))];
+  const people = [...(mainRole === "developer" ? [] : [{ id: 0, name: "الحساب الرئيسي", role: "" }]), ...staff.filter((u) => u.role !== "developer").map((u) => ({ id: u.id, name: u.name, role: ROLE_SHORT[u.role] as string }))];
 
   return (
     <>

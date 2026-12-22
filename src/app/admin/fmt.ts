@@ -12,6 +12,11 @@ export function fmtDate(iso: string, withYear = false) {
   });
 }
 
+/** day and month only */
+export function fmtDay(iso: string) {
+  return new Date(iso).toLocaleDateString("ar-u-nu-latn", { timeZone: ADMIN_TZ, day: "numeric", month: "short" });
+}
+
 export function dayKey(iso: string | Date) {
   return new Date(iso).toLocaleDateString("en-CA", { timeZone: ADMIN_TZ });
 }

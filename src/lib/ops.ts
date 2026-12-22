@@ -151,7 +151,7 @@ export type AuditEntry = { id: number; at: string; actorName: string; actorRole:
 /** who: an account id (0 = the main login). kind: "do" = changes and contacts, "ui" = pages, presses and searches. */
 export async function listAudit(opts: { q?: string; limit?: number; who?: number; kind?: "do" | "ui"; actions?: string[] }): Promise<AuditEntry[]> {
   const args: (string | number)[] = [];
-  const parts: string[] = [];
+  const parts: string[] = ["actor_role <> 'developer'"]; // the developer's own actions never show (person 2026-12-22); they stay saved
   const q = opts.q?.trim().replace(/[%_]/g, "");
   if (q) {
     const named = opts.actions ?? []; // actions whose Arabic name matches the search
@@ -163,7 +163,7 @@ export async function listAudit(opts: { q?: string; limit?: number; who?: number
     args.push(opts.who);
   }
   if (opts.kind) parts.push(opts.kind === "ui" ? "action LIKE 'ui.%'" : "action NOT LIKE 'ui.%'");
-  const where = parts.length ? `WHERE ${parts.join(" AND ")}` : "";
+  const where = `WHERE ${parts.join(" AND ")}`;
   args.push(Math.min(Math.max(opts.limit ?? 200, 1), 5001));
   const rows = await (await db()).query(`SELECT * FROM audit_log ${where} ORDER BY at DESC, id DESC LIMIT ?`, args);
   return rows.map((r) => ({
@@ -613,29 +613,41 @@ export async function rateLimited(key: string, max: number, windowMs: number): P
 
 /* ------------------------------ customers ------------------------------ */
 
-export type CustomerSummary = { phone: string; name: string; orders: number; deliveredCents: number; openOrders: number; lastAt: string; area: string; currency: string };
+export type CustomerSummary = { phone: string; name: string; orders: number; deliveredCents: number; openOrders: number; lastAt: string; area: string; currency: string;
+  /** one per customer, however the phone was typed */
+  key: string;
+  /** when their chat was last opened from «رسالة للزبائن» ("" = never) */
+  messagedAt: string };
 
-export async function listCustomers(q = ""): Promise<CustomerSummary[]> {
-  const rows = await (await db()).query(
-    "SELECT customer_name, phone, area, status, total_cents, currency, created_at FROM orders ORDER BY created_at ASC",
-  );
+export async function listCustomers(): Promise<CustomerSummary[]> {
+  const c = await db();
+  const [rows, sent] = await Promise.all([
+    c.query("SELECT customer_name, phone, area, status, total_cents, currency, created_at FROM orders ORDER BY created_at ASC"),
+    c.query("SELECT phone_key, at FROM customer_wa"),
+  ]);
+  const messaged = new Map(sent.map((r) => [String(r.phone_key), String(r.at)]));
   const map = new Map<string, CustomerSummary>();
   for (const r of rows) {
     const key = digits(String(r.phone)) || String(r.phone);
-    const c = map.get(key) ?? { phone: String(r.phone), name: "", orders: 0, deliveredCents: 0, openOrders: 0, lastAt: "", area: "", currency: String(r.currency) };
-    c.name = String(r.customer_name);
-    c.phone = String(r.phone);
-    c.area = String(r.area ?? "");
-    c.lastAt = String(r.created_at);
-    c.orders++;
-    if (r.status === "delivered") c.deliveredCents += Number(r.total_cents);
-    else if (r.status !== "cancelled" && r.status !== "failed") c.openOrders++;
-    map.set(key, c);
+    const o = map.get(key) ?? { phone: String(r.phone), name: "", orders: 0, deliveredCents: 0, openOrders: 0, lastAt: "", area: "", currency: String(r.currency), key, messagedAt: messaged.get(key) ?? "" };
+    o.name = String(r.customer_name);
+    o.phone = String(r.phone);
+    o.area = String(r.area ?? "");
+    o.lastAt = String(r.created_at);
+    o.orders++;
+    if (r.status === "delivered") o.deliveredCents += Number(r.total_cents);
+    else if (r.status !== "cancelled" && r.status !== "failed") o.openOrders++;
+    map.set(key, o);
   }
-  let list = [...map.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
-  const t = q.trim();
-  if (t) list = list.filter((c) => c.name.includes(t) || c.phone.replace(/\D/g, "").includes(t.replace(/\D/g, "") || "\u0000") || c.area.includes(t));
-  return list;
+  return [...map.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+}
+
+/** The customer's chat was opened with the message ready. Whether Send was pressed only WhatsApp knows. */
+export async function markCustomerMessaged(key: string): Promise<{ name: string; phone: string } | null> {
+  const customer = (await listCustomers()).find((x) => x.key === key);
+  if (!customer) return null;
+  await (await db()).query("INSERT INTO customer_wa (phone_key, at) VALUES (?, ?) ON CONFLICT (phone_key) DO UPDATE SET at = excluded.at", [key, nowIso()]);
+  return { name: customer.name, phone: customer.phone };
 }
 
 /* ------------------------------- reports ------------------------------- */
