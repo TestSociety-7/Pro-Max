@@ -103,3 +103,19 @@
 .pv-btn { margin-block: 8px 13px; padding: 10px; border-radius: 14px; background: var(--accent); color: #fff; font-size: 0.84rem; font-weight: 800; text-align: center; }
 @media (min-width: 980px) { .pv-card { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .bd-extra, .bd-note { animation: none; } }
+
+/* «حدد المنتج»: a frame around the product in a busy photo */
+.pf { width: min(560px, 100vw); max-width: none; max-height: 100dvh; margin: auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); border: 1px solid var(--line-2); border-radius: 26px; background: #0d0a09; color: var(--text); overflow: auto; }
+.pf::backdrop { background: rgba(0, 0, 0, 0.82); }
+.pf h2 { margin: 0; font-size: 1.15rem; }
+.pf p { margin: 4px 0 14px; color: var(--muted); font-size: 0.9rem; }
+.pf-area { position: relative; width: fit-content; margin: 0 auto; overflow: hidden; border-radius: 16px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; direction: ltr; }
+.pf-area img { display: block; max-width: 100%; max-height: calc(100dvh - 250px); pointer-events: none; -webkit-touch-callout: none; }
+.pf-box { position: absolute; border: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.58); cursor: move; }
+.pf-box i { position: absolute; width: 26px; height: 26px; border: 5px solid #fff; }
+.pf-box i:nth-child(1) { left: -4px; top: -4px; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
+.pf-box i:nth-child(2) { right: -4px; top: -4px; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
+.pf-box i:nth-child(3) { left: -4px; bottom: -4px; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
+.pf-box i:nth-child(4) { right: -4px; bottom: -4px; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
+.pf-acts { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 16px; }
+.pf-acts .a-btn { min-height: 50px; }

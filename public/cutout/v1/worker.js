@@ -97,6 +97,19 @@ function mainParts(m) {
   }
   // faint leftovers away from the product would show as dust and push it off the ground
   for (let i = 0; i < m.length; i++) if (!near[i]) m[i] = 0;
+  // where the biggest thing stands, as a first guess for the admin's frame
+  const big = size.indexOf(top);
+  const b = [N, N, 0, 0];
+  for (let i = 0; i < m.length; i++) {
+    if (id[i] !== big || !top) continue;
+    const x = i % N;
+    const y = (i / N) | 0;
+    b[0] = Math.min(b[0], x);
+    b[1] = Math.min(b[1], y);
+    b[2] = Math.max(b[2], x + 1);
+    b[3] = Math.max(b[3], y + 1);
+  }
+  return top ? b.map((v) => v / N) : [0.15, 0.1, 0.85, 0.9];
 }
 
 /** Is everything behind the product one calm surface? */
@@ -168,7 +181,7 @@ self.onmessage = async (e) => {
       if (v > hi) hi = v;
     }
     for (let i = 0; i < m.length; i++) m[i] = (m[i] - lo) / (hi - lo || 1);
-    mainParts(m);
+    const frame = mainParts(m);
 
     // is it one clear product, or a scene with people, food and boxes?
     let area = 0;
@@ -244,7 +257,7 @@ self.onmessage = async (e) => {
     const ch = Math.min(h, y1 + 5) - y0;
     const out = new Uint8ClampedArray(cw * ch * 4);
     for (let y = 0; y < ch; y++) out.set(px.subarray(((y0 + y) * w + x0) * 4, ((y0 + y) * w + x0 + cw) * 4), y * cw * 4);
-    self.postMessage({ id, w: cw, h: ch, data: out.buffer, good, stats: { area: area / N / N, unsure: unsure / area, edge: edge / (12 * N) } }, [out.buffer]);
+    self.postMessage({ id, w: cw, h: ch, data: out.buffer, good, frame, stats: { area: area / N / N, unsure: unsure / area, edge: edge / (12 * N) } }, [out.buffer]);
   } catch (err) {
     self.postMessage({ id, error: String((err && err.message) || err) });
   }

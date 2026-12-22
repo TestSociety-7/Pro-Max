@@ -6,16 +6,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { uploadProductImage } from "./actions";
+import { cropTo, ProductFrame, type Frame } from "./ProductFrame";
 import { mediaUrl, type ProductImage, type ProductPic } from "@/lib/content";
 
 type Made = { url: string; blob: Blob; w: number; h: number; image?: ProductImage };
-type Reply = { id: number; w: number; h: number; data: ArrayBuffer; good: boolean; error?: string };
+type Reply = { id: number; w: number; h: number; data: ArrayBuffer; good: boolean; frame?: Frame; error?: string };
 
 let worker: Worker | null = null;
 let seq = 0;
 /** Runs in the background, so the page stays smooth; the files load once, on first use. */
 function removeBackground(px: ImageData): Promise<Reply> {
-  worker ??= new Worker("/cutout/v1/worker.js?v=3");
+  worker ??= new Worker("/cutout/v1/worker.js?v=4");
   const w = worker;
   const id = ++seq;
   return new Promise((resolve, reject) => {
@@ -66,7 +67,7 @@ function trimClear(px: ImageData): Reply | null {
   return { id: 0, w: cw, h: ch, data: out.buffer, good: true };
 }
 
-async function make(src: Blob): Promise<{ made: Made; good: boolean }> {
+async function make(src: Blob): Promise<{ made: Made; good: boolean; frame?: Frame }> {
   const bmp = await createImageBitmap(src);
   const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
@@ -85,7 +86,7 @@ async function make(src: Blob): Promise<{ made: Made; good: boolean }> {
   let blob = await as("image/webp");
   if (!blob || blob.type !== "image/webp") blob = await as("image/png");
   if (!blob) throw new Error("encode");
-  return { made: { url: URL.createObjectURL(blob), blob, w: r.w, h: r.h }, good: r.good };
+  return { made: { url: URL.createObjectURL(blob), blob, w: r.w, h: r.h }, good: r.good, frame: r.frame };
 }
 
 export function CutPicker({ initial, first, shipped }: { initial: ProductImage | null; /** the product's main photo now */ first: ProductImage | null; /** the photo a main product already has */ shipped?: ProductPic }) {
@@ -98,6 +99,9 @@ export function CutPicker({ initial, first, shipped }: { initial: ProductImage |
   const box = useRef<HTMLDivElement>(null);
   const seen = useRef(first?.full ?? "");
   const run = useRef(0);
+  // the photo behind the current cut-out, and where the product seems to stand in it
+  const last = useRef<{ blob: Blob; frame: Frame } | null>(null);
+  const [framing, setFraming] = useState<{ url: string; blob: Blob; frame: Frame } | null>(null);
   const busyRef = useRef(false);
   busyRef.current = busy;
 
@@ -115,24 +119,26 @@ export function CutPicker({ initial, first, shipped }: { initial: ProductImage |
     return { ...m, image: r.image };
   };
 
-  const work = async (source: () => Promise<Blob>, forced: boolean) => {
+  const work = async (source: () => Promise<Blob>, forced: boolean, framed = false) => {
     const mine = ++run.current;
     setBusy(true);
     setMsg("");
     setWarn("");
     try {
-      const { made: m, good } = await make(await source());
+      const blob = await source();
+      const { made: m, good, frame } = await make(blob);
       if (mine !== run.current) return;
+      if (!framed) last.current = { blob, frame: frame ?? [0.15, 0.1, 0.85, 0.9] };
       if (good || forced) {
         const up = await upload(m);
         if (mine !== run.current) return;
         setMade(up ?? m);
         setUse(up ? "cut" : "photo");
-        if (!good) setWarn("تأكد من الصورة: فيها أكثر من المنتج. الأفضل صورة للمنتج لوحده.");
+        if (!good && !framed) setWarn("تأكد من الصورة: قد يكون فيها أكثر من المنتج. اضغط «حدد المنتج في الصورة» ليبقى المنتج وحده.");
       } else {
         setMade(m);
         setUse("photo");
-        setWarn("في الصورة أشياء غير المنتج، فتركناها كما هي داخل إطار. لأجمل شكل اختر صورة للمنتج لوحده.");
+        setWarn("في الصورة أشياء غير المنتج. اضغط «حدد المنتج في الصورة» ليظهر وحده مثل بقية المنتجات.");
       }
     } catch {
       if (mine !== run.current) return;
@@ -145,6 +151,20 @@ export function CutPicker({ initial, first, shipped }: { initial: ProductImage |
   };
   const fromMain = (im: ProductImage, forced: boolean) => work(() => fetch(mediaUrl(im.full)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error("photo")))), forced);
 
+  const openFrame = async () => {
+    if (!last.current && main) {
+      const blob = await fetch(mediaUrl(main.full)).then((r) => (r.ok ? r.blob() : null), () => null);
+      if (blob) last.current = { blob, frame: [0.15, 0.1, 0.85, 0.9] };
+    }
+    const l = last.current;
+    if (!l) return setMsg("تعذّر فتح الصورة. حاول مرة أخرى.");
+    setFraming({ ...l, url: URL.createObjectURL(l.blob) });
+  };
+  const closeFrame = () => {
+    if (framing) URL.revokeObjectURL(framing.url);
+    setFraming(null);
+  };
+
   // a new main photo gets its background removed by itself
   useEffect(() => {
     const on = (e: Event) => {
@@ -153,6 +173,7 @@ export function CutPicker({ initial, first, shipped }: { initial: ProductImage |
       const same = seen.current === (im?.full ?? "");
       seen.current = im?.full ?? "";
       if (same) return;
+      last.current = null;
       if (!im) {
         run.current++;
         setBusy(false);
@@ -234,6 +255,11 @@ export function CutPicker({ initial, first, shipped }: { initial: ProductImage |
         </button>
       </div>
       <div className="cp-tools">
+        {(main || made) && !(shipped && !main) && (
+          <button type="button" className={`a-btn${warn ? " a-btn-primary" : ""}`} disabled={busy} onClick={openFrame}>
+            حدد المنتج في الصورة
+          </button>
+        )}
         {main && (
           <button type="button" className="a-btn" disabled={busy} onClick={() => fromMain(main, true)}>
             أزل خلفية الصورة الرئيسية
@@ -256,6 +282,19 @@ export function CutPicker({ initial, first, shipped }: { initial: ProductImage |
       <p className="cp-warn" role="status">
         {warn}
       </p>
+      {framing && (
+        <ProductFrame
+          src={framing.url}
+          start={framing.frame}
+          onClose={closeFrame}
+          onDone={(f) => {
+            const { blob } = framing;
+            last.current = { blob, frame: f };
+            closeFrame();
+            work(() => cropTo(blob, f), true, true);
+          }}
+        />
+      )}
       {msg && (
         <p className="a-err" role="alert">
           {msg}
