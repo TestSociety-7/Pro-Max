@@ -130,7 +130,8 @@ export function ProductPage({
                   <video src={x.video.src} poster={x.video.poster} width={x.w} height={x.h} controls playsInline preload="none" aria-label={x.video.title} />
                 ) : (
                   <button type="button" onClick={() => setZoom(i)} aria-label={t("تكبير صورة {0}", p.name)}>
-                    <img className={`pd-pic${x.cut ? " is-cut" : ""}${x.w > x.h * 1.15 ? " is-wide" : ""}`} src={x.full} alt={i === 0 ? p.name : t("{0}، صورة {1}", p.name, i + 1)} width={x.w} height={x.h} fetchPriority={i === 0 ? "high" : undefined} decoding="async" />
+                    <img className={`pd-pic${x.cut ? " is-cut" : ""}`} src={x.full} alt={i === 0 ? p.name : t("{0}، صورة {1}", p.name, i + 1)} width={x.w} height={x.h} fetchPriority={i === 0 ? "high" : undefined} decoding="async" />
+                    {!x.cut && <img className="ph-bk" src={x.full} alt="" aria-hidden decoding="async" />}
                   </button>
                 )}
               </div>

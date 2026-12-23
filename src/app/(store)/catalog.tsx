@@ -21,6 +21,7 @@ import { SeasonCard, SeasonSky } from "./season";
 import type { Season } from "@/lib/season";
 import { t } from "./lang";
 import { chooseItem, FAV_VIEW, openProduct, TAB_EVENT, toGrid } from "./open";
+import { Photo } from "./Photo";
 import { Price } from "./Price";
 import { PromoTags, StateTag } from "./Tags";
 
@@ -84,7 +85,7 @@ function Card({ it, i, fav, qty, onFav }: { it: CatalogItem; i: number; fav: boo
     <li className={`pc${it.soldOut ? " is-out" : ""}`} data-reveal style={{ "--i": Math.min(i, 5) } as React.CSSProperties}>
       <div className="pc-top">
         <button type="button" className={`pc-pic${it.cut ? " is-cut" : ""}`} onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={t("تفاصيل {0}", it.name)}>
-          <img src={it.img} alt="" width={it.imageSize[0]} height={it.imageSize[1]} loading="lazy" decoding="async" />
+          <Photo src={it.img} w={it.imageSize[0]} h={it.imageSize[1]} frame={0.8} cut={it.cut} />
         </button>
         <span className="pc-state"><StateTag m={it} /></span>
         <span className="pc-promo"><PromoTags m={it} /></span>
@@ -160,7 +161,7 @@ function Seen({ items }: { items: CatalogItem[] }) {
           <li key={it.key}>
             <button type="button" onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))}>
               <span className={`rs-pic${it.cut ? " is-cut" : ""}`}>
-                <img src={it.img} alt="" width={it.imageSize[0]} height={it.imageSize[1]} loading="lazy" decoding="async" />
+                <Photo src={it.img} w={it.imageSize[0]} h={it.imageSize[1]} frame={0.8} cut={it.cut} />
               </span>
               <b>{it.name}</b>
               <small>{it.price}</small>
@@ -268,8 +269,8 @@ export function Catalog({ items, deals = [], cats = [], promo, season = null, ca
             {season && <SeasonCard season={season} />}
             <HomeDeals items={items} deals={deals} onAll={items.some(onOffer) ? () => (choose("offers"), toGrid()) : undefined} />
             {promo && (
-              <button type="button" className="pb" data-reveal onClick={(e) => openPromo(promo.to, e.currentTarget.querySelector("img"))}>
-                <img src={promo.img} alt="" width={promo.w} height={promo.h} loading="lazy" decoding="async" />
+              <button type="button" className={`pb${promo.w < promo.h * 1.6 ? " is-side" : ""}`} data-reveal onClick={(e) => openPromo(promo.to, e.currentTarget.querySelector("img"))}>
+                <Photo src={promo.img} w={promo.w} h={promo.h} frame={promo.w < promo.h * 1.6 ? 2 : promo.w / promo.h} />
                 <span>
                   {promo.title && <b>{promo.title}</b>}
                   {promo.line && <small>{promo.line}</small>}

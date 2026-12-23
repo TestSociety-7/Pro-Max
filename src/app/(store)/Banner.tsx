@@ -80,6 +80,7 @@ export function Banner({ items }: { items: CatalogItem[] }) {
               {/* the first one with the page, the next when its turn is near */}
               {(i <= at + 1 || i === n - 1) && <img src={it.bannerPic?.full ?? it.full} alt="" width={it.bannerPic?.w ?? it.imageSize[0]} height={it.bannerPic?.h ?? it.imageSize[1]} fetchPriority={i === 0 ? "high" : "low"} decoding="async" />}
             </button>
+            {!it.cut || it.bannerPic ? (i <= at + 1 || i === n - 1) && <img className="ph-bk" src={it.bannerPic?.full ?? it.full} alt="" aria-hidden loading="lazy" decoding="async" /> : null}
             <div className="bn-copy">
               <h2>{it.phrase}</h2>
               <p>

@@ -9,6 +9,6 @@ export async function POST(req: Request) {
   // the preview shares the live customers and orders: only the live site sends
   if (process.env.VERCEL && process.env.VERCEL_ENV !== "production") return new Response(null, { status: 204 });
   const r = await runJobs();
-  if (r.carts || r.summary) console.log("jobs", r);
+  console.log("jobs", r); // always, so the Vercel log shows that the schedule runs
   return Response.json(r);
 }

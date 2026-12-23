@@ -8,6 +8,7 @@ import { t } from "./lang";
 import { chooseOffer } from "./offers";
 import { chooseItem, openProduct } from "./open";
 import { Price } from "./Price";
+import { Photo } from "./Photo";
 
 /** An offer or the bundle, shown next to the discounted products. */
 export type DealView = {
@@ -68,7 +69,7 @@ export function HomeDeals({ items, deals, onAll }: { items: CatalogItem[]; deals
           <li key={c.key} className="tk-card">
             <button type="button" className={`tk-pics n${c.imgs.length}${c.cut ? " is-cut" : ""}`} onClick={(e) => c.open(e.currentTarget.querySelector("img"))} aria-label={t("تفاصيل {0}", c.name)}>
               {c.imgs.map((m) => (
-                <img key={m.src} src={m.src} alt="" width={m.w} height={m.h} loading="lazy" decoding="async" />
+                <Photo key={m.src} src={m.src} w={m.w} h={m.h} frame={c.imgs.length > 1 ? 0.95 : 0.48} cut={c.cut} />
               ))}
             </button>
             <div className="tk-body">

@@ -4,6 +4,7 @@
 import type { CatalogItem, CategoryView } from "./catalog";
 import { CategoryIcon } from "./icons";
 import { t } from "./lang";
+import { Photo } from "./Photo";
 
 export const countText = (n: number) => (n === 1 ? t("منتج واحد") : n === 2 ? t("منتجان") : n <= 10 ? t("{0} منتجات", n) : t("{0} منتجاً", n));
 
@@ -22,7 +23,7 @@ export function HomeCategories({ cats, items, onPick }: { cats: CategoryView[]; 
             <li key={c.id} data-reveal>
               <button type="button" onClick={() => onPick(c.id)}>
                 <span className={`gc-pic${p.cut ? " is-cut" : ""}`}>
-                  <img src={p.img} alt="" width={p.imageSize[0]} height={p.imageSize[1]} loading="lazy" decoding="async" />
+                  <Photo src={p.img} w={p.imageSize[0]} h={p.imageSize[1]} frame={0.8} cut={p.cut} />
                   <i><CategoryIcon name={c.icon} size={20} /></i>
                 </span>
                 <b>{c.name}</b>
