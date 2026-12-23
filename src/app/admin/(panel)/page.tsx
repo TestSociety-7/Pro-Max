@@ -11,7 +11,7 @@ import { Tilt } from "../LiveTools";
 import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
 import { ConfirmDelete } from "../ConfirmDelete";
-import { deleteAllOrdersForever, deleteOldOrdersForever, shipAllOrders } from "../staff-actions";
+import { deleteAllOrdersForever, deleteOldOrdersForever, settleAllOrders, shipAllOrders } from "../staff-actions";
 import { SettledTabs } from "../SettledTabs";
 import { WaTeams } from "../WaTeams";
 import { ConfirmShipAll } from "../ConfirmShipAll";
@@ -206,6 +206,11 @@ export default async function OrdersPage({
         {can(me, "orders.status") && shipAllCount > 0 && (
           <form action={shipAllOrders}>
             <ConfirmShipAll count={shipAllCount} />
+          </form>
+        )}
+        {me.role === "developer" && openCount > 0 && (
+          <form action={settleAllOrders}>
+            <ConfirmShipAll count={openCount} settle />
           </form>
         )}
         {dupExtra > 0 && (

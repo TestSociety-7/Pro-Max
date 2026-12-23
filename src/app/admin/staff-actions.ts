@@ -25,10 +25,11 @@ import {
   updateOrderItems,
   updateStaff,
   USERNAME_RE,
+  type Actor,
 } from "@/lib/ops";
 import { canConfirm } from "@/lib/queue";
 import { assignDelivery, changeStatus, markReady, messageCustomer, pushNote } from "@/lib/orderflow";
-import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, isWaMark, toCents } from "@/lib/content";
+import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, isWaMark, toCents, type OrderStatus } from "@/lib/content";
 import { cleanPhone } from "@/lib/validation";
 import { EMPLOYEE_DEFAULT_PERMS, EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, ordersVisibleSince, type Role } from "@/lib/roles";
 import { deleteUserSessions } from "@/lib/db";
@@ -353,16 +354,33 @@ export async function settleOrder(orderId: number): Promise<{ ok: boolean; messa
 export async function shipAllOrders() {
   const me = await requirePerm("orders.status");
   const actor = await actorOf(me);
-  const orders = await listOrders({ statuses: BULK_SHIP_FROM, limit: 5000, createdSince: ordersVisibleSince(me.role) });
-  let done = 0;
-  for (let i = 0; i < orders.length; i += 8) {
-    const batch = orders.slice(i, i + 8);
-    const r = await Promise.allSettled(batch.map((o) => changeStatus(o, "shipped", actor)));
-    r.forEach((x, k) => (x.status === "fulfilled" ? done++ : console.error("shipAll", batch[k].ref, x.reason)));
-  }
+  const done = await moveAll(BULK_SHIP_FROM, "shipped", actor, ordersVisibleSince(me.role));
   await audit(actor, "order.shipAll", `${done} طلب ← في الطريق`);
   refresh();
   redirect("/admin");
+}
+
+/** Developer account only: every open order is settled («ترحيل») at once; cancelled ones stay as they are (person 2026-12-23). */
+export async function settleAllOrders() {
+  const me = await requireStaff();
+  if (me.role !== "developer") redirect("/admin");
+  const actor = await actorOf(me);
+  const done = await moveAll([...BULK_SHIP_FROM, "shipped"], "delivered", actor, null);
+  await audit(actor, "order.settleAll", `${done} طلب ← تم ترحيلهم`);
+  refresh();
+  redirect("/admin");
+}
+
+/** Same path as changing each order by hand, eight at a time. Returns how many moved. */
+async function moveAll(from: OrderStatus[], to: OrderStatus, actor: Actor, createdSince: string | null): Promise<number> {
+  const orders = await listOrders({ statuses: from, limit: 5000, createdSince });
+  let done = 0;
+  for (let i = 0; i < orders.length; i += 8) {
+    const batch = orders.slice(i, i + 8);
+    const r = await Promise.allSettled(batch.map((o) => changeStatus(o, to, actor)));
+    r.forEach((x, k) => (x.status === "fulfilled" ? done++ : console.error("moveAll", to, batch[k].ref, x.reason)));
+  }
+  return done;
 }
 
 /** Developer account only: keep the last 2, 3 or 5 days of orders (shop time) and delete the rest. */

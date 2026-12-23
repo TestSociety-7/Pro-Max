@@ -42,6 +42,7 @@ const ACTION_LABEL: Record<string, string> = {
   "order.note": "ملاحظة داخلية",
   "season.save": "وضع الأعياد",
   "settings.save": "حفظ الإعدادات",
+  "order.settleAll": "ترحيل كل الطلبات",
   "order.shipAll": "تحويل كل الطلبات إلى في الطريق",
   "order.deleteAll": "حذف كل الطلبات",
   "order.deleteOld": "حذف الطلبات القديمة",
