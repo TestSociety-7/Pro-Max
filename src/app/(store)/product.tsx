@@ -254,7 +254,7 @@ export function ProductPage({
       </div>
 
       {p.features.length > 0 && (
-        <section className="pd-block" aria-labelledby={`pd-f-${p.key}`}>
+        <section className="pd-block" data-reveal aria-labelledby={`pd-f-${p.key}`}>
           <h2 id={`pd-f-${p.key}`}>{t("المميزات")}</h2>
           <ul className="pd-features">
             {p.features.map((f) => (
@@ -268,7 +268,7 @@ export function ProductPage({
       )}
 
       {(p.offers.length > 0 || p.bundle) && (
-        <section className="pd-block" aria-labelledby={`pd-o-${p.key}`}>
+        <section className="pd-block" data-reveal aria-labelledby={`pd-o-${p.key}`}>
           <h2 id={`pd-o-${p.key}`}>{t("عروض على هذا المنتج")}</h2>
           <div className="pd-offers">
             {p.offers.map((o) => (
@@ -326,7 +326,7 @@ export function ProductPage({
       )}
 
       {p.faqs.length > 0 && (
-        <section className="pd-block pd-faq" aria-labelledby={`pd-q-${p.key}`}>
+        <section className="pd-block pd-faq" data-reveal aria-labelledby={`pd-q-${p.key}`}>
           <h2 id={`pd-q-${p.key}`}>{t("أسئلة شائعة")}</h2>
           {p.faqs.map((f) => (
             <details key={f.q}>
@@ -338,7 +338,7 @@ export function ProductPage({
       )}
 
       {onNext && next && onPrev && prev && (
-        <nav className="pd-near" aria-label={t("منتجات أخرى")}>
+        <nav className="pd-near" data-reveal aria-label={t("منتجات أخرى")}>
           <button type="button" onClick={onPrev}>
             <img src={prev.pic.src} alt="" width={64} height={64} loading="lazy" decoding="async" className={prev.pic.cut ? "is-cut" : ""} />
             <span>{t("السابق")}<b>{prev.name}</b></span>

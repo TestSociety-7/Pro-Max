@@ -325,21 +325,6 @@ p {
   background: #dccbb2;
 }
 
-/* ---------- reveal on scroll ---------- */
-.motion [data-reveal] {
-  opacity: 0;
-  transform: translateY(28px);
-  filter: blur(4px);
-  transition: opacity 0.9s var(--ease) var(--d, 0ms),
-    transform 0.9s var(--ease) var(--d, 0ms),
-    filter 0.9s var(--ease) var(--d, 0ms);
-}
-.motion [data-reveal].in {
-  opacity: 1;
-  transform: none;
-  filter: none;
-}
-
 /* ---------- uses marquee ---------- */
 
 /* ---------- sections ---------- */
@@ -1408,7 +1393,6 @@ img, video, svg, canvas { max-width: 100%; }
 .app-bar > * { position: relative; display: grid; justify-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.66rem; font-weight: 700; text-decoration: none; cursor: pointer; }
 .app-bar svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s var(--ease); }
 .app-bar .on { color: var(--accent-text); }
-.app-bar .on::before { content: ""; position: absolute; top: -9px; width: 22px; height: 3px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
 .app-bar > *:active svg { transform: scale(0.88); }
 .ab-fab { display: grid; place-items: center; width: 54px; height: 54px; margin-top: -26px; border-radius: 50%; color: var(--accent-ink); background: linear-gradient(160deg, #ff9550, var(--accent)); box-shadow: 0 12px 26px -8px var(--accent), 0 0 0 5px var(--bg); }
 .ab-fab svg { width: 25px; height: 25px; }

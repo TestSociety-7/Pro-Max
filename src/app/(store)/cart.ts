@@ -61,9 +61,25 @@ export function setLine(index: number, patch: Partial<CartEntry>) {
   save(list);
 }
 
-export function removeLine(index: number) {
+function removeLine(index: number) {
   const list = cartEntries();
   list.splice(index, 1);
+  save(list);
+}
+
+/** Take a product out of the cart; its place, or -1. */
+export function takeLine(k: string, c: string) {
+  const i = cartEntries().findIndex((e) => e.k === k && e.c === c);
+  if (i >= 0) removeLine(i);
+  return i;
+}
+
+/** «تراجع»: a deleted product goes back to its place. */
+export function putLine(entry: CartEntry, index: number) {
+  const list = cartEntries();
+  const same = list.find((e) => e.k === entry.k && e.c === entry.c);
+  if (same) same.q = Math.max(same.q, entry.q);
+  else list.splice(index, 0, entry);
   save(list);
 }
 

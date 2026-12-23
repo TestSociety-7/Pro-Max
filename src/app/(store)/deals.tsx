@@ -53,7 +53,7 @@ export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealV
   ];
   if (!list.length) return null;
   return (
-    <section className="tk" aria-labelledby="tk-title">
+    <section className="tk" data-reveal aria-labelledby="tk-title">
       <header className="sec-head">
         <h2 id="tk-title">{t("عروض اليوم")}</h2>
         <small>{t("شامل التوصيل")}</small>

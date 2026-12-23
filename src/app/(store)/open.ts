@@ -4,6 +4,8 @@
 export const VIEW_EVENT = "promax:view";
 const OPEN_EVENT = "promax:open-product";
 export const FAV_VIEW = "promax:fav-view";
+/** Which part of the home page the customer picked: "fav" or "all". */
+export const TAB_EVENT = "promax:tab";
 
 /**
  * Open a product page (handled by ProductPages). With `from` (the tapped photo), that photo grows

@@ -19,7 +19,7 @@ export function HomeCategories({ cats, items, onPick }: { cats: CategoryView[]; 
           const mine = items.filter((x) => x.cat === c.id);
           const p = mine.find((x) => !x.cut) ?? mine[0];
           return (
-            <li key={c.id}>
+            <li key={c.id} data-reveal>
               <button type="button" onClick={() => onPick(c.id)}>
                 <span className={`gc-pic${p.cut ? " is-cut" : ""}`}>
                   <img src={p.img} alt="" width={p.imageSize[0]} height={p.imageSize[1]} loading="lazy" decoding="async" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "./lang";
+import { flow, t } from "./lang";
 import { useEffect, useState } from "react";
 import { Price } from "./Price";
 import { ParcelIcon, useOrderCount } from "./CustomerApp";
@@ -27,30 +27,45 @@ export function useSelectedColor(initial: string): [string, (k: string) => void]
   ];
 }
 
-/** Reveals [data-reveal] elements as they scroll into view. Content is visible without JS. */
+/**
+ * [data-reveal] parts rise softly into place, one after the other, when the customer scrolls down to
+ * them (person 2026-12-23). Nothing is ever hidden while it waits: the movement starts only at the
+ * moment a part comes on screen, so it is there without JavaScript and when scrolling fast.
+ */
 export function RevealController() {
   useEffect(() => {
-    const root = document.documentElement;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || !("IntersectionObserver" in window)) return;
-    root.classList.add("motion");
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            e.target.classList.add("in");
-            io.unobserve(e.target);
-          }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    document.documentElement.classList.add("motion");
+    const waiting = new WeakSet<Element>();
+    const io = new IntersectionObserver((entries) => {
+      const rise: IntersectionObserverEntry[] = [];
+      for (const e of entries) {
+        if (!e.isIntersecting) {
+          waiting.add(e.target);
+          continue;
         }
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
-    );
-    const watch = () => document.querySelectorAll("[data-reveal]:not(.in)").forEach((el) => io.observe(el));
+        io.unobserve(e.target);
+        e.target.classList.add("in");
+        // what was on screen from the start, or is met while scrolling up, stays still
+        if (waiting.has(e.target) && e.boundingClientRect.top > innerHeight * 0.4) rise.push(e);
+      }
+      rise
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || flow() * (b.boundingClientRect.left - a.boundingClientRect.left))
+        .forEach((e, i) =>
+          e.target.animate([{ opacity: 0, transform: "translateY(34px) scale(0.985)" }, { opacity: 1, transform: "none" }], { duration: 620, delay: Math.min(i, 4) * 75, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }),
+        );
+    });
+    let raf = 0;
+    const watch = () => {
+      raf = 0;
+      document.querySelectorAll("[data-reveal]:not(.in)").forEach((el) => io.observe(el));
+    };
     watch();
-    // product pages swap in new sections; reveal those too
-    const mo = new MutationObserver(watch);
+    // product pages and filters bring in new parts
+    const mo = new MutationObserver(() => (raf ||= requestAnimationFrame(watch)));
     mo.observe(document.body, { childList: true, subtree: true });
     return () => {
+      cancelAnimationFrame(raf);
       io.disconnect();
       mo.disconnect();
     };

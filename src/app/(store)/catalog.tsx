@@ -15,7 +15,7 @@ import { HomeDeals, type DealView } from "./deals";
 import { InstallSection } from "./install";
 import { ServiceJourney } from "./journey";
 import { t } from "./lang";
-import { chooseItem, FAV_VIEW, openProduct, toGrid } from "./open";
+import { chooseItem, FAV_VIEW, openProduct, TAB_EVENT, toGrid } from "./open";
 import { Price } from "./Price";
 import { PromoTags, StateTag } from "./Tags";
 
@@ -82,7 +82,7 @@ const plain = (s: string) =>
 /** One product: photo, name, price, then «اطلب» at once or + into the cart, which becomes − n + on the card. */
 function Card({ it, i, fav, qty, onFav }: { it: CatalogItem; i: number; fav: boolean; /** how many are in the cart */ qty: number; onFav: () => void }) {
   return (
-    <li className={`pc${it.soldOut ? " is-out" : ""}`} style={{ "--i": Math.min(i, 5) } as React.CSSProperties}>
+    <li className={`pc${it.soldOut ? " is-out" : ""}`} data-reveal style={{ "--i": Math.min(i, 5) } as React.CSSProperties}>
       <div className="pc-top">
         <button type="button" className={`pc-pic${it.cut ? " is-cut" : ""}`} onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={t("تفاصيل {0}", it.name)}>
           <img src={it.img} alt="" width={it.imageSize[0]} height={it.imageSize[1]} loading="lazy" decoding="async" />
@@ -144,7 +144,7 @@ function Seen({ items }: { items: CatalogItem[] }) {
   const list = keys.map((k) => items.find((i) => i.key === k)).filter((x): x is CatalogItem => !!x);
   if (list.length < 2) return null;
   return (
-    <section className="rs" aria-labelledby="rs-title">
+    <section className="rs" data-reveal aria-labelledby="rs-title">
       <header className="sec-head">
         <h2 id="rs-title">{t("شوهد مؤخراً")}</h2>
       </header>
@@ -180,6 +180,7 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
   /** The address follows the category, so it can be copied and sent. */
   const choose = (id: string) => {
     setPick(id);
+    window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail: id === "fav" ? "fav" : "all" }));
     const u = new URL(location.href);
     if (cats.some((c) => c.id === id)) u.searchParams.set("cat", id);
     else u.searchParams.delete("cat");
@@ -249,7 +250,7 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
             <HomeDeals items={items} deals={deals} />
             <HomeCategories cats={used} items={items} onPick={(id) => (choose(id), toGrid())} />
             {promo && (
-              <button type="button" className="pb" onClick={(e) => openPromo(promo.to, e.currentTarget.querySelector("img"))}>
+              <button type="button" className="pb" data-reveal onClick={(e) => openPromo(promo.to, e.currentTarget.querySelector("img"))}>
                 <img src={promo.img} alt="" width={promo.w} height={promo.h} loading="lazy" decoding="async" />
                 <span>
                   {promo.title && <b>{promo.title}</b>}
@@ -261,7 +262,7 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
         )}
 
         <section className="pl" aria-labelledby="pl-title">
-          <div className="pl-head">
+          <div className="pl-head" data-reveal>
             <h2 id="pl-title">{title}</h2>
             <small role="status">{shown.length ? countText(shown.length) : ""}</small>
             <label className="pl-sort">

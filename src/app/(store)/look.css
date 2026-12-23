@@ -465,3 +465,60 @@ body:has(.cart-bar) .footer { padding-bottom: calc(190px + env(safe-area-inset-b
 }
 /* tall Arabic letters and marks keep clear of the lines around them */
 [dir="rtl"] :is(.mo-head h1, .track-hero h1) { line-height: 1.75; }
+
+/* ---------- movement (person 2026-12-23) ---------- */
+/* a calm band of light crosses each offer card; the next card follows a little later */
+.tk-card, .pd-offers button { position: relative; overflow: hidden; }
+.tk-card::after, .pd-offers button::after { content: ""; position: absolute; inset-block: -20%; left: 0; width: 46%; background: linear-gradient(90deg, transparent, rgb(255 244 230 / 0.42), transparent); transform: translateX(-130%) skewX(-16deg); pointer-events: none; animation: glint 7s 1.6s ease-in-out infinite; }
+.pd-offers button::after { background: linear-gradient(90deg, transparent, rgb(255 170 110 / 0.2), transparent); }
+:is(.tk-card, .pd-offers button):nth-child(2n)::after { animation-delay: 2.5s; }
+:is(.tk-card, .pd-offers button):nth-child(3n)::after { animation-delay: 3.4s; }
+@keyframes glint { 22%, 100% { transform: translateX(350%) skewX(-16deg); } }
+/* the new price catches the light once, just after it lands */
+.prc.is-done b { background: linear-gradient(105deg, currentColor 42%, color-mix(in srgb, currentColor 15%, #fff) 50%, currentColor 58%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: prc-land 0.7s cubic-bezier(0.2, 1.5, 0.4, 1), prc-glint 0.9s 0.6s ease-in-out both; }
+@keyframes prc-glint { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* bottom bar: one orange line that slides to the chosen button, and an own movement for each icon */
+.ab-ink { position: absolute; top: 0; inset-inline-start: 6px; width: calc((100% - 12px) / 5); height: 3px; pointer-events: none; transform: translateX(calc(var(--at) * 100%)); transition: transform 0.46s cubic-bezier(0.3, 1.25, 0.4, 1); }
+[dir="rtl"] .ab-ink { transform: translateX(calc(var(--at) * -100%)); }
+.ab-ink::before { content: ""; display: block; width: 24px; height: 3px; margin-inline: auto; border-radius: 0 0 4px 4px; background: var(--accent); box-shadow: 0 1px 12px var(--accent); }
+.app-bar > :is(a, button) { transition: color 0.25s var(--ease); }
+.app-bar > .on svg { transform: translateY(-2px); }
+.app-bar svg :is(path, rect) { transform-box: fill-box; transform-origin: center; }
+[data-tap][data-ic="home"] svg { animation: ic-home 0.55s var(--ease); }
+[data-tap][data-ic="fav"] svg { animation: ic-beat 0.65s var(--ease); }
+[data-tap][data-ic="fav"] svg path { animation: ic-fill 0.65s var(--ease); }
+[data-tap][data-ic="cart"] .ab-fab > svg { animation: ic-cart 0.6s var(--ease); }
+[data-tap][data-ic="track"] svg { animation: ic-box 0.6s var(--ease); }
+[data-tap][data-ic="all"] svg rect { animation: ic-pop 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+[data-tap][data-ic="all"] svg rect:nth-child(2) { animation-delay: 0.06s; }
+[data-tap][data-ic="all"] svg rect:nth-child(3) { animation-delay: 0.12s; }
+[data-tap][data-ic="all"] svg rect:nth-child(4) { animation-delay: 0.18s; }
+@keyframes ic-home { 30% { transform: translateY(2px) scale(1.1, 0.84); } 60% { transform: translateY(-6px) scale(0.95, 1.08); } }
+@keyframes ic-beat { 20% { transform: scale(0.82); } 45% { transform: scale(1.28); } 65% { transform: scale(0.95); } 82% { transform: scale(1.1); } }
+@keyframes ic-fill { 30%, 75% { fill: var(--accent); } }
+@keyframes ic-cart { 25% { transform: translateX(-5px) rotate(-9deg); } 60% { transform: translateX(5px) rotate(7deg); } }
+@keyframes ic-box { 20% { transform: rotate(-11deg); } 45% { transform: translateY(-5px) rotate(9deg); } 70% { transform: rotate(-5deg); } }
+@keyframes ic-pop { from { transform: scale(0.2); opacity: 0.2; } }
+
+/* the cart: a product swiped to the side shows the bin under it */
+.cs-item { position: relative; border-radius: 20px; }
+.cs-line { position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; background: color-mix(in srgb, var(--text) 5%, var(--card)); }
+.cs-bin { position: absolute; inset: 1px; display: flex; align-items: center; gap: 7px; padding-inline: 22px; border-radius: 20px; background: color-mix(in srgb, var(--danger) 22%, var(--card)); color: var(--danger); font-size: 0.86rem; font-weight: 800; direction: ltr; visibility: hidden; transition: background-color 0.18s, color 0.18s; }
+.cs-item[data-side] .cs-bin { visibility: visible; }
+.cs-item[data-side="-1"] .cs-bin { flex-direction: row-reverse; }
+.cs-item[data-full] .cs-bin { background: #c62f22; color: #fff; }
+.cs-bin svg { transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.cs-item[data-full] .cs-bin svg { transform: scale(1.35) rotate(-8deg); }
+.cs-lines { overflow-x: hidden; }
+.cs-gone { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 16px; padding-inline-end: 6px; border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--text) 5%, var(--card)); color: var(--muted); font-size: 0.86rem; font-weight: 600; }
+.cs-gone span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-gone button { flex: none; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 800; cursor: pointer; }
+.cs-gone i { position: absolute; bottom: 0; inset-inline: 0; height: 2px; background: var(--accent); transform-origin: left; animation: gone-run linear both; }
+[dir="rtl"] .cs-gone i { transform-origin: right; }
+@keyframes gone-run { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .tk-card::after, .pd-offers button::after { display: none; }
+  .prc.is-done b, .app-bar [data-tap] :is(svg, path, rect), .cs-gone i { animation: none !important; }
+  .ab-ink { transition: none; }
+}

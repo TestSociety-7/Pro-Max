@@ -5,10 +5,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cartTotals } from "@/lib/cart";
-import { ADDED, OPEN_CART, addToCart, cartEntries, keepCart, openCart, removeLine, setLine, useCart, useKeepSaved } from "./cart";
+import { ADDED, OPEN_CART, addToCart, cartEntries, keepCart, openCart, useCart, useKeepSaved } from "./cart";
 import { chooseItem, openProduct, VIEW_EVENT } from "./open";
 import { openCheckout } from "./checkout";
-import { t, locale, pieces } from "./lang";
+import { t, pieces } from "./lang";
+import { CartLines } from "./CartLines";
+import { money } from "./offers";
 
 export type CartProduct = {
   name: string;
@@ -32,14 +34,6 @@ export type CartInfo = {
   zoneFeeCents: number;
   freeFromCents: number;
 };
-
-function money(cents: number, currency: string) {
-  try {
-    return new Intl.NumberFormat(locale(), { style: "currency", currency, maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
-  } catch {
-    return `${(cents / 100).toFixed(0)} ${currency}`;
-  }
-}
 
 /** The cart's lines that can still be ordered, with their product. */
 export function useCartLines(info: CartInfo) {
@@ -242,6 +236,7 @@ export function CartLayer({ info }: { info: CartInfo }) {
               </button>
             </header>
 
+            <CartLines lines={lines} currency={info.currency} />
             {lines.length === 0 ? (
               <div className="cs-empty">
                 <span className="cs-empty-ic" aria-hidden>
@@ -255,48 +250,6 @@ export function CartLayer({ info }: { info: CartInfo }) {
               </div>
             ) : (
               <>
-                <ul className="cs-lines">
-                  {lines.map(({ e, i, p }) => (
-                    <li key={`${e.k}:${e.c}`} className="cs-line">
-                      <span className={`cs-pic${p.cut ? "" : " is-photo"}`}>
-                        <img src={e.k === "salad" && e.c === "beige" ? "/product/beige-480.webp" : p.img} alt="" />
-                      </span>
-                      <div className="cs-info">
-                        <strong>{p.name}</strong>
-                        {p.colors.length > 1 && (
-                          <div className="cs-colors" role="radiogroup" aria-label={t("اللون")}>
-                            {p.colors.map((c) => (
-                              <button key={c.key} type="button" role="radio" aria-checked={e.c === c.key} className={`cs-color swatch-${c.key}`} onClick={() => setLine(i, { c: c.key })}>
-                                <span className="dot" aria-hidden />
-                                {c.label}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        <div className="cs-row">
-                          <div className="cs-qty">
-                            <button type="button" onClick={() => (e.q > 1 ? setLine(i, { q: e.q - 1 }) : removeLine(i))} aria-label={t("أقل")}>
-                              −
-                            </button>
-                            <span aria-live="polite">{e.q}</span>
-                            <button type="button" onClick={() => setLine(i, { q: Math.min(p.max, e.q + 1) })} disabled={e.q >= p.max} aria-label={t("أكثر")}>
-                              +
-                            </button>
-                          </div>
-                          <span className="cs-price">
-                            {p.wasCents > 0 && <s>{money(p.wasCents * e.q, info.currency)}</s>}
-                            {money(p.priceCents * e.q, info.currency)}
-                          </span>
-                        </div>
-                      </div>
-                      <button type="button" className="cs-remove" onClick={() => removeLine(i)} aria-label={t("حذف {0}", p.name)}>
-                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-                          <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-                        </svg>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
                 <div className="cs-sum">
                   <div>
                     <span>{t("المنتجات")}</span>

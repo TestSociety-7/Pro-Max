@@ -10,7 +10,7 @@ const num = (s: string) => {
 
 /**
  * Old price, then the new one (person 2026-12-22). When it comes on screen a line is drawn across
- * the old price, the new price counts down from it and lands with a small pop. The page is rendered
+ * the old price, the new price counts down from it and lands with a small pop and one glint of light. The page is rendered
  * with the final prices, so without JavaScript or with reduced motion nothing moves.
  */
 export function Price({ text, was = "" }: { text: string; was?: string }) {
@@ -38,7 +38,7 @@ export function Price({ text, was = "" }: { text: string; was?: string }) {
         else {
           setShown(null);
           setStep("done");
-          timer = window.setTimeout(() => setStep(""), 800);
+          timer = window.setTimeout(() => setStep(""), 1700);
         }
       };
       raf = requestAnimationFrame(tick);
