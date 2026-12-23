@@ -100,3 +100,11 @@ export function CartLine() {
     </svg>
   );
 }
+
+export function HeadsetIcon() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="2.8" y="13" width="4" height="6" rx="1.8" /><rect x="17.2" y="13" width="4" height="6" rx="1.8" /><path d="M19.2 19a3.5 3.5 0 0 1-3.4 2.5H13" />
+    </svg>
+  );
+}

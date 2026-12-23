@@ -3,14 +3,18 @@ import { AppBar } from "./appbar";
 import { LangSwitch } from "./lang";
 import { ThemeSwitch } from "./theme";
 import { getI18n } from "@/lib/i18n/server";
+import { getSeason } from "@/lib/db";
+import { seasonNow, type Season } from "@/lib/season";
+import { SeasonLights, SantaHat } from "./season";
 
 /** The store's name in the middle of the top bar, in the customer's language. */
-export async function Wordmark() {
+export async function Wordmark({ season = null }: { season?: Season | null }) {
   const { t } = await getI18n();
   return (
     <a href="/" className="wordmark tb-center" aria-label={t("برو ماكس")}>
       <span className="wordmark-mark" aria-hidden>
         P
+        {season?.kind === "christmas" && <SantaHat />}
       </span>
       <span className="wordmark-ar">{t("برو")}{" "}<span className="wm-max">{t("ماكس")}</span></span>
     </a>
@@ -19,7 +23,7 @@ export async function Wordmark() {
 
 /** Tracking and policies: the same top bar and bottom bar as the store itself. */
 export async function SubPage({ on = "page", children }: { on?: "track" | "page"; children: React.ReactNode }) {
-  const { t } = await getI18n();
+  const [{ t }, season] = await Promise.all([getI18n(), getSeason().then((s) => seasonNow(s)).catch(() => null)]);
   return (
     <>
       <header className="topbar topbar-app">
@@ -29,13 +33,14 @@ export async function SubPage({ on = "page", children }: { on?: "track" | "page"
           </a>
           <ThemeSwitch />
         </div>
-        <Wordmark />
+        <Wordmark season={season} />
         <div className="tb-side tb-end">
           <LangSwitch>
             <ThemeSwitch row />
           </LangSwitch>
           {on === "page" && <MyOrdersLink />}
         </div>
+        {season && <SeasonLights kind={season.kind} />}
       </header>
       <main className="track-page">{children}</main>
       <AppBar away={on} />

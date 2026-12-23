@@ -29,3 +29,4 @@ export const IcSun = () => (<svg {...P}><circle cx="12" cy="12" r="4" /><path d=
 export const IcClock = () => (<svg {...P}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>);
 export const IcPin = () => (<svg {...P}><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>);
 export const IcNote = () => (<svg {...P}><path d="M5 3h14v12l-6 6H5z" /><path d="M19 15h-6v6M9 8h6M9 12h4" /></svg>);
+export const IcSpark = () => (<svg {...P}><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z" /><path d="M19 16v5M16.5 18.5h5" /></svg>);

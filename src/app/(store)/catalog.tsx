@@ -13,8 +13,12 @@ import { countText, HomeCategories } from "./categories";
 import { openCheckout } from "./checkout";
 import { InstallCard } from "./CustomerApp";
 import { HomeDeals, type DealView } from "./deals";
+import { VanIcon } from "./icons";
 import { InstallSection } from "./install";
 import { ServiceJourney } from "./journey";
+import { Perks } from "./perks";
+import { SeasonCard, SeasonSky } from "./season";
+import type { Season } from "@/lib/season";
 import { t } from "./lang";
 import { chooseItem, FAV_VIEW, openProduct, TAB_EVENT, toGrid } from "./open";
 import { Price } from "./Price";
@@ -35,6 +39,8 @@ export type CatalogItem = {
   imageSize: readonly [number, number];
   /** background-free photo (stands on a plain surface) or a normal photo (fills the card) */
   cut: boolean;
+  /** delivery is in the price */
+  free: boolean;
   open: boolean;
   soldOut: boolean;
   /** colour added to the cart by default (salad maker), "" for one-model products */
@@ -94,6 +100,12 @@ function Card({ it, i, fav, qty, onFav }: { it: CatalogItem; i: number; fav: boo
         </button>
       </h3>
       <p className="pc-price">{it.price ? <Price text={it.price} was={it.was} /> : <small>{t("السعر يُعلن قريباً")}</small>}</p>
+      {it.price && it.free && (
+        <p className="pc-free">
+          <VanIcon />
+          {t("شامل التوصيل")}
+        </p>
+      )}
       <div className="pc-act">
         {!it.open || it.soldOut ? (
           <button type="button" className="pc-buy is-quiet" onClick={(e) => openProduct(it.key, e.currentTarget.closest("li")?.querySelector(".pc-pic img"))}>
@@ -160,7 +172,7 @@ function Seen({ items }: { items: CatalogItem[] }) {
   );
 }
 
-export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { items: CatalogItem[]; deals?: DealView[]; cats?: CategoryView[]; promo?: PromoView | null; /** the category a link opened (?cat=) */ cat?: string }) {
+export function Catalog({ items, deals = [], cats = [], promo, season = null, cat = "" }: { items: CatalogItem[]; deals?: DealView[]; cats?: CategoryView[]; promo?: PromoView | null; season?: Season | null; /** the category a link opened (?cat=) */ cat?: string }) {
   const [sort, setSort] = useState<"default" | "low" | "high">("default");
   const [favs, toggleFav] = useFavs();
   const cart = useCart();
@@ -238,6 +250,7 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
         {t("برو ماكس")}: {t("أجهزة المطبخ والبيت")}
       </h1>
       <Banner items={items} />
+      {season?.motion && !searching && <SeasonSky kind={season.kind} />}
       <div className="hm-body">
         <form className="fs" role="search" onSubmit={(e) => (e.preventDefault(), (document.activeElement as HTMLElement | null)?.blur())}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
@@ -251,6 +264,8 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
         {!searching && (
           <>
             <HomeCategories cats={used} items={items} onPick={(id) => (choose(id), toGrid())} />
+            <Perks />
+            {season && <SeasonCard season={season} />}
             <HomeDeals items={items} deals={deals} onAll={items.some(onOffer) ? () => (choose("offers"), toGrid()) : undefined} />
             {promo && (
               <button type="button" className="pb" data-reveal onClick={(e) => openPromo(promo.to, e.currentTarget.querySelector("img"))}>

@@ -1,3 +1,4 @@
+import { cleanSeason, type SeasonSetting } from "./season";
 import "server-only";
 import { randomBytes } from "node:crypto";
 import {
@@ -524,6 +525,14 @@ export async function deleteMedia(ids: string[]) {
   const clean = ids.filter((x) => MEDIA_ID.test(x)).slice(0, 100);
   if (!clean.length) return;
   await (await db()).query(`DELETE FROM media WHERE id IN (${clean.map(() => "?").join(",")})`, clean);
+}
+
+/** «وضع الأعياد» (Admin → المزيد, developer only). */
+export async function getSeason(): Promise<SeasonSetting> {
+  return cleanSeason(await readContent("season"));
+}
+export async function saveSeason(s: SeasonSetting) {
+  await writeContent("season", cleanSeason(s));
 }
 
 /** Discounts that run for a while (Admin → العروض → «تخفيض سريع»). */

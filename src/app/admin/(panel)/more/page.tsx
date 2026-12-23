@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { can, requireStaff } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/roles";
 import { logout } from "../../actions";
-import { IcBell, IcBox, IcChart, IcGear, IcGift, IcGlobe, IcKey, IcLogout, IcPlus, IcShield, IcStore, IcUsers } from "../../icons";
+import { IcBell, IcBox, IcChart, IcGear, IcGift, IcGlobe, IcKey, IcLogout, IcPlus, IcShield, IcSpark, IcStore, IcUsers } from "../../icons";
 import { RowGroup } from "../../Rows";
 
 const only = <T,>(list: (T | false)[]) => list.filter((x) => x !== false) as T[];
@@ -34,6 +34,7 @@ export default async function MorePage() {
           products && { href: "/admin/offers", Icon: IcGift, title: "العروض", line: "تخفيض سريع وعروض بوقت محدد" },
           can(me, "customers.manage") && { href: "/admin/customers", Icon: IcUsers, title: "الزبائن", line: "أرقامهم ورسالة واتساب لهم" },
           products && { href: "/admin/translations", Icon: IcGlobe, title: "الترجمة", line: "أسماء المنتجات بالعبراني والإنجليزي" },
+          dev && { href: "/admin/season", Icon: IcSpark, title: "وضع الأعياد", line: "زينة الكريسماس ورأس السنة في المتجر" },
         ])}
       />
       <RowGroup

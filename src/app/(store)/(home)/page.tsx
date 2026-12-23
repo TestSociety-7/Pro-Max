@@ -1,12 +1,13 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { noEmojiDeep } from "@/lib/noemoji";
-import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings, getShelf, getStoreProducts } from "@/lib/db";
+import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSeason, getSettings, getShelf, getStoreProducts } from "@/lib/db";
 import { BANNER_PHRASE, COOKER_ID, MINCER_ID, HOB_ID, FRYER_ID, JUICER_ID, VACUUM_ID, RACK_PHOTOS, SALAD_PHOTOS, customExtraUnitCents, customOrderable, isNewProduct, mediaUrl, photoPic, productPic, bannerPlace, shelfCat, shelfSort, type CustomProduct, type ProductImage, type Shelf, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, DEFAULT_SHELF, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney as money, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { bestSellerKey, emptyKeys } from "@/lib/stock";
 import { MyOrdersLink, WelcomeBack } from "../CustomerApp";
 import { Wordmark } from "../StoreTop";
+import { SeasonLights } from "../season";
 import { AppBar } from "../appbar";
 import { Catalog, type CatalogItem, type PromoView } from "../catalog";
 import type { DealView } from "../deals";
@@ -21,6 +22,7 @@ import { ThemeSwitch } from "../theme";
 import { getI18n } from "@/lib/i18n/server";
 import { langHref } from "@/lib/i18n/core";
 import { hasPolicies } from "../policies/parts";
+import { DEFAULT_SEASON, seasonEnd, seasonNow } from "@/lib/season";
 import { SITE_URL } from "@/lib/site";
 import { ProductPages } from "../shop";
 import { CallIcon, CashIcon, PhoneIcon } from "../icons";
@@ -115,7 +117,7 @@ function factsOf(lines: string[]) {
 }
 
 export default async function Home({ searchParams }: { searchParams: Query }) {
-  const [{ p: requestedProduct, cat: requestedCat }, vapidKey, { t, td, lang, locale }] = await Promise.all([searchParams, vapidPublicKey().catch(() => ""), getI18n()]);
+  const [{ p: requestedProduct, cat: requestedCat, season: requestedSeason }, vapidKey, { t, td, lang, locale }] = await Promise.all([searchParams, vapidPublicKey().catch(() => ""), getI18n()]);
   const formatMoney = (cents: number, currency: string) => money(cents, currency, locale);
   let product = { ...DEFAULT_PRODUCT, saleEnds: 0 };
   let settings = DEFAULT_SETTINGS;
@@ -133,6 +135,10 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
     console.error("storefront: could not load content:", (err as Error)?.message ?? err);
     dbError = true;
   }
+
+  // «وضع الأعياد»; ?season=christmas|newyear shows a look before it is switched on (the link in the admin)
+  const seen = requestedSeason === "christmas" || requestedSeason === "newyear" ? requestedSeason : null;
+  const season = seasonNow(seen ? { ...DEFAULT_SEASON, mode: seen, until: seasonEnd(seen) } : await getSeason().catch(() => DEFAULT_SEASON));
 
   const saladPhotos = product.images.length ? product.images : SALAD_PHOTOS;
   const rackPhotos = rack.images.length ? rack.images : RACK_PHOTOS;
@@ -240,9 +246,9 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
     [
       ...(dbError || !showSalad
         ? []
-        : [{ ...card("salad", { name: product.name, line: product.subheadline }, SALAD_PIC), price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, badge: LIMITED_OFFER, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off, save: saladOff.save, endsAt: saladEnds }]),
-      ...(showRack ? [{ ...card("rack", { name: rack.name, line: rack.intro }, RACK_PIC), price: rackPrice, amount: rack.price, badge: rack.badge, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off, save: rackOff.save, endsAt: rack.saleEnds }] : []),
-      ...extraViews.map((v) => ({ ...card(v.x.id, { name: v.x.name, line: v.x.intro }, v.pic), price: v.price, amount: v.x.price, badge: v.x.badge, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off, save: v.save, endsAt: v.x.saleEnds, isNew: isNewProduct(v.x, now) })),
+        : [{ ...card("salad", { name: product.name, line: product.subheadline }, SALAD_PIC), price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, badge: LIMITED_OFFER, free: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off, save: saladOff.save, endsAt: saladEnds }]),
+      ...(showRack ? [{ ...card("rack", { name: rack.name, line: rack.intro }, RACK_PIC), price: rackPrice, amount: rack.price, badge: rack.badge, free: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off, save: rackOff.save, endsAt: rack.saleEnds }] : []),
+      ...extraViews.map((v) => ({ ...card(v.x.id, { name: v.x.name, line: v.x.intro }, v.pic), price: v.price, amount: v.x.price, badge: v.x.badge, free: v.x.includesDelivery, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off, save: v.save, endsAt: v.x.saleEnds, isNew: isNewProduct(v.x, now) })),
     ],
     shelf,
   );
@@ -373,20 +379,21 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
             </a>
           )}
         </div>
-        <Wordmark />
+        <Wordmark season={season} />
         <div className="tb-side tb-end">
           <TopCart />
           <a className="btn btn-small btn-primary tb-order" href="#order">
             {t("اطلب الآن")}
           </a>
         </div>
+        {season && <SeasonLights kind={season.kind} />}
       </header>
       <WelcomeBack />
       <AppBar />
       <CartLayer info={cartInfo} />
 
       <main id="top">
-        <ProductPages initial={initialView} products={productViews} currency={settings.currencyCode} anyOpen={open} home={catalogItems.length ? <Catalog items={catalogItems} deals={deals} cats={cats} promo={promo} cat={openCat} /> : undefined} />
+        <ProductPages initial={initialView} products={productViews} currency={settings.currencyCode} anyOpen={open} home={catalogItems.length ? <Catalog items={catalogItems} deals={deals} cats={cats} promo={promo} season={season} cat={openCat} /> : undefined} />
 
         {/* Order */}
         <div className="order-bg" data-close-sheet aria-hidden />

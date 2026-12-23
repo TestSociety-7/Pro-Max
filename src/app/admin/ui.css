@@ -338,3 +338,22 @@
 .live-visitors, .account-card:hover { border-color: transparent; }
 .product-back .pb-back, .product-back .pb-add { border: 0; border-radius: 16px; background: var(--soft); color: var(--soft-ink); }
 .a-hint + .grid-3 { margin-top: 14px; }
+
+/* «وضع الأعياد» */
+.sx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 760px; }
+.sx p { margin: 0; line-height: 1.8; }
+.sx-now, .sx-hint { color: var(--muted); }
+.sx-now b { color: var(--text); }
+.sx-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sx-looks button { display: grid; grid-template-rows: auto auto 1fr; gap: 4px; padding: 0 0 14px; overflow: hidden; border: 0; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.sx-looks button[aria-checked="true"] { box-shadow: 0 0 0 3px var(--accent); }
+.sx-looks button:disabled { cursor: progress; }
+.sx-pic { display: flex; aspect-ratio: 5 / 3.4; margin-bottom: 8px; background: #120b08; }
+.sx-pic img { flex: 1; min-width: 0; width: 0; height: 100%; object-fit: cover; object-position: 50% 80%; }
+.sx-pic .is-logo { padding: 22%; object-fit: contain; object-position: center; }
+.sx-looks :is(b, small) { padding-inline: 14px; }
+.sx-looks b { font-size: 1.05rem; }
+.sx-looks small { color: var(--muted); font-size: 0.82rem; line-height: 1.7; }
+.sx-msg { color: var(--ok, #7be3a5); font-weight: 700; }
+.sx-msg.is-bad { color: var(--err); }
+.sx-see { display: flex; flex-wrap: wrap; gap: 10px; }

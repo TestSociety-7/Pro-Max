@@ -27,6 +27,15 @@ export const DICT: [ar: string, he: string, en: string][] = [
   ["تابعنا على إنستغرام @p.max.co00", "עקבו אחרינו באינסטגרם @p.max.co00", "Follow us on Instagram @p.max.co00"],
   ["انتقل إلى نموذج الطلب", "מעבר לטופס ההזמנה", "Skip to the order form"],
 
+  // ── home: promises and holidays ──
+  ["توصيل سريع للداخل والضفة", "משלוח מהיר לישראל ולגדה", "Fast delivery, Israel and West Bank"],
+  ["ضمان ومتابعة", "אחריות וליווי", "Warranty and follow-up"],
+  ["دعم فني 24/7", "תמיכה טכנית 24/7", "24/7 support"],
+  ["وداعاً {0}… أهلاً {1}", "להתראות {0}… שלום {1}", "Goodbye {0}… hello {1}"],
+  ["برو ماكس تتمنى لكم عاماً مليئاً بالخير والفرح. كل عام وأنتم بخير!", "פרו מקס מאחלת לכם שנה מלאה בטוב ובשמחה. שנה אזרחית טובה!", "Pro Max wishes you a year full of good things and joy. Happy New Year!"],
+  ["عيد ميلاد مجيد", "חג מולד שמח", "Merry Christmas"],
+  ["برو ماكس تتمنى لكم أعياداً مليئة بالدفء والفرح مع كل العائلة.", "פרו מקס מאחלת לכם חג מלא בחום ובשמחה עם כל המשפחה.", "Pro Max wishes you a warm, joyful holiday with the whole family."],
+
   // ── titles for Google and shared links ──
   ["أجهزة المطبخ والبيت", "מוצרי חשמל למטבח ולבית", "Kitchen and home appliances"],
   ["أجهزة للمطبخ والتنظيف والغسيل، مع توصيل للداخل والضفة.", "מוצרי חשמל למטבח, לניקיון ולכביסה, עם משלוח לישראל ולגדה.", "Appliances for the kitchen, cleaning and laundry, delivered across Israel and the West Bank."],
