@@ -2,9 +2,9 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSettings, getShelf, getStoreProducts } from "@/lib/db";
-import { COOKER_ID, MINCER_ID, HOB_ID, FRYER_ID, JUICER_ID, VACUUM_ID, RACK_PHOTOS, SALAD_PHOTOS, customExtraUnitCents, customOrderable, isNewProduct, mediaUrl, photoPic, productPic, shelfCat, shelfSort, type CustomProduct, type ProductImage, type Shelf, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, DEFAULT_SHELF, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney as money, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
+import { BANNER_PHRASE, COOKER_ID, MINCER_ID, HOB_ID, FRYER_ID, JUICER_ID, VACUUM_ID, RACK_PHOTOS, SALAD_PHOTOS, customExtraUnitCents, customOrderable, isNewProduct, mediaUrl, photoPic, productPic, bannerPlace, shelfCat, shelfSort, type CustomProduct, type ProductImage, type Shelf, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, DEFAULT_SHELF, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney as money, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
-import { bestSellerKey } from "@/lib/stock";
+import { bestSellerKey, emptyKeys } from "@/lib/stock";
 import { MyOrdersLink, WelcomeBack } from "../CustomerApp";
 import { Wordmark } from "../StoreTop";
 import { AppBar } from "../appbar";
@@ -102,9 +102,6 @@ const VIDEOS: Record<string, Video[]> = {
   [VACUUM_ID]: [{ n: 1, title: "المكنسة على الطبيعة", src: "/product/vacuum/video.mp4", poster: "/product/vacuum/video-poster.webp", w: 352, h: 624 }],
 };
 
-/** Words over the banner photos of the first products, until the admin types others; a new product shows its name. */
-const PHRASE: Record<string, string> = { salad: "سلطة أطيب.", [VACUUM_ID]: "بيت أنظف.", [FRYER_ID]: "أكل أخف.", [JUICER_ID]: "عصير طازج.", [COOKER_ID]: "طبخ أسهل.", [MINCER_ID]: "كبة بالبيت.", [HOB_ID]: "لهبة زرقاء.", rack: "غسيل أسرع." };
-
 /** «2500 واط», «18 برنامج»… taken out of the texts and shown big, so the customer gets it at a glance. */
 const FACT = /(\d+(?:[.,]\d+)?(?:\s*(?:إلى|-|–)\s*\d+)?)\s*(واط|برنامجاً|برنامج|برامج|كيلوغرام|كيلو|لتر|سرعات|رؤوس|عيون|في 1|%)/;
 function factsOf(lines: string[]) {
@@ -145,7 +142,8 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   const colorPic = (key: string) => (key === product.colors[0]?.key ? { src: SALAD_PIC.full, w: SALAD_PIC.w, h: SALAD_PIC.h } : { src: `/product/${key}-1122.webp`, w: 1122, h: 1402 });
 
   // «الأكثر مبيعاً»: the product with the most real orders this week (person 2026-12-17)
-  const hot = dbError ? "" : await bestSellerKey().catch(() => "");
+  // products the warehouse has none left of leave the banner by themselves (person 2026-12-23)
+  const [hot, empty] = dbError ? ["", new Set<string>()] : await Promise.all([bestSellerKey().catch(() => ""), emptyKeys().catch(() => new Set<string>())]);
   const saladOpen = !dbError && orderingOpen(product, settings);
   const rackOpen = !dbError && rackOrderable(rack, settings);
   const showRack = !dbError && rack.enabled;
@@ -231,8 +229,10 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
     imageSize: [pic.w, pic.h] as const,
     cut: pic.cut,
     cat: shelfCat(shelf, key),
-    banner: !shelf.noBanner.includes(key),
-    phrase: shelf.phrase[key] || PHRASE[key] || x.name,
+    banner: !shelf.banner.off && !shelf.noBanner.includes(key) && !empty.has(key),
+    bannerAt: bannerPlace(shelf, key),
+    bannerPic: shelf.banner.img[key] ? photoPic(shelf.banner.img[key]) : null,
+    phrase: shelf.phrase[key] || BANNER_PHRASE[key] || x.name,
     hot: key === hot,
   });
   // the home page: every product as a card, in the admin's own order (person 2026-12-22)

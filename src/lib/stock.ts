@@ -99,6 +99,15 @@ export async function stockKeys(): Promise<{ key: string; label: string }[]> {
   return (await catalog()).items.map(({ key, label }) => ({ key, label }));
 }
 
+/** Products the warehouse has none left of (the salad maker: in no colour that is on sale), by their key in the store. */
+export async function emptyKeys(): Promise<Set<string>> {
+  const stock = await readStock();
+  const out = new Set(Object.keys(stock).filter((k) => stock[k] <= 0 && !k.startsWith("salad:")).map((k) => k.replace(/^x:/, "")));
+  const colors = (await getProduct()).colors.filter((c) => c.available);
+  if (colors.length && colors.every((c) => (stock[`salad:${c.key}`] ?? DEFAULT_STOCK) <= 0)) out.add("salad");
+  return out;
+}
+
 export async function setStock(key: string, qty: number) {
   const stock = await readStock();
   stock[key] = Math.max(0, Math.min(MAX_STOCK, Math.round(qty)));

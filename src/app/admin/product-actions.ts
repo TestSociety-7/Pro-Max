@@ -7,7 +7,7 @@ import { actorOf, requirePerm } from "@/lib/auth";
 import { builtIn, getAdminTexts } from "@/lib/i18n/server";
 import { audit } from "@/lib/ops";
 import { deleteMedia, getCustomProducts, getDiscounts, getProduct, getRack, getShelf, saveCustomProducts, saveDiscounts, saveProduct, saveRack, saveShelf, writeContent } from "@/lib/db";
-import { cleanShelf, oldPrice, salePrice, type Category, type Discounts, type Promo } from "@/lib/content";
+import { cleanShelf, oldPrice, salePrice, type Category, type Discounts, type ProductImage, type Promo } from "@/lib/content";
 import { leftText } from "./fmt";
 
 export type ProductPatch = { shown?: boolean; available?: boolean; price?: number; cat?: string; banner?: boolean };
@@ -148,6 +148,47 @@ export async function saveCategories(cats: Category[]): Promise<BoardResult & { 
     return { ok: true, cats: next.cats };
   } catch (err) {
     console.error("saveCategories", err);
+    return FAIL;
+  }
+}
+
+/** The big banner at the top of the home page: hidden or not, its order, and one product's words or photo. */
+export type BannerPatch = { off?: boolean; order?: string[]; key?: string; phrase?: string; /** null = back to the product's own photo */ img?: ProductImage | null };
+export async function saveBanner(patch: BannerPatch): Promise<BoardResult> {
+  const me = await requirePerm("products.manage");
+  try {
+    if (!patch || typeof patch !== "object") return FAIL;
+    const shelf = await getShelf();
+    const key = typeof patch.key === "string" ? patch.key : "";
+    const old = Object.hasOwn(shelf.banner.img, key) ? shelf.banner.img[key] : null;
+    const notes: string[] = [];
+    if (typeof patch.off === "boolean") {
+      shelf.banner.off = patch.off;
+      notes.push(patch.off ? "إخفاء" : "إظهار");
+    }
+    if (Array.isArray(patch.order)) {
+      shelf.banner.order = patch.order;
+      notes.push("الترتيب");
+    }
+    if (key && typeof patch.phrase === "string") {
+      shelf.phrase[key] = patch.phrase;
+      notes.push(`الكلام: ${patch.phrase.trim().slice(0, 24) || "الأصلي"}`);
+    }
+    if (key && patch.img !== undefined) {
+      if (patch.img) shelf.banner.img[key] = patch.img;
+      else delete shelf.banner.img[key];
+      notes.push(patch.img ? "صورة جديدة" : "الصورة الأصلية");
+    }
+    if (!notes.length) return FAIL;
+    const next = cleanShelf(shelf);
+    if (patch.img && !next.banner.img[key]) return FAIL;
+    await saveShelf(next);
+    if (old && patch.img !== undefined && old.full !== patch.img?.full) await deleteMedia([old.full, old.thumb]).catch(() => {});
+    await audit(await actorOf(me), "product.save", key ? `البانر الكبير: ${key}` : "البانر الكبير", notes.join(" · "));
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    console.error("saveBanner", err);
     return FAIL;
   }
 }

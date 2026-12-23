@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { getCustomProducts, getDiscounts, getOffers, getProduct, getRack, getShelf } from "@/lib/db";
+import { emptyKeys } from "@/lib/stock";
 import { textGroups } from "@/lib/i18n/texts";
-import { type Discounts, liveOffers, MAX_CUSTOM_PRODUCTS, photoPic, productPic, RACK_PHOTOS, SALAD_PHOTOS, shelfCat, shelfSort } from "@/lib/content";
+import { BANNER_PHRASE, bannerPlace, mediaUrl, type Discounts, liveOffers, MAX_CUSTOM_PRODUCTS, photoPic, productPic, RACK_PHOTOS, SALAD_PHOTOS, shelfCat, shelfSort } from "@/lib/content";
 import { ProductsBoard, type BoardRow } from "../../ProductsBoard";
+import { BannerEditor } from "../../BannerEditor";
 import { PromoEditor } from "../../PromoEditor";
 import { IcPlus } from "../../icons";
 
 /** All products on one screen: add a new one, open one to edit, or change it with one tap. */
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ added?: string }> }) {
   await requirePerm("products.manage");
-  const [salad, rack, extras, shelf, offers, sp, texts, sales] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getShelf(), getOffers().catch(() => []), searchParams, textGroups().catch(() => []), getDiscounts().catch(() => ({}) as Discounts)]);
+  const [salad, rack, extras, shelf, offers, sp, texts, sales, empty] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getShelf(), getOffers().catch(() => []), searchParams, textGroups().catch(() => []), getDiscounts().catch(() => ({}) as Discounts), emptyKeys().catch(() => new Set<string>())]);
   const now = Date.now();
   const place = (key: string) => ({ key, cat: shelfCat(shelf, key), banner: !shelf.noBanner.includes(key), sale: sales[key] && sales[key].endsAt > now ? sales[key].price : 0 });
   const rows = shelfSort<BoardRow>(
@@ -65,6 +67,22 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <small>{untranslated ? `${untranslated} نص ينقصه ترجمة` : "كل النصوص مترجمة"}</small>
       </Link>
 
+      <BannerEditor
+        off={shelf.banner.off}
+        rows={rows
+          .map((r) => ({
+            key: r.key,
+            name: r.name,
+            img: r.img,
+            own: shelf.banner.img[r.key] ? mediaUrl(shelf.banner.img[r.key].thumb) : "",
+            phrase: shelf.phrase[r.key] ?? "",
+            first: BANNER_PHRASE[r.key] ?? r.name,
+            on: r.banner,
+            why: !r.shown ? "المنتج مخفي" : r.out || empty.has(r.key) ? "نفدت الكمية" : "",
+            at: bannerPlace(shelf, r.key),
+          }))
+          .sort((a, b) => a.at - b.at)}
+      />
       <ProductsBoard rows={rows} cats={shelf.cats} />
       <PromoEditor promo={shelf.promo} products={rows.map((r) => ({ key: r.key, name: r.name }))} cats={shelf.cats} />
     </>
