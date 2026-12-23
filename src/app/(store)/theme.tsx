@@ -1,15 +1,23 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { t } from "./lang";
 
 const root = () => document.documentElement;
 /** The phone's own bar above the page follows the store's top bar. */
 const paintBar = () => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", root().dataset.theme === "light" ? "#fffaf4" : "#060505");
 
+/** A page drawn only in the browser («not found») never ran the script in layout.tsx: apply the saved choice here. */
+const start = () => {
+  try {
+    if (localStorage.getItem("pm_theme") === "light") root().dataset.theme = "light";
+  } catch {}
+  paintBar();
+};
+
 /** Light or dark (person 2026-12-22): in the top bar, or as a row in the language menu on phones. layout.tsx sets the saved choice before the page shows. */
 export function ThemeSwitch({ row = false }: { row?: boolean }) {
-  useEffect(paintBar, []);
+  useLayoutEffect(start, []);
   return (
     <button
       type="button"

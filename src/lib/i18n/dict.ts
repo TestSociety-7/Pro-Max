@@ -586,4 +586,9 @@ export const DICT: [ar: string, he: string, en: string][] = [
   ["«{0}» ومنتجات أخرى بانتظارك في السلة. الدفع عند الاستلام.", "«{0}» ומוצרים נוספים מחכים לך בסל. התשלום במסירה.", "“{0}” and more are waiting in your cart. Pay on delivery."],
   ["اطلب مرة ثانية", "להזמין שוב", "Order again"],
   ["بعض منتجات هذا الطلب لم تعد متوفرة، والباقي جاهز.", "חלק מהמוצרים בהזמנה כבר לא זמינים, והשאר מוכנים.", "Some products in this order are no longer available; the rest are ready."],
+  ["الصفحة غير موجودة", "העמוד לא נמצא", "Page not found"],
+  ["ربما الرابط قديم أو ناقص. كل المنتجات بانتظارك في المتجر.", "ייתכן שהקישור ישן או חסר. כל המוצרים מחכים לך בחנות.", "The link may be old or incomplete. All products are waiting for you in the store."],
+  ["تعذر فتح الصفحة", "לא הצלחנו לפתוח את העמוד", "We couldn't open this page"],
+  ["تأكد من الإنترنت وحاول مرة أخرى. سلتك محفوظة.", "בדקו את החיבור לאינטרנט ונסו שוב. הסל שלך שמור.", "Check your connection and try again. Your cart is saved."],
+  ["حاول مرة أخرى", "נסו שוב", "Try again"],
 ];

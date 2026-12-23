@@ -981,6 +981,7 @@ svg {
   color: var(--muted);
   margin: 6px 0 0;
 }
+.empty .a-btn { margin-top: 16px; }
 .empty-art {
   position: relative;
   width: 90px;
@@ -1668,14 +1669,14 @@ html, body.admin { overflow-x: clip; max-width: 100%; }
 
 /* ===== warehouse, delivery company, sales ===== */
 .stock-grid { display: grid; gap: 10px; }
-.stock-row { display: grid; grid-template-columns: 1fr 96px; grid-template-areas: "name input" "meta input"; gap: 2px 14px; align-items: center; padding: 12px 14px; border-radius: 14px; border: 1px solid transparent; background: var(--well); }
+.stock-row { display: grid; grid-template-columns: 1fr 116px; grid-template-areas: "name input" "meta input"; gap: 2px 14px; align-items: center; padding: 12px 14px; border-radius: 14px; border: 1px solid transparent; background: var(--well); }
 .stock-row.is-low { border-color: rgba(255, 196, 60, 0.45); }
 .stock-row.is-out { border-color: rgba(255, 107, 94, 0.5); background: rgba(255, 107, 94, 0.06); }
 .stock-name { grid-area: name; font-weight: 700; }
 .stock-meta { grid-area: meta; color: var(--muted); font-size: 0.8rem; }
 .stock-row.is-low .stock-meta b { color: #ffd479; }
 .stock-row.is-out .stock-meta b { color: var(--err); }
-.stock-input { grid-area: input; text-align: center; font-size: 1.1rem; font-weight: 800; }
+.stock-input { grid-area: input; padding-inline: 8px; text-align: center; font-size: 1.1rem; font-weight: 800; }
 .prep-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .prep-card { display: grid; gap: 6px; padding: 16px; border-radius: var(--radius); border: 1px solid transparent; background: var(--surface); animation: h-in 0.5s calc(var(--i, 0) * 50ms) var(--ease) both; transition: transform 0.25s var(--ease), border-color 0.2s; }
 .prep-card:hover { transform: translateY(-2px); border-color: var(--line-2); }

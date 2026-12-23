@@ -1,5 +1,5 @@
 "use client";
-import { t } from "./lang";
+import { t } from "../lang";
 /** Shown while the store is loading: the shape of the page, shimmering, instead of a blank screen. */
 export default function Loading() {
   return (
