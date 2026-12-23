@@ -5,7 +5,7 @@ import { Welcome } from "../../Welcome";
 import { listOrders } from "@/lib/db";
 import { STATUS_LABEL, formatMoney } from "@/lib/content";
 import { SwipeOrders, type OrderRow } from "../../SwipeOrders";
-import { fmtDate } from "../../fmt";
+import { fmtWhen } from "../../fmt";
 import { shopDayStart } from "@/lib/shoptime";
 import { orderPics } from "@/lib/stock";
 
@@ -20,7 +20,7 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
     id: o.id,
     ref: o.ref,
     name: o.customerName,
-    meta: fmtDate(o.createdAt),
+    meta: fmtWhen(o.createdAt),
     area: o.area,
     item: `${o.quantity} × ${o.color === "—" ? o.productName : o.color}`,
     total: formatMoney(o.totalCents, o.currency),

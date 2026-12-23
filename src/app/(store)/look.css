@@ -526,3 +526,7 @@ body:has(.cart-bar) .footer { padding-bottom: calc(190px + env(safe-area-inset-b
   .prc.is-done b, .app-bar [data-tap] :is(svg, path, rect), .cs-gone i { animation: none !important; }
   .ab-ink { transition: none; }
 }
+
+/* wrong address or a page that could not open */
+.oops { display: grid; justify-items: center; gap: 12px; padding: 40px 22px; text-align: center; }
+.oops p { margin: 0 0 8px; color: var(--muted); line-height: 1.8; }
