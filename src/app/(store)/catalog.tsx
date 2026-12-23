@@ -5,7 +5,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Banner } from "./Banner";
-import { BannerLab } from "./BannerLab";
 import { useBarLink } from "./appbar";
 import { plain } from "@/lib/plain";
 import { addToCart, stepCart, useCart, useFavs } from "./cart";
@@ -235,7 +234,7 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
       <h1 className="sr-only">
         {t("برو ماكس")}: {t("أجهزة المطبخ والبيت")}
       </h1>
-      <BannerLab><Banner items={items} /></BannerLab>
+      <Banner items={items} />
       <div className="hm-body">
         <form className="fs" role="search" onSubmit={(e) => (e.preventDefault(), (document.activeElement as HTMLElement | null)?.blur())}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
