@@ -157,7 +157,7 @@ export default async function OrdersPage({
         </div>
         <LiveVisitors />
         {can(me, "orders.create") && (
-          <Link href="/admin/orders/new" className="a-btn a-btn-primary">
+          <Link href="/admin/orders/new" className="a-btn">
             <IcPlus /> طلب جديد
           </Link>
         )}
@@ -310,7 +310,7 @@ export default async function OrdersPage({
           ) : settled && !q ? (
             <>
               <h2>لا توجد طلبات مرحّلة بعد</h2>
-              <p>اضغط «ترحيل» على أي طلب تم توصيله واستلام نقوده فينتقل إلى هنا.</p>
+              <p>اضغط «تم الترحيل» على أي طلب تم توصيله واستلام نقوده فينتقل إلى هنا.</p>
             </>
           ) : hideSettled && !team && !waMissing ? (
             <>
@@ -339,7 +339,6 @@ export default async function OrdersPage({
         <>
           <SwipeOrders
             canCopy={can(me, "orders.copy")}
-            canCall={can(me, "customers.call")}
             canMark={!settled}
             canSettle
             canSend={can(me, "customers.whatsapp")}

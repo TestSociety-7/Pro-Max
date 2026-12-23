@@ -13,12 +13,12 @@ import { AdminForm, Field } from "../../../AdminForm";
 import { setOrderStatus } from "../../../actions";
 import { assignOrder, deleteOrderForever, editCustomer, editOrderItems, sendCustomerMessage } from "../../../staff-actions";
 import { ConfirmDelete } from "../../../ConfirmDelete";
-import { ContactLink, SendDetails } from "../../../ContactLink";
+import { SendDetails } from "../../../ContactLink";
 import { SettleOrder } from "../../../SettleOrder";
 import { WaMarkBar } from "../../../WaMarkBar";
 import { WaNotice } from "../../../WaTeams";
 import { OrderNote } from "../../../OrderNote";
-import { IcArrow, IcPhone } from "../../../icons";
+import { IcArrow } from "../../../icons";
 import { fmtDate } from "../../../fmt";
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -68,11 +68,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
       <div className="quick-actions">
         {can(me, "customers.whatsapp") && <SendDetails order={{ id: o.id, ref: o.ref, name: o.customerName, phone: o.phone, waText }} className="a-btn a-btn-send" />}
-        {can(me, "customers.call") && (
-          <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="a-btn a-btn-call">
-            <IcPhone /> اتصال
-          </ContactLink>
-        )}
         {can(me, "orders.copy") && <CopyOrder text={waText} />}
         {short && <CopyOrder text={`/t/${short}`} absolute label="رابط التتبّع" />}
       </div>

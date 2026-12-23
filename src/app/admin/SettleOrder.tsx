@@ -9,7 +9,7 @@ import { settleOrder } from "./staff-actions";
 const SETTLED_EVENT = "pm:settled";
 
 /**
- * «ترحيل»: the order reached the customer and the cash was received, so it is complete.
+ * «تم الترحيل» (the button says only that, person 2026-12-23): the order reached the customer and the cash was received, so it is complete.
  * Two taps (second within 4s), because the customer is told at once.
  */
 export function SettleOrder({ id, name, status }: { id: number; name: string; status: OrderStatus }) {
@@ -46,18 +46,14 @@ export function SettleOrder({ id, name, status }: { id: number; name: string; st
 
   return (
     <div className="settle-box">
-      <button type="button" data-logged className="settle" data-armed={armed || undefined} disabled={pending} onClick={tap} aria-label={armed ? `تأكيد ترحيل طلب ${name}` : `ترحيل طلب ${name}`}>
-        <IcCheck />
-        {pending ? (
-          <b>جارٍ الترحيل…</b>
-        ) : armed ? (
-          <b>اضغط مرة أخرى للتأكيد</b>
-        ) : (
-          <>
-            <b>ترحيل</b> <small>تم التوصيل واستلام النقود</small>
-          </>
-        )}
+      <button type="button" data-logged className="settle" data-armed={armed || undefined} disabled={pending} aria-busy={pending} onClick={tap} aria-label={armed ? `تم الترحيل، تأكيد طلب ${name}` : `تم الترحيل، طلب ${name}`}>
+        <IcCheck /> <b>تم الترحيل</b>
       </button>
+      {armed && (
+        <p className="settle-ask" role="status">
+          اضغط مرة أخرى للتأكيد
+        </p>
+      )}
       {error && (
         <p className="settle-err" role="alert">
           {error}

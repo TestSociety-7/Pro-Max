@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { IcPhone, IcTruck } from "./icons";
-import { ContactLink, SendDetails } from "./ContactLink";
+import { IcTruck } from "./icons";
+import { SendDetails } from "./ContactLink";
 import { CopyOrder } from "./CopyOrder";
 import { OrderThumb } from "./OrderThumb";
 import type { OrderPic } from "@/lib/stock";
@@ -37,7 +37,7 @@ export type OrderRow = {
 };
 
 /** Order cards (read-only list; orders can't be deleted from the admin). */
-export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, canSettle = false, canSend = false, showPhone = false, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; /** «ترحيل» under each order */ canSettle?: boolean; /** «إرسال التفاصيل للزبون» under each order */ canSend?: boolean; /** the customer's number written on the card (employee account) */ showPhone?: boolean; team?: "yes" | "no"; hrefBase?: string }) {
+export function SwipeOrders({ rows, canCopy = true, canMark = false, canSettle = false, canSend = false, showPhone = false, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canMark?: boolean; /** «ترحيل» under each order */ canSettle?: boolean; /** «إرسال التفاصيل للزبون» under each order */ canSend?: boolean; /** the customer's number written on the card (employee account) */ showPhone?: boolean; team?: "yes" | "no"; hrefBase?: string }) {
   return (
     <ul className="order-list">
       {rows.map((o) => (
@@ -80,14 +80,9 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = fa
                 )}
               </span>
             </Link>
-          {(canSend || canCall || canCopy) && (
+          {(canSend || canCopy) && (
             <div className="o-actions">
               {canSend && <SendDetails order={o} className="oa-send" />}
-              {canCall && (
-                <ContactLink orderId={o.id} href={`tel:${o.phone}`} className="oa-icon oa-call" label={`اتصل بـ ${o.name}`}>
-                  <IcPhone /> <span>اتصال</span>
-                </ContactLink>
-              )}
               {canCopy && <CopyOrder text={o.waText} compact />}
             </div>
           )}

@@ -98,13 +98,13 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
       {settled.length > 0 && (
         <>
           <h2 className="section-title">تم ترحيلهم ({settled.length})</h2>
-          <SwipeOrders rows={settled.slice(0, 50).map(row)} canCopy={false} canCall={false} canSettle hrefBase="/admin/driver" />
+          <SwipeOrders rows={settled.slice(0, 50).map(row)} canCopy={false} canSettle hrefBase="/admin/driver" />
         </>
       )}
       {cancelled.length > 0 && (
         <>
           <h2 className="section-title">الملغية</h2>
-          <SwipeOrders rows={cancelled.slice(0, 50).map(row)} canCopy={false} canCall={false} hrefBase="/admin/driver" />
+          <SwipeOrders rows={cancelled.slice(0, 50).map(row)} canCopy={false} hrefBase="/admin/driver" />
         </>
       )}
     </>
