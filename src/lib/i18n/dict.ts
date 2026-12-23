@@ -28,13 +28,17 @@ export const DICT: [ar: string, he: string, en: string][] = [
   ["انتقل إلى نموذج الطلب", "מעבר לטופס ההזמנה", "Skip to the order form"],
 
   // ── home: promises and holidays ──
-  ["توصيل سريع للداخل والضفة", "משלוח מהיר לישראל ולגדה", "Fast delivery, Israel and West Bank"],
-  ["ضمان ومتابعة", "אחריות וליווי", "Warranty and follow-up"],
+  ["نقداً، بدون بطاقة", "במזומן, בלי כרטיס", "Cash, no card"],
+  ["توصيل سريع", "משלוח מהיר", "Fast delivery"],
+  ["للداخل والضفة", "לישראל ולגדה", "Israel and West Bank"],
+  ["ضمان ومتابعة", "אחריות וליווי", "Warranty and care"],
+  ["معك بعد الشراء", "איתכם גם אחרי הקנייה", "With you after you buy"],
   ["دعم فني 24/7", "תמיכה טכנית 24/7", "24/7 support"],
-  ["وداعاً {0}… أهلاً {1}", "להתראות {0}… שלום {1}", "Goodbye {0}… hello {1}"],
-  ["برو ماكس تتمنى لكم عاماً مليئاً بالخير والفرح. كل عام وأنتم بخير!", "פרו מקס מאחלת לכם שנה מלאה בטוב ובשמחה. שנה אזרחית טובה!", "Pro Max wishes you a year full of good things and joy. Happy New Year!"],
+  ["نجاوب على أسئلتك", "עונים על כל שאלה", "Your questions answered"],
+  ["سنة جديدة، بيت أسهل", "שנה חדשה, בית קל יותר", "New year, easier home"],
+  ["كل عام وأنتم بخير، من عائلة برو ماكس.", "שנה אזרחית טובה ממשפחת פרו מקס.", "Happy New Year from the Pro Max family."],
   ["عيد ميلاد مجيد", "חג מולד שמח", "Merry Christmas"],
-  ["برو ماكس تتمنى لكم أعياداً مليئة بالدفء والفرح مع كل العائلة.", "פרו מקס מאחלת לכם חג מלא בחום ובשמחה עם כל המשפחה.", "Pro Max wishes you a warm, joyful holiday with the whole family."],
+  ["دفا البيت ولمّة العيلة، من عائلة برو ماكس.", "חום של בית וזמן משפחה, ממשפחת פרו מקס.", "A warm home and family time, from the Pro Max family."],
 
   // ── titles for Google and shared links ──
   ["أجهزة المطبخ والبيت", "מוצרי חשמל למטבח ולבית", "Kitchen and home appliances"],

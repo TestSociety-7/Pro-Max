@@ -10,7 +10,7 @@ import { saveSeason } from "./season-actions";
 const LOOKS: { mode: SeasonMode; name: string; line: string; pic: string }[] = [
   { mode: "auto", name: "تلقائي", line: "كريسماس حتى 25/12، وبعده رأس السنة حتى 3/1", pic: "" },
   { mode: "christmas", name: "كريسماس", line: "ثلج وأضواء ملونة وبطاقة «عيد ميلاد مجيد»، حتى 26/12", pic: seasonPic("christmas", 0) },
-  { mode: "newyear", name: "رأس السنة", line: "لمعات ذهبية وأضواء وبطاقة العام الجديد، حتى 3/1", pic: seasonPic("newyear", 2027) },
+  { mode: "newyear", name: "رأس السنة", line: "لمعات وأضواء دافئة وبطاقة العام الجديد، حتى 3/1", pic: seasonPic("newyear", 2027) },
   { mode: "off", name: "بدون زينة", line: "المتجر كما هو في الأيام العادية", pic: "/icon-512.png" },
 ];
 

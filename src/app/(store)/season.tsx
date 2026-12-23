@@ -50,10 +50,10 @@ export function SeasonSky({ kind }: { kind: Season["kind"] }) {
 export function SeasonCard({ season: { kind, year } }: { season: Season }) {
   return (
     <section className="sn-card" data-reveal aria-labelledby="sn-title">
-      <img src={seasonPic(kind, year)} alt="" width={1280} height={1024} loading="lazy" decoding="async" />
+      <img src={seasonPic(kind, year)} alt="" width={1280} height={794} loading="lazy" decoding="async" />
       <div>
-        <h2 id="sn-title">{kind === "newyear" ? t("وداعاً {0}… أهلاً {1}", year - 1, year) : t("عيد ميلاد مجيد")}</h2>
-        <p>{kind === "newyear" ? t("برو ماكس تتمنى لكم عاماً مليئاً بالخير والفرح. كل عام وأنتم بخير!") : t("برو ماكس تتمنى لكم أعياداً مليئة بالدفء والفرح مع كل العائلة.")}</p>
+        <h2 id="sn-title">{kind === "newyear" ? t("سنة جديدة، بيت أسهل") : t("عيد ميلاد مجيد")}</h2>
+        <p>{kind === "newyear" ? t("كل عام وأنتم بخير، من عائلة برو ماكس.") : t("دفا البيت ولمّة العيلة، من عائلة برو ماكس.")}</p>
       </div>
     </section>
   );

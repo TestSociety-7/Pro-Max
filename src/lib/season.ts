@@ -34,5 +34,5 @@ export function seasonNow({ mode, motion, until }: SeasonSetting, now = Date.now
   return { kind: mode === "auto" && now < winterDay(year - 1, 12, 26) ? "christmas" : "newyear", year, motion };
 }
 
-/** The picture of the greeting card; the golden numbers are drawn for 2027 only. */
+/** The picture of the greeting card; the big numbers are drawn for 2027 only. */
 export const seasonPic = (kind: Season["kind"], year: number) => (kind === "newyear" && year === 2027 ? "/season/2027.webp" : "/season/gifts.webp");
