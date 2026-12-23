@@ -1,4 +1,4 @@
-import { ordersVisibleSince, seesSales } from "@/lib/roles";
+import { seesSales } from "@/lib/roles";
 import { redirect } from "next/navigation";
 import { greetName, requireStaff } from "@/lib/auth";
 import { Welcome } from "../../Welcome";
@@ -33,11 +33,8 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
     notMine: !o.driverAcceptedAt && o.status !== "delivered",
   });
   const open = mine.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
-  // finished orders from before the current two days leave the driver's list (person 2026-12-22); open ones stay until delivered
-  const visibleSince = ordersVisibleSince(me.role);
-  const done = mine.filter((o) => (o.status === "delivered" || o.status === "cancelled") && (!visibleSince || o.createdAt >= visibleSince));
-  const settled = done.filter((o) => o.status === "delivered");
-  const cancelled = done.filter((o) => o.status === "cancelled");
+  const settled = mine.filter((o) => o.status === "delivered");
+  const cancelled = mine.filter((o) => o.status === "cancelled");
   const toCollect = open.reduce((n, o) => n + o.totalCents, 0);
   const cur = mine[0]?.currency ?? "ILS";
   const since = shopDayStart(0);
@@ -98,7 +95,7 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
       {settled.length > 0 && (
         <>
           <h2 className="section-title">تم ترحيلهم ({settled.length})</h2>
-          <SwipeOrders rows={settled.slice(0, 50).map(row)} canCopy={false} canSettle hrefBase="/admin/driver" />
+          <SwipeOrders rows={settled.map(row)} canCopy={false} canSettle hrefBase="/admin/driver" />
         </>
       )}
       {cancelled.length > 0 && (

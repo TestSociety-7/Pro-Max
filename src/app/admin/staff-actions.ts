@@ -31,7 +31,7 @@ import { canConfirm } from "@/lib/queue";
 import { assignDelivery, changeStatus, markReady, messageCustomer, pushNote } from "@/lib/orderflow";
 import { BULK_SHIP_FROM, DRIVER_STATUSES, STATUS_LABEL, isStatus, isWaMark, toCents, type OrderStatus } from "@/lib/content";
 import { cleanPhone } from "@/lib/validation";
-import { EMPLOYEE_DEFAULT_PERMS, EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, ordersVisibleSince, type Role } from "@/lib/roles";
+import { EMPLOYEE_DEFAULT_PERMS, EMPLOYEE_PERMS, isEmployeePerm, isRole, manageableRoles, type Role } from "@/lib/roles";
 import { deleteUserSessions } from "@/lib/db";
 import type { FormState } from "./actions";
 import { isKeepDays, keepFromIso, leftText } from "./fmt";
@@ -80,8 +80,7 @@ export async function callResult(id: number, result: "confirm" | "no_answer" | "
   const me = await requireStaff();
   if (!canConfirm(me)) return { ok: false, message: "هذا الحساب لا يؤكّد الطلبات." };
   const o = await getOrder(Number.isInteger(id) ? id : 0);
-  const since = ordersVisibleSince(me.role);
-  if (!o || (since && o.createdAt < since)) return { ok: false, message: "هذا الطلب لم يعد في القائمة." };
+  if (!o) return { ok: false, message: "هذا الطلب لم يعد في القائمة." };
   if (o.status !== "new") return { ok: true, message: `الطلب صار «${STATUS_LABEL[o.status]}» قبل قليل.` };
   const actor = await actorOf(me);
   if (result === "confirm") {
@@ -103,8 +102,7 @@ export async function callResult(id: number, result: "confirm" | "no_answer" | "
 export async function saveOrderNote(id: number, note: string): Promise<{ ok: boolean; message: string }> {
   const me = await requirePerm("orders.view");
   const o = await getOrder(Number.isInteger(id) ? id : 0);
-  const since = ordersVisibleSince(me.role);
-  if (!o || typeof note !== "string" || (since && o.createdAt < since)) return { ok: false, message: "هذا الطلب لم يعد موجوداً." };
+  if (!o || typeof note !== "string") return { ok: false, message: "هذا الطلب لم يعد موجوداً." };
   const text = note.trim().slice(0, 1000);
   if (text === o.adminNote) return { ok: true, message: "الملاحظة محفوظة." };
   await setAdminNote(o.id, text);
@@ -312,8 +310,7 @@ export async function markWaReceived(orderId: number, mark: string): Promise<{ o
   if (!Number.isInteger(orderId) || orderId < 1 || !isWaMark(mark)) return { ok: false };
   try {
     const o = await getOrder(orderId);
-    const since = ordersVisibleSince(me.role);
-    if (!o || (since && o.createdAt < since)) return { ok: false };
+    if (!o) return { ok: false };
     if (o.waReceived !== mark) {
       await setWaReceived(o.id, mark);
       await audit(await actorOf(me), "order.waReceived", o.ref, mark === "yes" ? "وصلت" : mark === "no" ? "ما وصلت" : "بدون تحديد");
@@ -332,7 +329,6 @@ export async function markWaReceived(orderId: number, mark: string): Promise<{ o
 export async function settleOrder(orderId: number): Promise<{ ok: boolean; message: string }> {
   const me = await requireStaff();
   const o = await getOrder(Number.isInteger(orderId) ? orderId : 0);
-  const since = ordersVisibleSince(me.role);
   const mine =
     !!o &&
     (me.role === "driver"
@@ -341,7 +337,7 @@ export async function settleOrder(orderId: number): Promise<{ ok: boolean; messa
         ? o.companyId === me.id
         : me.role === "supplier"
           ? ["confirmed", "preparing", "delivered"].includes(o.status) // what the warehouse page lists
-          : can(me, "orders.view") && (!since || o.createdAt >= since));
+          : can(me, "orders.view"));
   if (!o || !mine) return { ok: false, message: "هذا الطلب لم يعد في القائمة." };
   if (o.status === "cancelled") return { ok: false, message: "هذا الطلب ملغي ولا يمكن ترحيله." };
   if (me.role === "driver" && !o.driverAcceptedAt) return { ok: false, message: "اقبل التوصيل أولاً." };
@@ -350,11 +346,11 @@ export async function settleOrder(orderId: number): Promise<{ ok: boolean; messa
   return { ok: true, message: "تم الترحيل." };
 }
 
-/** One tap: every open order this account can see moves to «في الطريق» (same path as changing each order by hand). */
+/** One tap: every open order moves to «في الطريق» (same path as changing each order by hand). */
 export async function shipAllOrders() {
   const me = await requirePerm("orders.status");
   const actor = await actorOf(me);
-  const done = await moveAll(BULK_SHIP_FROM, "shipped", actor, ordersVisibleSince(me.role));
+  const done = await moveAll(BULK_SHIP_FROM, "shipped", actor);
   await audit(actor, "order.shipAll", `${done} طلب ← في الطريق`);
   refresh();
   redirect("/admin");
@@ -365,15 +361,15 @@ export async function settleAllOrders() {
   const me = await requireStaff();
   if (me.role !== "developer") redirect("/admin");
   const actor = await actorOf(me);
-  const done = await moveAll([...BULK_SHIP_FROM, "shipped"], "delivered", actor, null);
+  const done = await moveAll([...BULK_SHIP_FROM, "shipped"], "delivered", actor);
   await audit(actor, "order.settleAll", `${done} طلب ← تم ترحيلهم`);
   refresh();
   redirect("/admin");
 }
 
 /** Same path as changing each order by hand, eight at a time. Returns how many moved. */
-async function moveAll(from: OrderStatus[], to: OrderStatus, actor: Actor, createdSince: string | null): Promise<number> {
-  const orders = await listOrders({ statuses: from, limit: 5000, createdSince });
+async function moveAll(from: OrderStatus[], to: OrderStatus, actor: Actor): Promise<number> {
+  const orders = await listOrders({ statuses: from, limit: 5000 });
   let done = 0;
   for (let i = 0; i < orders.length; i += 8) {
     const batch = orders.slice(i, i + 8);

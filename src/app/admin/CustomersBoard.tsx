@@ -20,7 +20,6 @@ export type CustomerRow = {
   messaged: string;
   /** developer only */
   collected: string;
-  ordersLink: boolean;
 };
 
 type Target = { key: string; name: string; wa: string; phone: string };
@@ -316,11 +315,9 @@ export function CustomersBoard({ customers, initialQuery }: { customers: Custome
                   <a href={`tel:${c.phone}`} aria-label={`اتصل بـ ${c.name}`}>
                     <IcPhone />
                   </a>
-                  {c.ordersLink && (
-                    <Link href={`/admin?q=${encodeURIComponent(c.phone)}`} aria-label={`طلبات ${c.name}`}>
-                      <IcOrders />
-                    </Link>
-                  )}
+                  <Link href={`/admin?q=${encodeURIComponent(c.phone)}`} aria-label={`طلبات ${c.name}`}>
+                    <IcOrders />
+                  </Link>
                 </span>
               </li>
             ))}

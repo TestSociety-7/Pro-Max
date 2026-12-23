@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ordersVisibleSince, seesSales } from "@/lib/roles";
+import { seesSales } from "@/lib/roles";
 import { can, greetName, requirePerm } from "@/lib/auth";
 import { listStaff } from "@/lib/ops";
 import { canConfirm } from "@/lib/queue";
@@ -35,7 +35,6 @@ export default async function OrdersPage({
   }>;
 }) {
   const me = await requirePerm("orders.view");
-  const visibleSince = ordersVisibleSince(me.role); // non-developer: only the current two days
   const manager = can(me, "reports.view");
   const sp = await searchParams;
   const status = isStatus(sp.status) ? sp.status : "all";
@@ -54,15 +53,15 @@ export default async function OrdersPage({
   let data;
   try {
     const [stats, orders, product, settings, rack, extras, waMissingCount, staff, marks] = await Promise.all([
-      orderStats(new Date(Date.now() - 2 * 86400000).toISOString(), visibleSince),
-      listOrders({ status, q, limit: shown + 1, waMissing, waReceived: team, hideSettled, createdSince: visibleSince }),
+      orderStats(new Date(Date.now() - 2 * 86400000).toISOString()),
+      listOrders({ status, q, limit: shown + 1, waMissing, waReceived: team, hideSettled }),
       getProduct(),
       getSettings(),
       getRack(),
       getCustomProducts().catch(() => []),
-      countWhatsappNotOpened(visibleSince).catch(() => 0),
+      countWhatsappNotOpened().catch(() => 0),
       manager ? listStaff().catch(() => []) : Promise.resolve([]),
-      waMarkCounts({ q, waMissing, hideSettled, createdSince: visibleSince }),
+      waMarkCounts({ q, waMissing, hideSettled }),
     ]);
     const dupExtra = manager
       ? await findDuplicateGroups()

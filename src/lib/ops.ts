@@ -635,8 +635,8 @@ export async function claimDay(job: string, day: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** Orders per status since a moment. Counts only, no money. */
-export async function orderCounts(since: string): Promise<Record<string, number>> {
+/** Orders per status, all or since a moment. Counts only, no money. */
+export async function orderCounts(since = ""): Promise<Record<string, number>> {
   const rows = await (await db()).query("SELECT status, COUNT(*) AS n FROM orders WHERE created_at >= ? GROUP BY status", [since]);
   return Object.fromEntries(rows.map((r) => [String(r.status), Number(r.n)]));
 }

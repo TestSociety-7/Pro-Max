@@ -5,7 +5,6 @@ import { bundleLive, liveDiscount, liveOffers, offerEndMs } from "@/lib/content"
 import { getBundle, getCustomProducts, getDiscounts, getOffers, getProduct, getRack, orderStats } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import { callQueue } from "@/lib/queue";
-import { ordersVisibleSince } from "@/lib/roles";
 import { stockOverview } from "@/lib/stock";
 import { dayKey, leftText } from "../../fmt";
 import { IcBox, IcClock, IcCopy, IcGift, IcPhone, IcPlus, IcStore } from "../../icons";
@@ -27,7 +26,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const now = Date.now();
   const [sp, stats, queue, salad, rack, extras, offers, bundle, sales, stock, dup] = await Promise.all([
     searchParams,
-    orderStats(new Date(now - 2 * DAY).toISOString(), ordersVisibleSince(me.role)),
+    orderStats(new Date(now - 2 * DAY).toISOString()),
     callQueue(me, now),
     getProduct(),
     getRack(),

@@ -1,4 +1,4 @@
-import { ordersVisibleSince, seesSales } from "@/lib/roles";
+import { seesSales } from "@/lib/roles";
 import { requirePerm } from "@/lib/auth";
 import { listCustomers } from "@/lib/ops";
 import { formatMoney } from "@/lib/content";
@@ -10,7 +10,6 @@ import { dayKey, fmtDay } from "../../fmt";
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const me = await requirePerm("customers.manage");
   const sales = seesSales(me.role); // money totals: developer only (person 2026-12-09)
-  const since = ordersVisibleSince(me.role);
   const q = ((await searchParams).q ?? "").slice(0, 60);
   const rows: CustomerRow[] = (await listCustomers()).map((c) => {
     const wa = whatsappDigits(c.phone);
@@ -25,8 +24,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       last: dayKey(c.lastAt) === dayKey(new Date()) ? "اليوم" : fmtDay(c.lastAt),
       messaged: c.messagedAt ? fmtDay(c.messagedAt) : "",
       collected: sales ? formatMoney(c.deliveredCents, c.currency) : "",
-      // the orders page hides previous days from everyone but the developer
-      ordersLink: !since || c.lastAt >= since,
     };
   });
 

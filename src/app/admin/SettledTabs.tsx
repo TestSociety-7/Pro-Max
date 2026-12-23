@@ -29,7 +29,7 @@ export function SettledGroup({ orders }: { orders: Order[] }) {
         <>
           <h2 className="section-title">تم ترحيلهم ({orders.length})</h2>
           <ul className="prep-list">
-            {orders.slice(0, 50).map((o) => (
+            {orders.map((o) => (
               <li key={o.id} className="prep-card is-ready">
                 <div className="prep-top">
                   <strong className="o-ref">{o.ref}</strong>

@@ -1,12 +1,12 @@
 import { Timeline } from "../../../Timeline";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { can, requirePerm } from "@/lib/auth";
 import { getCustomProducts, getOrder, getProduct, getRack, getSettings } from "@/lib/db";
 import { cartTotals } from "@/lib/cart";
 import { ensureShortLink, listStaff, listOrderEvents } from "@/lib/ops";
 import { DELIVERY_ZONES, ORDER_STATUSES, STATUS_LABEL, formatMoney, orderWhatsappText, toCents, zoneFee } from "@/lib/content";
-import { ROLE_SHORT, isRole, ordersVisibleSince, seesSales } from "@/lib/roles";
+import { ROLE_SHORT, isRole, seesSales } from "@/lib/roles";
 import { CopyOrder } from "../../../CopyOrder";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "../../../AdminForm";
@@ -28,9 +28,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!Number.isInteger(n) || n < 1) notFound();
   const o = await getOrder(n);
   if (!o) notFound();
-  // non-developer accounts only see the current two days of orders (person 2026-12-22)
-  const visibleSince = ordersVisibleSince(me.role);
-  if (visibleSince && o.createdAt < visibleSince) redirect("/admin");
   const [rack, extras, events, staff, salad, settings] = await Promise.all([
     getRack(),
     getCustomProducts().catch(() => []),

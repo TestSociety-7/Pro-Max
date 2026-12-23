@@ -1,5 +1,6 @@
 import { cleanSeason, type SeasonSetting } from "./season";
 import "server-only";
+import { cleanPhone } from "./validation";
 import { randomBytes } from "node:crypto";
 import {
   DEFAULT_PRODUCT,
@@ -380,6 +381,18 @@ async function migrate(s: Store) {
     }
     await s.query(`INSERT INTO content (id, data, updated_at) VALUES ('employee_contact_on', '1', ?) ON CONFLICT (id) DO NOTHING`, [new Date().toISOString()]);
   }
+  // one time: employees that already exist can search the orders, settled ones too (person 2026-12-23)
+  if (!(await s.query(`SELECT 1 FROM content WHERE id = 'employee_search_on'`)).length) {
+    for (const u of await s.query(`SELECT id, perms FROM staff_users WHERE role = 'employee'`)) {
+      let perms: unknown = [];
+      try {
+        perms = JSON.parse(String(u.perms));
+      } catch {}
+      const next = [...new Set([...(Array.isArray(perms) ? perms : []), "orders.search"])];
+      await s.query(`UPDATE staff_users SET perms = ? WHERE id = ?`, [JSON.stringify(next), Number(u.id)]);
+    }
+    await s.query(`INSERT INTO content (id, data, updated_at) VALUES ('employee_search_on', '1', ?) ON CONFLICT (id) DO NOTHING`, [new Date().toISOString()]);
+  }
   // «لم تكمل طلبك؟» (person 2026-12-23): the phone's notification address, when its cart last
   // changed, and when it was last reminded or placed an order
   await addColumns(s, "saved_carts", [
@@ -759,10 +772,8 @@ export async function markWhatsappOpened(ref: string, key: string) {
   ]);
 }
 
-export async function countWhatsappNotOpened(createdSince?: string | null): Promise<number> {
-  const rows = createdSince
-    ? await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status NOT IN ('cancelled', 'delivered') AND created_at >= ?", [createdSince])
-    : await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status NOT IN ('cancelled', 'delivered')");
+export async function countWhatsappNotOpened(): Promise<number> {
+  const rows = await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status NOT IN ('cancelled', 'delivered')");
   return Number(rows[0]?.n ?? 0);
 }
 
@@ -777,17 +788,11 @@ type OrderFilter = {
   statuses?: OrderStatus[];
   /** leave out settled («ترحيل») orders, which have their own group */
   hideSettled?: boolean;
-  /** only orders created at or after this ISO time (non-developer accounts: last 24 hours) */
-  createdSince?: string | null;
 };
 
 function orderWhere(opts: OrderFilter) {
   const where: string[] = [];
   const args: (string | number)[] = [];
-  if (opts.createdSince) {
-    where.push("created_at >= ?");
-    args.push(opts.createdSince);
-  }
   if (opts.driverId) {
     where.push("driver_id = ?");
     args.push(opts.driverId);
@@ -815,9 +820,11 @@ function orderWhere(opts: OrderFilter) {
   }
   const q = opts.q?.trim();
   if (q) {
-    where.push("(ref LIKE ? OR customer_name LIKE ? OR phone LIKE ? OR area LIKE ? OR address LIKE ?)");
+    // a phone number is found however it is typed: spaces, dashes, +970 / +972 or Arabic digits
+    const digits = /\p{L}/u.test(q) ? "" : cleanPhone(q).replace(/\D/g, "").replace(/^(00)?97[02]/, "").replace(/^0+/, "");
     const like = `%${q.replace(/[%_]/g, "")}%`;
-    args.push(like, like, like, like, like);
+    where.push("(ref LIKE ? OR customer_name LIKE ? OR phone LIKE ? OR area LIKE ? OR address LIKE ?)");
+    args.push(like.toUpperCase(), like, digits.length >= 3 ? `%${digits}%` : like, like, like);
   }
   return { sql: where.length ? "WHERE " + where.join(" AND ") : "", args };
 }
@@ -853,14 +860,9 @@ export async function waMarkCounts(opts: OrderFilter): Promise<{ status: string;
 }
 
 /** Totals over ALL orders (no row limit), for the admin summary cards. */
-export async function orderStats(sinceIso: string, createdSince?: string | null) {
+export async function orderStats(sinceIso: string) {
   const c = await db();
-  const rows = createdSince
-    ? await c.query(
-        `SELECT status, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders WHERE created_at >= ? GROUP BY status`,
-        [createdSince],
-      )
-    : await c.query(`SELECT status, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders GROUP BY status`);
+  const rows = await c.query(`SELECT status, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents FROM orders GROUP BY status`);
   const counts: Record<string, number> = {};
   const cents: Record<string, number> = {};
   let total = 0;

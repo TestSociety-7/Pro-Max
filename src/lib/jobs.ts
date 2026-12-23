@@ -6,7 +6,6 @@ import { isLang, translate } from "./i18n/core";
 import { dictOf } from "./i18n/server";
 import { claimCart, claimDay, listAllCustomerSubs, orderCounts, waitingCarts } from "./ops";
 import { notifyDevice, notifyRole, type Payload } from "./push";
-import { ordersVisibleSince } from "./roles";
 import { SHOP_TZ, shopDayStart } from "./shoptime";
 
 // What the store sends by itself (person 2026-12-23). The schedule in vercel.json runs this every
@@ -77,7 +76,7 @@ const orders = (n: number) => (n === 1 ? "طلب واحد" : n === 2 ? "طلبا
 async function sendEveningSummary(now: Date): Promise<number> {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TZ }).format(now);
   if (!(await claimDay("evening", day))) return 0;
-  const [today, open] = await Promise.all([orderCounts(shopDayStart(0, now)), orderCounts(ordersVisibleSince("owner", now) ?? shopDayStart(1, now))]);
+  const [today, open] = await Promise.all([orderCounts(shopDayStart(0, now)), orderCounts()]);
   const total = Object.values(today).reduce((a, b) => a + b, 0);
   const cancelled = today.cancelled ?? 0;
   const confirmed = total - cancelled - (today.new ?? 0);

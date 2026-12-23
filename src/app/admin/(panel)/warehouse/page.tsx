@@ -10,7 +10,6 @@ import { saveStock, warehouseUpdate } from "../../staff-actions";
 import { f } from "@/app/admin/fieldProps";
 import { SettleOrder } from "../../SettleOrder";
 import { SettledGroup } from "../../SettledTabs";
-import { ordersVisibleSince } from "@/lib/roles";
 import { fmtDate } from "../../fmt";
 import { OrderThumb } from "../../OrderThumb";
 import { orderPics } from "@/lib/stock";
@@ -20,7 +19,7 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
   // the warehouse sees confirmed orders (the aunt confirms first) until they leave with the driver
   const [orders, settled, staff] = await Promise.all([
     listOrders({ statuses: ["confirmed", "preparing"], limit: 500 }),
-    listOrders({ status: "delivered", limit: 50, createdSince: ordersVisibleSince(me.role) }),
+    listOrders({ status: "delivered", limit: 500 }),
     listStaff().catch(() => []),
   ]);
   const stock = await stockOverview(orders);
