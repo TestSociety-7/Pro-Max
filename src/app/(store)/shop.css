@@ -78,7 +78,7 @@ html[data-swiped] .page-view { animation: none; }
 .ins-copy { display: grid; justify-items: start; gap: 8px; padding-bottom: 24px; }
 .ins h2 { margin: 0; font-size: clamp(1.25rem, 5.6vw, 1.9rem); line-height: 1.4; font-weight: 900; }
 .ins p { margin: 0; font-size: 0.9rem; font-weight: 500; line-height: 1.7; }
-.ins .btn { min-height: 50px; padding-inline: 22px; margin-top: 4px; background: #120804; color: var(--text); border-color: #120804; box-shadow: none; }
+.ins .btn.btn-primary { min-height: 50px; padding-inline: 22px; margin-top: 4px; background: #120804; color: #ff9550; border-color: #120804; box-shadow: none; }
 .ins-copy small { font-size: 0.78rem; font-weight: 600; }
 .ins .ph { width: 128px; margin-bottom: -46px; }
 @media (min-width: 720px) { .ins { grid-template-columns: 1fr 190px; padding: 34px 44px 0; } .ins .ph { width: 180px; margin-bottom: -90px; } }

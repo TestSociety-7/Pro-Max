@@ -3,13 +3,12 @@
 
 /* ---------------- surfaces and bars ---------------- */
 .card, .soft-card, .account-card, .dev-tools { border-color: transparent; background: var(--surface); box-shadow: inset 0 1px 0 rgba(255, 236, 222, 0.045); }
-.a-btn { border-color: transparent; background: var(--surface-2); }
-.a-btn-primary { background: linear-gradient(180deg, var(--accent-2), var(--accent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
-.a-btn-primary:hover { box-shadow: 0 8px 22px -12px rgba(242, 103, 34, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
-.a-btn-send { background: #3ecf8e; color: #04140b; }
-.a-btn-danger { background: rgba(255, 107, 94, 0.13); }
+.a-btn { border-color: transparent; border-radius: 16px; background: var(--soft); color: var(--soft-ink); }
+.a-btn-primary, .a-btn-send { background: var(--accent); color: #1a0c04; box-shadow: none; }
+.a-btn-primary:hover { box-shadow: 0 8px 22px -12px rgba(242, 103, 34, 0.9); }
+.a-btn-danger { background: rgba(255, 107, 94, 0.13); color: #ffb3ab; }
 .brand-cube { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); transform: none; }
-.icon-btn, .tool-btn { border-color: transparent; background: var(--surface); }
+.icon-btn, .tool-btn { border-color: transparent; border-radius: 16px; background: var(--soft); color: var(--soft-ink); }
 .tool-btn { min-height: 44px; min-width: 44px; justify-content: center; }
 .bell-on { background: rgba(62, 207, 142, 0.12); }
 .bell-off { background: rgba(242, 103, 34, 0.14); }
@@ -20,7 +19,7 @@
 .tabbar .nav-link { font-size: 0.72rem; border-radius: 16px; }
 .tabbar .nav-link[aria-current="page"] { color: #ffc49b; background: none; box-shadow: none; }
 .tabbar .nav-link svg { box-sizing: content-box; width: 21px; height: 21px; padding: 4px 13px; border-radius: 99px; transition: background-color 0.25s var(--ease), color 0.2s; }
-.tabbar .nav-link[aria-current="page"] svg { background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: #1a0c04; }
+.tabbar .nav-link[aria-current="page"] svg { background: var(--accent); color: #1a0c04; }
 .tabbar .nav-link:active svg { transform: scale(0.92); }
 .side .nav-link[aria-current="page"] { background: rgba(242, 103, 34, 0.15); box-shadow: none; }
 
@@ -63,9 +62,9 @@
 .td-list a, .cq-door, .row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 13px; min-height: 70px; padding: 12px 14px; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); font: inherit; text-align: start; text-decoration: none; transition: transform 0.18s var(--ease), background-color 0.2s; -webkit-tap-highlight-color: transparent; }
 .td-list a:active, .cq-door:active { transform: scale(0.985); }
 .td-ic { width: 44px; height: 44px; border-radius: 14px; }
-.td-list a.is-hot, .cq-door { background: linear-gradient(100deg, #ff8a3d, #f26722 60%); color: #1a0d05; }
+.td-list a.is-hot, .cq-door { background: var(--accent); color: #1a0d05; }
 .cq-door { margin: 0 0 12px; }
-.td-go { background: var(--surface-2); }
+.td-go { background: var(--soft); color: var(--soft-ink); }
 .is-hot .td-ic, .cq-door .td-ic { background: rgba(26, 13, 5, 0.16); color: #1a0d05; }
 .is-hot .td-t small, .cq-door .td-t small { color: #3a1705; }
 .is-hot .td-go, .cq-door .td-go { background: #1a0d05; color: #fff3e8; }
@@ -96,14 +95,15 @@
 .toolbar { gap: 10px; }
 @media (min-width: 900px) { .toolbar { grid-template-columns: minmax(0, 1fr) 350px; } }
 .chips a, .chips .bd-chip, .chips .wa-filter, .cu-chips button, .nb-chips button { min-height: 44px; border-color: transparent; background: var(--surface); }
-.chips a[aria-current="page"], .chips .bd-chip[aria-selected="true"], .cu-chips button[aria-pressed="true"] { background: #f8e9dc; color: #1a0d05; }
+.chips a[aria-current="page"], .chips .bd-chip[aria-selected="true"], .cu-chips button[aria-pressed="true"] { background: var(--accent); color: #1a0d05; }
 .chips .bd-chip span { font-variant-numeric: tabular-nums; }
 .chips a[aria-current="page"] span { background: rgba(26, 13, 5, 0.13); color: inherit; }
 .chips .wa-filter { background: rgba(255, 107, 94, 0.13); color: #ffa196; }
 .chips .wa-filter[aria-pressed="true"] { background: var(--err); color: #1a0705; }
 .search { min-height: 50px; border-color: transparent; border-radius: 16px; background: var(--surface); }
 .audit-kind, .ob-filters { padding: 4px; border: 0; border-radius: 18px; background: var(--surface); }
-.audit-kind a[aria-current="page"], .ob-filters button.on { background: var(--surface-2); color: var(--text); box-shadow: none; }
+.audit-kind a[aria-current="page"], .ob-filters button.on { background: var(--accent); color: #1a0d05; box-shadow: none; }
+.ob-filters button.on i { background: rgba(26, 13, 5, 0.16); color: inherit; }
 .audit-kind a, .ob-filters button { border-radius: 14px; }
 .ob-filters button { flex: 1; justify-content: center; min-height: 44px; padding-block: 0; }
 @media (max-width: 899px) {
@@ -113,7 +113,7 @@
 
 /* «الكل / وصلت / ما وصلت»: did the WhatsApp message arrive? */
 .wat { margin: 0 0 12px; }
-.wat-seg { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; border-radius: 18px; background: var(--surface); --at: 0; --tone: #f8e9dc; }
+.wat-seg { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; border-radius: 18px; background: var(--surface); --at: 0; --tone: var(--accent); }
 .wat-seg[data-active="yes"] { --at: 1; --tone: var(--ok); }
 .wat-seg[data-active="no"] { --at: 2; --tone: var(--err); }
 .wat-thumb { position: absolute; inset-block: 4px; inset-inline-start: 4px; width: calc((100% - 8px) / 3); border-radius: 14px; background: color-mix(in srgb, var(--tone) 17%, var(--surface-2)); transform: translateX(calc(var(--at) * -100%)); transition: transform 0.35s var(--ease), background-color 0.3s; }
@@ -140,7 +140,7 @@
 .o-tools:empty { display: none; }
 .o-tools > * { flex: 1 1 auto; margin: 0; }
 .o-tools form .a-btn { width: 100%; }
-.o-tools .a-btn, .o-tools summary { min-height: 46px; padding: 0 11px; border-radius: 15px; background: var(--surface); font-size: 0.86rem; font-weight: 650; white-space: nowrap; }
+.o-tools .a-btn, .o-tools summary { min-height: 46px; padding: 0 11px; border-radius: 16px; background: var(--soft); color: var(--soft-ink); font-size: 0.86rem; font-weight: 650; white-space: nowrap; }
 .o-tools .a-btn svg, .o-tools .dev-tools-icon svg { width: 17px; height: 17px; color: var(--accent-2); }
 .o-tools .ship-all.armed { background: var(--accent); color: #1a0d00; animation: shake 0.4s; }
 .o-tools .ship-all.armed svg { color: inherit; }
@@ -186,8 +186,8 @@
 .badge { border-color: transparent; }
 
 .o-actions { display: flex; gap: 6px; padding: 0 5px 6px; }
-.oa-send, .oa-icon, .o-copy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.86rem; font-weight: 700; line-height: 1.3; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform 0.18s var(--ease), background-color 0.2s; -webkit-tap-highlight-color: transparent; }
-.oa-send { flex: 1 1 0; min-width: 0; padding: 0 10px; background: #3ecf8e; color: #04140b; }
+.oa-send, .oa-icon, .o-copy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border: 0; border-radius: 16px; background: var(--soft); color: var(--soft-ink); font: inherit; font-size: 0.86rem; font-weight: 700; line-height: 1.3; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform 0.18s var(--ease), background-color 0.2s; -webkit-tap-highlight-color: transparent; }
+.oa-send { flex: 1 1 0; min-width: 0; padding: 0 10px; background: var(--accent); color: #1a0c04; }
 .oa-send svg { width: 22px; height: 22px; }
 .sd-text { display: grid; text-align: start; }
 .sd-text small { font-size: 0.74rem; font-weight: 600; opacity: 0.8; }
@@ -200,7 +200,7 @@
 /* «وصلت رسالة واتساب؟» */
 .wam { display: flex; align-items: center; gap: 6px; padding: 2px 5px 5px; }
 .wam-q { flex: 1; min-width: 0; padding-inline-start: 6px; color: var(--muted); font-size: 0.82rem; font-weight: 600; }
-.wam-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.86rem; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform 0.18s var(--ease), background-color 0.2s, color 0.2s; -webkit-tap-highlight-color: transparent; }
+.wam-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--soft); color: var(--soft-ink); font: inherit; font-size: 0.86rem; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform 0.18s var(--ease), background-color 0.2s, color 0.2s; -webkit-tap-highlight-color: transparent; }
 .wam-btn:active { transform: scale(0.95); }
 .wam-btn svg { width: 16px; height: 16px; stroke-width: 2.6; }
 .wam-btn.yes svg { color: var(--ok); }
@@ -239,9 +239,7 @@
 .timeline li.done .tl-dot { box-shadow: none; }
 .timeline li[aria-current="step"] { color: #ffc49b; font-weight: 700; }
 .quick-actions { gap: 8px; margin-bottom: 12px; }
-.quick-actions .a-btn { border-radius: 16px; background: var(--surface); color: var(--text); }
 .quick-actions .a-btn svg { width: 18px; height: 18px; color: var(--accent-2); }
-.quick-actions .a-btn-send { background: #3ecf8e; color: #04140b; }
 .quick-actions .a-btn-send svg { width: 23px; height: 23px; color: inherit; }
 .quick-actions .a-btn-copy.is-done, .quick-actions .is-done svg { color: var(--ok); }
 .wam-page + .onote { margin-bottom: 12px; padding: 14px 16px 16px; border: 0; border-radius: 20px; background: var(--surface); }
@@ -274,7 +272,7 @@
 .set-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .set-tabs button { min-height: 46px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.92rem; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
 .set-tabs b { font-weight: 700; }
-.set-tabs [aria-selected="true"] { background: #f8e9dc; color: #1a0d05; }
+.set-tabs [aria-selected="true"] { background: var(--accent); color: #1a0d05; }
 .set-line { margin: -4px 6px 0; color: var(--muted); font-size: 0.86rem; }
 
 /* the new-account form opens from its own line */
@@ -291,13 +289,16 @@
 .cu-list li[data-on] { border-color: rgba(242, 103, 34, 0.6); background: #2a1a11; }
 .ob-hero { box-shadow: none; }
 .ap-card { background: var(--surface); }
-.ob-live li, .ob-stats span, .nb-idea, .nb-stat, .nba-grid > div, .nb-modes button, .nb-links button, .cq-answer button, .qs-items label, .ob-quick button, .qs-other, .ap-cats span, .dev-tool, .nb-chips button, .cu-name-btn, .bd-order button { background: var(--surface-2); }
+.ob-live li, .ob-stats span, .nb-idea, .nb-stat, .nba-grid > div, .nb-modes button, .qs-items label, .qs-other, .ap-cats span, .dev-tool, .nb-chips button { background: var(--surface-2); }
+.nb-links button, .cq-answer button, .ob-quick button, .bd-order button { background: var(--soft); color: var(--soft-ink); }
 .nb-stat:not(.nb-stat-live) { background: var(--surface); }
-.qs-live li { background: rgba(242, 103, 34, 0.13); }
+.qs-live li { background: var(--surface-2); }
 .qs-items label.on { border-color: var(--accent); background: rgba(242, 103, 34, 0.16); }
-.ob-quick button[aria-pressed="true"] { background: var(--accent); }
-.cq-answer .cq-yes { background: #2fbf7f; }
-.nb-modes button.on, .nb-chips button.on { border-color: var(--accent); background: rgba(242, 103, 34, 0.2); }
+.ob-quick button[aria-pressed="true"] { background: var(--accent); color: #1a0c04; }
+.cq-answer .cq-yes { background: var(--accent); color: #1a0c04; }
+.cq-contact .a-btn-send { background: var(--soft); color: var(--soft-ink); } /* here the main step is to confirm */
+.nb-modes button.on { border-color: var(--accent); background: rgba(242, 103, 34, 0.2); }
+.nb-chips button.on { background: var(--accent); color: #1a0c04; }
 .history .h-detail { text-align: right; }
 .tr .a-field { position: relative; }
 .tr-foot a { position: absolute; top: -9px; inset-inline-end: 0; text-decoration: none; }
@@ -335,3 +336,5 @@
 .sales-big b { white-space: nowrap; }
 .history.audit { border-color: transparent; }
 .live-visitors, .account-card:hover { border-color: transparent; }
+.product-back .pb-back, .product-back .pb-add { border: 0; border-radius: 16px; background: var(--soft); color: var(--soft-ink); }
+.a-hint + .grid-3 { margin-top: 14px; }

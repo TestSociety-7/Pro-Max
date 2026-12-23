@@ -37,7 +37,7 @@
 .cq-answer button:active { transform: scale(0.97); }
 .cq-answer button:disabled { opacity: 0.55; }
 .cq-answer svg { width: 20px; height: 20px; }
-.cq-answer .cq-yes { grid-column: 1 / -1; min-height: 60px; border-color: transparent; background: #2fbf7f; color: #04170e; font-size: 1.08rem; }
+.cq-answer .cq-yes { grid-column: 1 / -1; min-height: 60px; border-color: transparent; background: var(--accent); color: #1a0c04; font-size: 1.08rem; }
 .cq-later { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; animation: bd-open 0.2s var(--ease); }
 .cq-later button { min-height: 48px; font-size: 0.86rem; }
 .cq-answer > p { grid-column: 1 / -1; margin: 0; color: #ff9a8f; }

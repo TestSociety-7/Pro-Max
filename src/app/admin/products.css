@@ -27,13 +27,12 @@
 .admin .bd-price-form input { width: 100%; min-width: 0; min-height: 44px; padding: 6px 10px; font-size: 16px; }
 .bd-price-form button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; }
 .bd-price-form button[type="submit"] { background: var(--accent); border-color: transparent; color: #1a0d05; }
-.bd-more { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: var(--glass); color: var(--text); cursor: pointer; }
+.bd-more { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 16px; background: var(--soft); color: var(--soft-ink); cursor: pointer; }
 .bd-more svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: rotate 0.25s var(--ease); }
 .bd-more[aria-expanded="true"] svg { rotate: 180deg; }
 .bd-switches { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
 .bd-switches .switch { min-height: 52px; padding: 0 14px; font-size: 0.88rem; font-weight: 600; }
 .bd-switches .switch + .switch { border-inline-start: 1px solid var(--line); }
-.bd-switches .switch input:checked + span, .bd-extra .switch input:checked + span { background: var(--ok); border-color: var(--ok); }
 .bd-extra { display: grid; padding: 2px 14px 14px; border-top: 1px solid var(--line); animation: bd-open 0.25s var(--ease); }
 @keyframes bd-open { from { opacity: 0; transform: translateY(-6px); } }
 .bd-row, .bd-extra .switch.bd-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; font-size: 0.9rem; font-weight: 600; border-bottom: 1px solid var(--line); }

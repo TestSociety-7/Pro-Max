@@ -1,6 +1,6 @@
 /* «الزبائن»: every customer, and one WhatsApp message for the chosen ones (person 2026-12-22).
    Green is only for WhatsApp, orange for what is selected. The list stays light for iPhone: no blur, no endless motion. */
-.cu { display: grid; gap: 22px; --wa: #3ecf8e; }
+.cu { display: grid; gap: 22px; --wa: var(--accent); }
 .cu > section { min-width: 0; }
 .cu h2 { margin: 0; }
 .cu button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -11,7 +11,7 @@
 .cu-write textarea { min-height: 96px; font-size: 1rem; }
 .cu-write textarea[aria-invalid] { border-color: var(--err); }
 .cu-write-foot { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums; }
-.cu-name-btn { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-2); color: var(--text); font-size: 0.88rem !important; font-weight: 700 !important; }
+.cu-name-btn { min-height: 44px; padding: 0 16px; border-radius: 16px; border: 1px solid transparent; background: var(--soft); color: var(--soft-ink); font-size: 0.88rem !important; font-weight: 700 !important; }
 .cu-preview { display: grid; gap: 6px; }
 .cu-preview small { color: var(--muted); }
 .cu-bubble { justify-self: start; max-width: 100%; margin: 0; padding: 10px 14px; border-radius: 16px; border-start-start-radius: 4px; background: #124d37; color: #effaf4; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -44,25 +44,25 @@
 .cu-sent svg { width: 14px; height: 14px; }
 .cu-bad { color: var(--err); }
 .cu-side { flex: none; display: grid; align-content: center; gap: 6px; padding: 8px; padding-inline-start: 0; }
-.cu-side a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--glass-2); color: var(--text); }
+.cu-side a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 16px; background: var(--soft); color: var(--soft-ink); }
 .cu-side a svg { width: 18px; height: 18px; }
 .cu-more { width: 100%; margin-top: 12px; }
 
-.cu-send { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--wa, #3ecf8e); color: #04140b; font-size: 1.02rem !important; font-weight: 800 !important; text-decoration: none; transition: transform 0.18s var(--ease); }
+.cu-send { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--accent); color: #1a0c04; font-size: 1.02rem !important; font-weight: 800 !important; text-decoration: none; transition: transform 0.18s var(--ease); }
 .cu-send:active { transform: scale(0.98); }
 .cu-send svg { width: 23px; height: 23px; }
-.cu-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; background: var(--glass-2); color: var(--text); }
+.cu-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 16px; background: var(--soft); color: var(--soft-ink); }
 .cu-x svg { width: 18px; height: 18px; }
 .cu-bar { position: sticky; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 22px; border: 1px solid transparent; background: var(--surface); box-shadow: 0 14px 34px -12px #000; animation: cu-up 0.28s var(--ease) backwards; }
 .cu-resume { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius); border: 1px solid rgba(62, 207, 142, 0.4); background: #10211a; }
 .cu-resume-ic { color: var(--wa); display: grid; }
 .cu-resume p { flex: 1; min-width: 0; display: grid; margin: 0; line-height: 1.5; }
 .cu-resume p span { color: var(--muted); font-size: 0.84rem; }
-.cu-go { min-height: 44px; padding: 0 16px; border: 0; border-radius: 13px; background: var(--wa); color: #04140b; font-weight: 800 !important; }
+.cu-go { min-height: 44px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--wa); color: #1a0c04; font-weight: 800 !important; }
 @keyframes cu-up { from { opacity: 0; transform: translateY(14px); } }
 
 /* sending, one customer at a time */
-.cu-run { --wa: #3ecf8e; width: min(520px, 100%); max-width: none; max-height: none; height: 100%; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); border: 0; background: var(--surface); color: var(--text); flex-direction: column; gap: 14px; }
+.cu-run { --wa: var(--accent); width: min(520px, 100%); max-width: none; max-height: none; height: 100%; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); border: 0; background: var(--surface); color: var(--text); flex-direction: column; gap: 14px; }
 .cu-run[open] { display: flex; animation: cu-up 0.3s var(--ease) backwards; }
 .cu-run::backdrop { background: var(--bg); }
 .cu-run header { display: flex; align-items: center; justify-content: space-between; }
@@ -81,7 +81,7 @@
 .cu-run-more button:disabled { opacity: 0.35; cursor: default; }
 .cu-run button.cu-send { font-family: inherit; }
 .cu-done { flex: 1; display: grid; align-content: center; justify-items: center; gap: 16px; }
-.cu-done span { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 28px; background: var(--wa); color: #04140b; }
+.cu-done span { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 28px; background: var(--wa); color: #1a0c04; }
 .cu-done span svg { width: 42px; height: 42px; }
 .cu-done p { margin: 0; font-size: 1.15rem; font-weight: 700; }
 

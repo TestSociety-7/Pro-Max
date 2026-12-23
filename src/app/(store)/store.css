@@ -34,16 +34,17 @@
   /* words on a light tint of the orange */
   --buy-ink: #ffb585;
   --accent-ink: #160c06;
+  /* every button is the logo orange (person 2026-12-23): filled for the main step, this soft tint for the others */
+  --soft: color-mix(in srgb, var(--accent) 17%, var(--card));
+  --soft-line: color-mix(in srgb, var(--accent) 42%, transparent);
   --ok: #7be3a5;
   --warn: #ffc46b;
   --danger: #ff9385;
-  /* a chosen chip, small buttons and labels lying on a photo, the "add" button, the place behind a photo */
-  --pick: #f8f2ea;
-  --pick-ink: #1c1410;
+  /* a chosen chip, labels lying on a photo, the place behind a photo */
+  --pick: var(--accent);
+  --pick-ink: var(--accent-ink);
   --on-pic: rgb(20 14 11 / 0.86);
   --on-pic-ink: #f8f2ea;
-  --add: var(--accent);
-  --add-ink: #160c06;
   --bar: #14100e;
   --photo: #2a201a;
   --menu: #2a201b;
@@ -71,8 +72,6 @@
   --ok: #146741;
   --warn: #7d5100;
   --danger: #ab2119;
-  --pick: #1c1410;
-  --pick-ink: #fffaf4;
   --on-pic: rgb(255 250 244 / 0.94);
   --on-pic-ink: #1c1410;
   --bar: #fffaf4;
@@ -190,9 +189,9 @@ p {
   cursor: progress;
 }
 .btn-ghost {
-  background: var(--glass);
-  color: var(--text);
-  border-color: var(--line-2);
+  background: var(--soft);
+  color: var(--buy-ink);
+  border-color: var(--soft-line);
 }
 .btn-small {
   min-height: 44px;
@@ -255,7 +254,7 @@ p {
   height: 30px;
   border-radius: 9px 9px 9px 3px;
   background: var(--accent);
-  color: var(--text);
+  color: #fff; /* as in the logo itself */
   font-weight: 900;
   font-size: 1rem;
   font-family: system-ui, sans-serif;
@@ -575,7 +574,7 @@ h2 {
   border: 0;
   background: transparent;
   font-size: 1.4rem;
-  color: var(--text);
+  color: var(--accent-text);
   cursor: pointer;
 }
 .qty button:disabled {
@@ -849,13 +848,13 @@ h2 {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: #25d366;
-  color: #04210f;
+  background: var(--accent);
+  color: var(--accent-ink);
   font-weight: 800;
-  box-shadow: 0 10px 26px -14px rgba(37, 211, 102, 0.7);
+  box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 .btn-whatsapp:hover {
-  background: #2fe372;
+  background: color-mix(in srgb, var(--accent) 90%, white);
 }
 
 /* compact delivery steps: 2×2 on phones */
@@ -1041,7 +1040,7 @@ html, body.store { overflow-x: clip; max-width: 100%; }
 }
 .page-tabs button img { height: 28px; width: auto; border-radius: 6px; object-fit: contain; }
 .page-tabs button[aria-selected="true"] {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent));
+  background: var(--accent);
   color: var(--accent-ink);
   box-shadow: 0 10px 26px -12px var(--accent);
 }
@@ -1164,7 +1163,7 @@ html, body.store { overflow-x: clip; max-width: 100%; }
 .track-feed li:first-child { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 .track-feed time { color: var(--muted); font-size: 0.75rem; }
 .track-feed p { margin: 2px 0 0; white-space: pre-line; }
-.track-bell { margin-top: 6px; background: var(--glass-2); border: 1px solid var(--line-2); color: var(--text); }
+.track-bell { margin-top: 6px; background: var(--soft); border: 1px solid var(--soft-line); color: var(--buy-ink); }
 .track-bell.bell-on { border-color: rgba(62, 207, 142, 0.5); color: var(--ok); }
 .track-back { justify-self: center; }
 .track-form { display: grid; gap: 12px; margin-top: 14px; }
@@ -1360,7 +1359,7 @@ img, video, svg, canvas { max-width: 100%; }
 .app-bar svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s var(--ease); }
 .app-bar .on { color: var(--accent-text); }
 .app-bar > *:active svg { transform: scale(0.88); }
-.ab-fab { display: grid; place-items: center; width: 54px; height: 54px; margin-top: -26px; border-radius: 50%; color: var(--accent-ink); background: linear-gradient(160deg, #ff9550, var(--accent)); box-shadow: 0 12px 26px -8px var(--accent), 0 0 0 5px var(--bg); }
+.ab-fab { display: grid; place-items: center; width: 54px; height: 54px; margin-top: -26px; border-radius: 50%; color: var(--accent-ink); background: var(--accent); box-shadow: 0 12px 26px -8px var(--accent), 0 0 0 5px var(--bg); }
 .ab-fab svg { width: 25px; height: 25px; }
 .ab-order { color: var(--text) !important; }
 .ab-count { position: absolute; top: -6px; inset-inline-start: 50%; margin-inline-start: 4px; min-width: 18px; height: 18px; font-size: 0.64rem; }
@@ -1382,7 +1381,7 @@ img, video, svg, canvas { max-width: 100%; }
 @keyframes wm-float { 50% { transform: perspective(300px) rotateY(14deg) translateY(-1px); } }
 .topbar-app .tb-order { display: none; }
 /* every round button of the top bar */
-:is(.top-cart, .th, .lg-btn, .tb-back) { position: relative; flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font: inherit; cursor: pointer; transition: transform 0.25s var(--ease); }
+:is(.top-cart, .th, .lg-btn, .tb-back) { position: relative; flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--soft); box-shadow: none; color: var(--buy-ink); font: inherit; cursor: pointer; transition: transform 0.25s var(--ease); }
 :is(.top-cart, .th, .lg-btn, .tb-back):active { transform: scale(0.92); }
 .cart-count { position: absolute; top: -4px; inset-inline-end: -4px; min-width: 19px; height: 19px; padding: 0 5px; display: grid; place-items: center; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.68rem; font-weight: 800; box-shadow: 0 0 0 2px var(--bg); }
 .cart-count.is-bump { animation: cc-bump 0.5s var(--ease); }
@@ -1431,7 +1430,7 @@ img, video, svg, canvas { max-width: 100%; }
 .cs-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 12px; border-bottom: 1px solid var(--line); }
 .cs-head h2 { margin: 0; font-size: 1.3rem; display: flex; align-items: center; gap: 10px; }
 .cs-units { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent-text); font-size: 0.74rem; }
-.cs-close { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-2); background: rgb(var(--ink) / 0.05); color: var(--text); font-size: 1.3rem; cursor: pointer; }
+.cs-close { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--soft); color: var(--buy-ink); font-size: 1.3rem; cursor: pointer; }
 .cs-lines { list-style: none; margin: 0; padding: 12px 0; display: grid; gap: 10px; overflow-y: auto; overscroll-behavior: contain; max-height: 46dvh; }
 .cs-line { display: grid; grid-template-columns: 78px 1fr auto; gap: 12px; align-items: start; padding: 10px; border-radius: 20px; background: rgb(var(--ink) / 0.04); border: 1px solid var(--line); animation: cc-in 0.45s var(--ease) both; }
 .cs-pic { display: grid; place-items: center; width: 78px; height: 78px; border-radius: 16px; overflow: hidden; background: radial-gradient(circle at 50% 85%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%), rgb(var(--ink) / 0.04); }
@@ -1445,12 +1444,12 @@ img, video, svg, canvas { max-width: 100%; }
 .cs-color .dot { width: 12px; height: 12px; border-radius: 50%; background: #111; border: 1px solid rgb(var(--ink) / 0.4); }
 .cs-color.swatch-beige .dot { background: #d9c3a5; }
 .cs-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cs-qty { display: inline-flex; align-items: center; border-radius: 12px; border: 1px solid var(--line-2); overflow: hidden; }
-.cs-qty button { width: 40px; height: 40px; border: 0; background: rgb(var(--ink) / 0.05); color: var(--text); font-size: 1.1rem; cursor: pointer; }
+.cs-qty { display: inline-flex; align-items: center; border-radius: 14px; background: var(--soft); overflow: hidden; }
+.cs-qty button { width: 42px; height: 44px; border: 0; background: none; color: var(--buy-ink); font-size: 1.1rem; cursor: pointer; }
 .cs-qty button:disabled { opacity: 0.35; }
 .cs-qty span { min-width: 32px; text-align: center; font-weight: 800; }
 .cs-price { font-weight: 900; }
-.cs-remove { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 0; background: rgb(var(--ink) / 0.05); color: var(--muted); cursor: pointer; }
+.cs-remove { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; border: 0; background: rgb(var(--ink) / 0.05); color: var(--muted); cursor: pointer; }
 .cs-sum { display: grid; gap: 8px; padding: 12px 4px; border-top: 1px solid var(--line); font-size: 0.9rem; }
 .cs-sum > div { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); }
 .cs-sum .cs-total { color: var(--text); font-size: 1rem; padding-top: 6px; border-top: 1px dashed var(--line-2); }
@@ -1591,7 +1590,7 @@ html[data-nav="back"] .page-view { animation: vt-in-back 0.45s cubic-bezier(0.2,
 .oh-points { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
 .oh-points svg { width: 17px; height: 17px; color: var(--accent-text); }
 .oh-grip { display: none; }
-.oh-close { display: none; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line-2); background: rgb(var(--ink) / 0.06); color: var(--text); font: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.oh-close { display: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--soft); color: var(--buy-ink); font: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
 .order-bg { display: none; }
 
 html[data-sheet-ready]:not([data-sheet]) #order { display: none; }
@@ -1783,12 +1782,11 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 .ft-links a {
   display: inline-flex; align-items: center; gap: 7px; min-height: 40px;
   padding: 8px 15px; border-radius: 999px;
-  border: 1px solid var(--line); background: rgb(var(--ink) / 0.03);
-  color: var(--text); font-weight: 600; font-size: 0.86rem; text-decoration: none;
+  border: 0; background: var(--soft);
+  color: var(--buy-ink); font-weight: 600; font-size: 0.86rem; text-decoration: none;
   transition: border-color .2s var(--ease), background .2s var(--ease);
 }
 .ft-links a svg { color: var(--accent-text); flex: none; }
-.ft-links a:hover { border-color: var(--accent); background: rgba(242, 103, 34, 0.1); }
 .ft-links .footer-ig { margin: 0; }
 .ft-bottom {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px;
@@ -1831,7 +1829,7 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 
 /* ---- phone buy bar fixed at the bottom of the product page ---- */
 .sticky-order.sticky-buy { padding: 8px; gap: 8px; border-radius: 24px; background: var(--panel); transition: transform 0.5s cubic-bezier(0.2, 1.2, 0.4, 1), visibility 0s; }
-.sb-icon { flex: none; display: grid; place-items: center; width: 50px; height: 50px; padding: 0; border: 0; border-radius: var(--r); background: var(--glass-2); color: var(--text); cursor: pointer; transition: transform 0.2s var(--ease), color 0.2s; }
+.sb-icon { flex: none; display: grid; place-items: center; width: 50px; height: 50px; padding: 0; border: 0; border-radius: var(--r); background: var(--soft); color: var(--buy-ink); cursor: pointer; transition: transform 0.2s var(--ease), color 0.2s; }
 .sb-icon:active { transform: scale(0.92); }
 .sb-icon.is-done { color: var(--ok); }
 .sb-icon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -1988,7 +1986,7 @@ html[data-sheet] .item-option .bp-plus { font-size: 1.05rem; }
 .item-options.is-collapsed .item-option:has(input:checked) > span:not(.bundle-pics):not(.pack-tag) { font-size: 0.92rem; font-weight: 800; }
 .item-options.is-collapsed .item-option:has(input:checked) .pack-tag { display: none; }
 .order-form > fieldset.field:has(> .item-change) { position: relative; }
-.item-change { position: absolute; top: 8px; inset-inline-end: 12px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--glass-2); color: var(--accent-text); font: inherit; font-size: 0.82rem; font-weight: 800; cursor: pointer; }
+.item-change { position: absolute; top: 6px; inset-inline-end: 10px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--soft); color: var(--buy-ink); font: inherit; font-size: 0.82rem; font-weight: 800; cursor: pointer; }
 .item-was { margin-inline-end: 6px; color: var(--muted); font-weight: 600; text-decoration-color: color-mix(in srgb, var(--accent) 80%, #fff); }
 /* how many, in the product's own card */
 .qty-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
