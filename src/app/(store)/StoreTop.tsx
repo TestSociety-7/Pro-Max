@@ -31,7 +31,9 @@ export async function SubPage({ on = "page", children }: { on?: "track" | "page"
         </div>
         <Wordmark />
         <div className="tb-side tb-end">
-          <LangSwitch />
+          <LangSwitch>
+            <ThemeSwitch row />
+          </LangSwitch>
           {on === "page" && <MyOrdersLink />}
         </div>
       </header>

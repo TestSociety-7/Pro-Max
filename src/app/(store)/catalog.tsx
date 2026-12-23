@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Banner } from "./Banner";
 import { useBarLink } from "./appbar";
+import { plain } from "@/lib/plain";
 import { addToCart, stepCart, useCart, useFavs } from "./cart";
 import { CartIcon } from "./cartui";
 import { countText, HomeCategories } from "./categories";
@@ -68,17 +69,6 @@ export function orderNow(key: string) {
   openCheckout();
 }
 
-/** Arabic is typed in many ways (أ/ا, ة/ه, ى/ي, with or without marks): all of them find the product. */
-const plain = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[\u064b-\u0652\u0640]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ة/g, "ه")
-    .replace(/ى/g, "ي")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-
 /** One product: photo, name, price, then «اطلب» at once or + into the cart, which becomes − n + on the card. */
 function Card({ it, i, fav, qty, onFav }: { it: CatalogItem; i: number; fav: boolean; /** how many are in the cart */ qty: number; onFav: () => void }) {
   return (
@@ -101,33 +91,35 @@ function Card({ it, i, fav, qty, onFav }: { it: CatalogItem; i: number; fav: boo
         </button>
       </h3>
       <p className="pc-price">{it.price ? <Price text={it.price} was={it.was} /> : <small>{t("السعر يُعلن قريباً")}</small>}</p>
-      {it.open && !it.soldOut && (
-        <div className="pc-act">
-          {qty > 0 && !it.direct ? (
-            <div className="pc-qty" role="group" aria-label={t("الكمية")}>
-              <button type="button" onClick={() => stepCart(it.key, -1, it.max)} aria-label={t("أقل")}>−</button>
-              <b aria-live="polite" key={qty}>{qty}</b>
-              <button type="button" onClick={() => stepCart(it.key, 1, it.max)} disabled={qty >= it.max} aria-label={t("أكثر")}>+</button>
-            </div>
-          ) : (
-            <>
-              <button type="button" className="pc-buy" onClick={() => orderNow(it.key)}>
-                {it.direct ? t("اطلب العرض") : t("اطلب")}
+      <div className="pc-act">
+        {!it.open || it.soldOut ? (
+          <button type="button" className="pc-buy is-quiet" onClick={(e) => openProduct(it.key, e.currentTarget.closest("li")?.querySelector(".pc-pic img"))}>
+            {t("التفاصيل")}
+          </button>
+        ) : qty > 0 && !it.direct ? (
+          <div className="pc-qty" role="group" aria-label={t("الكمية")}>
+            <button type="button" onClick={() => stepCart(it.key, -1, it.max)} aria-label={t("أقل")}>−</button>
+            <b aria-live="polite" key={qty}>{qty}</b>
+            <button type="button" onClick={() => stepCart(it.key, 1, it.max)} disabled={qty >= it.max} aria-label={t("أكثر")}>+</button>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="pc-buy" onClick={() => orderNow(it.key)}>
+              {t("اطلب")}
+            </button>
+            {!it.direct && (
+              <button
+                type="button"
+                className="pc-add"
+                aria-label={t("أضف {0} إلى السلة", it.name)}
+                onClick={(e) => addToCart(it.key, it.color, 1, it.max, e.currentTarget.closest("li")!.querySelector(".pc-pic")!.getBoundingClientRect())}
+              >
+                <CartIcon size={20} />
               </button>
-              {!it.direct && (
-                <button
-                  type="button"
-                  className="pc-add"
-                  aria-label={t("أضف {0} إلى السلة", it.name)}
-                  onClick={(e) => addToCart(it.key, it.color, 1, it.max, e.currentTarget.closest("li")!.querySelector(".pc-pic")!.getBoundingClientRect())}
-                >
-                  <CartIcon size={20} />
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
+            )}
+          </>
+        )}
+      </div>
     </li>
   );
 }
@@ -175,6 +167,8 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
   const [q, setQ] = useState("");
   // the most a customer wants to pay; 0 = any price
   const [max, setMax] = useState(0);
+  // the one «تصفية» button opens the order and the price
+  const [tools, setTools] = useState(false);
   const amounts = items.map((i) => i.amount).filter(Boolean);
   const [low, high] = [Math.min(...amounts), Math.max(...amounts)];
   /** The address follows the category, so it can be copied and sent. */
@@ -210,7 +204,8 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
         })
       : items.filter((it) => (pick === "all" ? true : pick === "fav" ? favs.includes(it.key) : pick === "offers" ? onOffer(it) : it.cat === pick)))
       .filter((it) => !max || (it.amount > 0 && it.amount <= max));
-    if (sort === "default") return list;
+    // what can be ordered now comes first
+    if (sort === "default") return [...list].sort((a, b) => Number(a.soldOut) - Number(b.soldOut));
     return [...list].sort((a, b) => {
       // products without a price go last
       if (!a.amount !== !b.amount) return a.amount ? -1 : 1;
@@ -219,6 +214,7 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, sort, pick, favs, q, max]);
   const searching = words.length > 0;
+  const filtered = sort !== "default" || max > 0;
   const title = searching ? t("نتائج البحث") : pick === "fav" ? t("المفضلة") : pick === "offers" ? t("العروض") : (used.find((c) => c.id === pick)?.name ?? t("كل المنتجات"));
   const chip = (id: string, label: React.ReactNode) => (
     <button key={id} type="button" aria-pressed={pick === id} onClick={() => choose(id)}>
@@ -251,8 +247,8 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
         </form>
         {!searching && (
           <>
-            <HomeDeals items={items} deals={deals} />
             <HomeCategories cats={used} items={items} onPick={(id) => (choose(id), toGrid())} />
+            <HomeDeals items={items} deals={deals} onAll={items.some(onOffer) ? () => (choose("offers"), toGrid()) : undefined} />
             {promo && (
               <button type="button" className="pb" data-reveal onClick={(e) => openPromo(promo.to, e.currentTarget.querySelector("img"))}>
                 <img src={promo.img} alt="" width={promo.w} height={promo.h} loading="lazy" decoding="async" />
@@ -269,14 +265,11 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
           <div className="pl-head" data-reveal>
             <h2 id="pl-title">{title}</h2>
             <small role="status">{shown.length ? countText(shown.length) : ""}</small>
-            <label className="pl-sort">
-              <span className="sr-only">{t("الترتيب")}</span>
-              <select name="catalog-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-                <option value="default">{t("الترتيب")}</option>
-                <option value="low">{t("السعر: الأقل أولاً")}</option>
-                <option value="high">{t("السعر: الأعلى أولاً")}</option>
-              </select>
-            </label>
+            <button type="button" className="pl-tools" aria-expanded={tools} aria-controls="pl-panel" onClick={() => setTools(!tools)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
+              {t("تصفية")}
+              {filtered && <i aria-hidden />}
+            </button>
           </div>
           {!searching && (
             <div className="pl-chips" role="group" aria-label={t("تصفية المنتجات")}>
@@ -286,12 +279,26 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
               {chip("fav", <>{t("المفضلة")}{favs.length ? <i>{favs.length}</i> : null}</>)}
             </div>
           )}
-          {amounts.length > 4 && high > low && (
-            <label className="pl-max">
-              <span>{max ? <>{t("السعر حتى")} <b dir="ltr">{max} ₪</b></> : t("كل الأسعار")}</span>
-              <input type="range" min={Math.ceil(low / 10) * 10} max={Math.ceil(high / 10) * 10} step={10} value={max || Math.ceil(high / 10) * 10} onChange={(e) => setMax(Number(e.target.value) >= high ? 0 : Number(e.target.value))} aria-label={t("أعلى سعر")} />
-            </label>
-          )}
+          <div className="pl-panel" id="pl-panel" hidden={!tools}>
+            <div className="pl-order" role="group" aria-label={t("الترتيب")}>
+              {([["default", t("المقترح")], ["low", t("الأقل سعراً")], ["high", t("الأعلى سعراً")]] as const).map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {amounts.length > 1 && high > low && (
+              <label className="pl-max">
+                <span>{max ? <>{t("السعر حتى")} <b dir="ltr">{max} ₪</b></> : t("كل الأسعار")}</span>
+                <input type="range" min={Math.ceil(low / 10) * 10} max={Math.ceil(high / 10) * 10} step={10} value={max || Math.ceil(high / 10) * 10} onChange={(e) => setMax(Number(e.target.value) >= high ? 0 : Number(e.target.value))} aria-label={t("أعلى سعر")} />
+              </label>
+            )}
+            {filtered && (
+              <button type="button" className="pl-reset" onClick={() => (setSort("default"), setMax(0))}>
+                {t("مسح التصفية")}
+              </button>
+            )}
+          </div>
           {shown.length ? (
             <ul className="pl-grid" key={searching ? "q" : pick}>
               {shown.map((it, i) => (

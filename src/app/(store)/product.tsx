@@ -153,20 +153,6 @@ export function ProductPage({
       </div>
 
       <div className="pd-info">
-        {slides.length > 1 && (
-          <div className="pd-thumbs" ref={thumbs} data-noswipe role="group" aria-label={t("صور {0}", p.name)}>
-            {slides.map((x, i) => (
-              <button key={x.id} type="button" className={x.cut ? "is-cut" : ""} aria-pressed={i === on} onClick={() => show(i)} aria-label={x.video ? x.video.title : t("الصورة {0}", i + 1)}>
-                <img src={x.thumb} alt="" width={64} height={64} loading="lazy" decoding="async" />
-                {x.video && (
-                  <span aria-hidden>
-                    <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg>
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
         <div className="pd-tags">
           <StateTag m={{ ...p, save: "" }} />
           <PromoTags m={{ ...p, endsAt: 0 }} />
@@ -183,6 +169,20 @@ export function ProductPage({
             <span className="pd-soon">{t("السعر يُعلن قريباً")}</span>
           )}
         </div>
+        {slides.length > 1 && (
+          <div className="pd-thumbs" ref={thumbs} data-noswipe role="group" aria-label={t("صور {0}", p.name)}>
+            {slides.map((x, i) => (
+              <button key={x.id} type="button" className={x.cut ? "is-cut" : ""} aria-pressed={i === on} onClick={() => show(i)} aria-label={x.video ? x.video.title : t("الصورة {0}", i + 1)}>
+                <img src={x.thumb} alt="" width={64} height={64} loading="lazy" decoding="async" />
+                {x.video && (
+                  <span aria-hidden>
+                    <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg>
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
         {p.endsAt > 0 && !p.soldOut && (
           <div className="pd-ends">
             <span>{t("ينتهي العرض خلال")}</span>

@@ -7,13 +7,13 @@ const root = () => document.documentElement;
 /** The phone's own bar above the page follows the store's top bar. */
 const paintBar = () => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", root().dataset.theme === "light" ? "#fffaf4" : "#060505");
 
-/** Top bar: light or dark (person 2026-12-22). layout.tsx sets the saved choice before the page shows. */
-export function ThemeSwitch() {
+/** Light or dark (person 2026-12-22): in the top bar, or as a row in the language menu on phones. layout.tsx sets the saved choice before the page shows. */
+export function ThemeSwitch({ row = false }: { row?: boolean }) {
   useEffect(paintBar, []);
   return (
     <button
       type="button"
-      className="th"
+      className={row ? "th-row" : "th"}
       aria-label={t("تبديل بين الفاتح والداكن")}
       onClick={() => {
         const light = root().dataset.theme !== "light";
@@ -32,6 +32,12 @@ export function ThemeSwitch() {
       <svg className="th-moon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M20 14.5A8.3 8.3 0 0 1 9.5 4a8.3 8.3 0 1 0 10.5 10.5z" />
       </svg>
+      {row && (
+        <>
+          <span className="th-sun">{t("الوضع الفاتح")}</span>
+          <span className="th-moon">{t("الوضع الداكن")}</span>
+        </>
+      )}
     </button>
   );
 }

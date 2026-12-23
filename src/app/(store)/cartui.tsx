@@ -10,6 +10,7 @@ import { chooseItem, openProduct, VIEW_EVENT } from "./open";
 import { openCheckout } from "./checkout";
 import { t, pieces } from "./lang";
 import { CartLines } from "./CartLines";
+import { CheckIcon } from "./icons";
 import { money } from "./offers";
 
 export type CartProduct = {
@@ -91,16 +92,17 @@ export function TopCart() {
 }
 
 /** «أضف للسلة» for a product page or a card. */
-export function AddToCart({ k, color = "", max = 10, label = t("أضف للسلة"), className = "btn btn-ghost btn-large add-cart" }: { k: string; color?: string; max?: number; label?: string; className?: string; img?: string }) {
+export function AddToCart({ k, color = "", max = 10, icon = false, className = "btn btn-ghost btn-large add-cart" }: { k: string; color?: string; max?: number; /** only the cart, without words */ icon?: boolean; className?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
       className={`${className}${done ? " is-done" : ""}`}
+      aria-label={icon ? t("أضف للسلة") : undefined}
       onClick={(e) => {
         // the salad maker's page passes its chosen colour through data-color
         // on a product page the product itself lifts off the photo and flies to the cart
-        const stage = e.currentTarget.closest(".pd")?.querySelector(".pd-stage");
+        const stage = document.querySelector(".page-view .pd-stage");
         const sr = stage?.getBoundingClientRect();
         const from = sr && sr.bottom > 80 ? new DOMRect(sr.left + sr.width * 0.3, Math.max(70, sr.top + sr.height * 0.3), sr.width * 0.4, sr.height * 0.4) : e.currentTarget.getBoundingClientRect();
         addToCart(k, color, 1, max, from);
@@ -108,8 +110,8 @@ export function AddToCart({ k, color = "", max = 10, label = t("أضف للسل�
         setTimeout(() => setDone(false), 1400);
       }}
     >
-      <CartIcon size={20} />
-      {done ? t("تمت الإضافة ✓") : label}
+      {icon && done ? <CheckIcon /> : <CartIcon size={icon ? 23 : 20} />}
+      {!icon && (done ? t("تمت الإضافة ✓") : t("أضف للسلة"))}
     </button>
   );
 }
@@ -137,7 +139,7 @@ export function CartLayer({ info }: { info: CartInfo }) {
       if (!p) return;
       setToast((t) => ({ name: p.name, img: p.img, n: (t?.n ?? 0) + 1 }));
       clearTimeout(toastTimer.current);
-      toastTimer.current = window.setTimeout(() => setToast(null), 2800);
+      toastTimer.current = window.setTimeout(() => setToast(null), 7000);
       if (d.from) fly(p.img, d.from);
     };
     window.addEventListener(OPEN_CART, onOpen);
@@ -164,6 +166,7 @@ export function CartLayer({ info }: { info: CartInfo }) {
 
   const checkout = () => {
     setOpen(false);
+    setToast(null);
     chooseItem("cart");
     setTimeout(openCheckout, 80);
   };
@@ -184,6 +187,7 @@ export function CartLayer({ info }: { info: CartInfo }) {
   }, []);
   const shop = () => {
     setOpen(false);
+    setToast(null);
     openProduct("home");
   };
 
@@ -217,9 +221,21 @@ export function CartLayer({ info }: { info: CartInfo }) {
             <small>{t("تمت الإضافة إلى السلة")}</small>
             <strong>{toast.name}</strong>
           </span>
-          <button type="button" onClick={() => { setToast(null); setOpen(true); }}>
-            {t("عرض السلة")}
+          <button type="button" className="cs-close" onClick={() => setToast(null)} aria-label={t("إغلاق")}>
+            ×
           </button>
+          <p>
+            <span>{`${t("سلتي")} · ${pieces(totals.units)}`}</span>
+            <b>{money(totals.totalCents, info.currency)}</b>
+          </p>
+          <div>
+            <button type="button" className="btn btn-primary" onClick={checkout}>
+              {t("أكمل الطلب")}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={shop}>
+              {t("متابعة التسوق")}
+            </button>
+          </div>
         </div>
       )}
 

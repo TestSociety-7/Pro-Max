@@ -54,6 +54,7 @@ export function validateOrder(
 
   const digits = cleanPhone(input.phone).replace("+", "");
   if (!digits) e.phone = "من فضلك اكتب رقم هاتفك.";
+  else if (digits.startsWith("05") && digits.length !== 10) e.phone = "رقم الجوال 10 أرقام ويبدأ بـ 05.";
   else if (digits.length < 8 || digits.length > 15) e.phone = "رقم الهاتف غير صحيح. تأكد من الأرقام.";
 
   const address = input.address.trim();

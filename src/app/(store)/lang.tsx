@@ -16,6 +16,7 @@ export function LangProvider({ lang, dict, children }: Now & { children: React.R
 
 /** The text in the customer's language. On the server, only while rendering. */
 export const t = (s: string, ...args: unknown[]) => translate(now().dict, s, args);
+export const useLang = () => now().lang;
 export const locale = () => langInfo(now().lang).locale;
 /** «قطعة واحدة», «قطعتان», «3 قطع», «11 قطعة». */
 export const pieces = (n: number) => (n === 1 ? t("قطعة واحدة") : n === 2 ? t("قطعتان") : n <= 10 ? t("{0} قطع", n) : t("{0} قطعة", n));
@@ -38,7 +39,7 @@ const Globe = () => (
 );
 
 /** Top bar: a globe with the current language; one tap opens the three languages. */
-export function LangSwitch() {
+export function LangSwitch({ children }: { /** more choices under the languages */ children?: React.ReactNode }) {
   const { lang } = now();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -66,6 +67,7 @@ export function LangSwitch() {
               {l.name}
             </button>
           ))}
+          {children}
         </div>
       )}
     </div>

@@ -3,7 +3,8 @@
 import { flow, t } from "./lang";
 import { useEffect, useState } from "react";
 import { Price } from "./Price";
-import { ParcelIcon, useOrderCount } from "./CustomerApp";
+import { AddToCart } from "./cartui";
+import { openProduct } from "./open";
 
 const COLOR_EVENT = "promax:color";
 
@@ -74,50 +75,41 @@ export function RevealController() {
 }
 
 /**
- * Phone buy bar fixed at the bottom of the product page, like the big shopping apps:
- * product photo, name and price on one side, «اطلب الآن» on the other. It stays in view
- * the whole time (it slides in just after the page opens).
+ * The one bar at the bottom of a product page on phones: all products, price, into the cart, order.
+ * It takes the place of the store's own bar there, so nothing covers the product twice.
  */
-export function StickyOrder({ price, open, name = "", img = "", was = "" }: { price: string; open: boolean; name?: string; img?: string; was?: string }) {
+export function StickyOrder({ p, open }: { /** the store takes orders now */ open: boolean; p: { key: string; price: string; was: string; open: boolean; soldOut: boolean; max: number; colors: { key: string; available: boolean }[] } }) {
   const [show, setShow] = useState(false);
+  const [color] = useSelectedColor(p.colors.find((c) => c.available)?.key ?? "");
   useEffect(() => {
     const t = setTimeout(() => setShow(true), 350);
     return () => clearTimeout(t);
   }, []);
+  const home = () => openProduct("home");
   return (
-    <div className={`sticky-order sticky-buy${show ? " show" : ""}`} aria-hidden={!show}>
-      {img && (
-        <span className="sb-pic" aria-hidden>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={img} alt="" width={44} height={44} loading="lazy" />
-        </span>
-      )}
+    <div className={`sticky-order sticky-buy${show ? " show" : ""}`} inert={!show}>
+      <button type="button" className="sb-icon" onClick={home} aria-label={t("كل المنتجات")}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1H15v-6h-6v6H4.5a1 1 0 0 1-1-1z" />
+        </svg>
+      </button>
       <div className="sticky-price">
-        {name ? <span className="sb-name">{name}</span> : <span className="sticky-label">{t("الدفع عند الاستلام")}</span>}
-        <strong>
-          <Price text={price} was={was} />
-        </strong>
-        {name && <span className="sticky-label">{t("الدفع عند الاستلام")}</span>}
+        <strong>{p.price ? <Price text={p.price} was={p.was} /> : t("السعر يُعلن قريباً")}</strong>
+        <small>{p.soldOut ? t("نفدت الكمية") : t("الدفع عند الاستلام")}</small>
       </div>
-      <div className="sticky-actions">
-        <StickyTrack show={show} />
-        <a className="btn btn-primary sb-go" href="#order" tabIndex={show ? 0 : -1}>
-          {open ? t("اطلب الآن") : t("تواصل معنا")}
-        </a>
-      </div>
+      {p.soldOut ? (
+        <button type="button" className="btn btn-ghost sb-go" onClick={home}>
+          {t("كل المنتجات")}
+        </button>
+      ) : (
+        <>
+          {p.open && <AddToCart k={p.key} color={p.colors.length ? color : ""} max={p.max} icon className="sb-icon" />}
+          <a className="btn btn-primary sb-go" href="#order">
+            {open ? t("اطلب الآن") : t("تواصل معنا")}
+          </a>
+        </>
+      )}
     </div>
-  );
-}
-
-/** «طلباتي / تتبّع طلبك» beside the order button in the phone bar. */
-function StickyTrack({ show }: { show: boolean }) {
-  const n = useOrderCount();
-  return (
-    <a className="sticky-track" href="/track" tabIndex={show ? 0 : -1} aria-label={n ? t("طلباتي ({0})", n) : t("تتبّع طلبك")}>
-      <ParcelIcon />
-      <span>{n ? t("طلباتي") : t("تتبّع")}</span>
-      {n > 0 && <span className="mo-count">{n}</span>}
-    </a>
   );
 }
 

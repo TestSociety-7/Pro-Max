@@ -8,6 +8,7 @@ import { rememberCustomer, rememberOrder, savedCustomer, type Customer } from ".
 import { InstallCard, NotifyConsent } from "./CustomerApp";
 import { placeOrder, type OrderState } from "./actions";
 import { useSelectedColor } from "./client";
+import { TownField } from "./TownField";
 import { validateOrder, type FieldErrors, type OrderInput } from "@/lib/validation";
 import { CheckIcon, WhatsAppIcon } from "./icons";
 import { Celebration } from "./showcase";
@@ -104,7 +105,7 @@ export function ShortLink({ code }: { code: string }) {
 }
 
 const FIELD_NAME: Partial<Record<keyof OrderInput, string>> = { color: "اللون", quantity: "الكمية", zone: "منطقة التوصيل", name: "الاسم", phone: "الهاتف", area: "المدينة / البلدة", address: "العنوان" };
-const FIELD_ORDER: (keyof OrderInput)[] = ["color", "quantity", "zone", "name", "phone", "area", "address", "note"];
+const FIELD_ORDER: (keyof OrderInput)[] = ["color", "quantity", "name", "phone", "area", "zone", "address", "note"];
 
 export function OrderForm(p: Props) {
   const [state, action, pending] = useActionState<OrderState, FormData>(placeOrder, { status: "idle" });
@@ -142,8 +143,7 @@ export function OrderForm(p: Props) {
     if (next.startsWith("x:") && !extras.some((x) => x.id === next.slice(2) && x.orderable)) return;
     setItem(next);
     setQty(1);
-    setClientErrors({});
-    setTouched(false);
+    setSeen([]);
   };
   const packRef = useRef<HTMLFieldSetElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -181,13 +181,13 @@ export function OrderForm(p: Props) {
   // the confirm button turns into a truck that drives off before the success screen
   const [drive, setDrive] = useState<0 | 1 | 2>(0);
   const shown = state.status === "success" && drive !== 1;
-  const [clientErrors, setClientErrors] = useState<FieldErrors>({});
-  const [touched, setTouched] = useState(false);
+  // what is wrong now, and the fields the customer has already left: only those show it
+  const [wrong, setWrong] = useState<FieldErrors | null>(null);
+  const [seen, setSeen] = useState<(keyof OrderInput)[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
   // returning customer: the delivery details of the last order on this phone are filled in, and
   // shown as one short card instead of the fields (they stay in the form, «تعديل» opens them)
   const [known, setKnown] = useState<Customer | null>(null);
-  const [left, setLeft] = useState<(keyof OrderInput)[] | null>(null);
   const sent = useRef<Customer | null>(null);
   useEffect(() => {
     const form = formRef.current;
@@ -206,7 +206,12 @@ export function OrderForm(p: Props) {
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   const serverErrors = state.status === "error" ? state.fieldErrors ?? {} : {};
-  const errors: FieldErrors = touched ? clientErrors : serverErrors;
+  const errors: FieldErrors = { ...serverErrors };
+  for (const f of seen) {
+    if (wrong?.[f]) errors[f] = wrong[f];
+    else delete errors[f];
+  }
+  const left = wrong && FIELD_ORDER.filter((f) => wrong[f]);
 
   useEffect(() => {
     if (shown && state.status === "success" && state.whatsappUrl) {
@@ -240,7 +245,7 @@ export function OrderForm(p: Props) {
       const first = FIELD_ORDER.find((f) => state.fieldErrors?.[f]);
       if (first) goTo(first);
       else errorRef.current?.focus();
-      setTouched(false);
+      setSeen([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, shown]);
@@ -302,7 +307,6 @@ export function OrderForm(p: Props) {
     if (pending) return;
     const errs = validateOrder(readForm(e.currentTarget), opts);
     if (!Object.keys(errs).length) {
-      setClientErrors({});
       const v = readForm(e.currentTarget);
       sent.current = { name: v.name, phone: v.phone, area: v.area, address: v.address, zone: v.zone };
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -313,8 +317,8 @@ export function OrderForm(p: Props) {
       startTransition(() => action(fd));
       return;
     }
-    setClientErrors(errs);
-    setTouched(true);
+    setWrong(errs);
+    setSeen(FIELD_ORDER);
     const first = FIELD_ORDER.find((f) => errs[f]);
     if (first) goTo(first);
   }
@@ -329,14 +333,14 @@ export function OrderForm(p: Props) {
   function check() {
     if (!formRef.current) return;
     const e = validateOrder(readForm(formRef.current), opts);
-    const next = FIELD_ORDER.filter((f) => e[f]);
-    setLeft((was) => (was && was.join() === next.join() ? was : next));
+    setWrong((was) => (was && JSON.stringify(was) === JSON.stringify(e) ? was : e));
   }
   useEffect(check, [zone, item, color, known, opts]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function onBlurValidate() {
-    if (!touched || !formRef.current) return;
-    setClientErrors(validateOrder(readForm(formRef.current), opts));
+  /** A field that was filled in and left says at once if something is wrong with it. */
+  function leave(e: React.FocusEvent<HTMLInputElement>) {
+    const f = e.target.name as keyof OrderInput;
+    if (e.target.value.trim()) setSeen((s) => (s.includes(f) ? s : [...s, f]));
   }
 
   const pickExtra = (x: (typeof extras)[number], wide: boolean) => (
@@ -486,6 +490,41 @@ export function OrderForm(p: Props) {
     "aria-describedby": errors[k] ? `err-${k}` : undefined,
   });
 
+  const hasPicker = !!p.rack || extras.length > 0;
+  // part of the product's card: what is ordered and how many, together
+  const quantity = offer || isBundle || isCart ? (
+    <input type="hidden" name="quantity" value={offer ? offer.quantity : 1} />
+  ) : (
+    <div className="qty-row">
+      <label htmlFor="quantity">{t("الكمية")}</label>
+      <div className="qty">
+        <button type="button" aria-label={t("إنقاص الكمية")} onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1}>
+          −
+        </button>
+        <input
+          id="quantity"
+          name="quantity"
+          inputMode="numeric"
+          value={qty}
+          onChange={(e) => {
+            const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
+            setQty(Number.isFinite(n) ? Math.min(Math.max(n, 1), maxQty) : 1);
+          }}
+          {...a11y("quantity")}
+        />
+        <button
+          type="button"
+          aria-label={t("زيادة الكمية")}
+          onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
+          disabled={qty >= maxQty}
+        >
+          +
+        </button>
+      </div>
+      {err("quantity")}
+    </div>
+  );
+
   return (
     <form ref={formRef} action={action} onSubmit={onSubmit} onInput={check} noValidate className="order-form" aria-describedby="cod-note">
       <input type="hidden" name="idempotencyKey" value={key} />
@@ -525,9 +564,14 @@ export function OrderForm(p: Props) {
           <input type="hidden" name="cart" value={JSON.stringify(cartData.lines.map(({ e }) => ({ k: e.k, c: e.c, q: e.q })))} />
         </div>
       )}
-      {!isCart && (p.rack || extras.length > 0) && (
+      {!isCart && hasPicker && (
         <fieldset className="field">
           <legend>{pickerOpen ? t("اختر المنتج") : t("المنتج")}</legend>
+          {!pickerOpen && (
+            <button type="button" className="item-change" onClick={() => setPickerOpen(true)}>
+              {t("تغيير المنتج")}
+            </button>
+          )}
           {/* the chosen product only; «تغيير» shows them all (person 2026-12-17: easier checkout) */}
           <div className={`item-options${p.bundle ? " n3" : ""}${pickerOpen ? "" : " is-collapsed"}`} onChange={() => setPickerOpen(false)}>
             {order.map((k, i) => {
@@ -581,13 +625,11 @@ export function OrderForm(p: Props) {
               </label>
             )}
           </div>
-          {!pickerOpen && (
-            <button type="button" className="item-change" onClick={() => setPickerOpen(true)}>
-              {t("تغيير المنتج")}
-            </button>
-          )}
+          {quantity}
         </fieldset>
       )}
+      {/* a shop with one product has no product card to hold the quantity */}
+      {(isCart || !hasPicker) && quantity}
       <input type="hidden" name="item" value={isCart ? "cart" : extra ? `x:${extra.id}` : isBundle ? "bundle" : isRack ? "rack" : "salad"} />
       {isCart && <input type="hidden" name="color" value="one" />}
       {isRack && <input type="hidden" name="color" value="rack" />}
@@ -673,39 +715,6 @@ export function OrderForm(p: Props) {
       </fieldset>
       )}
 
-      {offer || isBundle || isCart ? (
-        <input type="hidden" name="quantity" value={offer ? offer.quantity : 1} />
-      ) : (
-        <div className="field">
-          <label htmlFor="quantity">{t("الكمية")}</label>
-          <div className="qty">
-            <button type="button" aria-label={t("إنقاص الكمية")} onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1}>
-              −
-            </button>
-            <input
-              id="quantity"
-              name="quantity"
-              inputMode="numeric"
-              value={qty}
-              onChange={(e) => {
-                const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
-                setQty(Number.isFinite(n) ? Math.min(Math.max(n, 1), maxQty) : 1);
-              }}
-              {...a11y("quantity")}
-            />
-            <button
-              type="button"
-              aria-label={t("زيادة الكمية")}
-              onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
-              disabled={qty >= maxQty}
-            >
-              +
-            </button>
-          </div>
-          {err("quantity")}
-        </div>
-      )}
-
       {known && (
         <div className="field deliver-to">
           <span className="dt-pin" aria-hidden>
@@ -725,40 +734,12 @@ export function OrderForm(p: Props) {
           </button>
         </div>
       )}
-      {p.zones.length === 1 ? (
-        <input type="hidden" name="zone" value={p.zones[0].key} />
-      ) : (
-        <fieldset className="field" hidden={!!known}>
-          <legend>{t("منطقة التوصيل")}</legend>
-          <div className="zone-options">
-            {p.zones.map((z) => (
-              <label key={z.key} className="zone-option">
-                <input
-                  type="radio"
-                  name="zone"
-                  value={z.key}
-                  checked={zone === z.key}
-                  onChange={() => {
-                    setZone(z.key);
-                    if (touched && formRef.current) setClientErrors(validateOrder({ ...readForm(formRef.current), zone: z.key }, opts));
-                  }}
-                  {...a11y("zone")}
-                />
-                <span className="zone-name">{z.label}</span>
-                <span className="zone-fee">{deliveryIncluded ? (offer || isBundle ? t("مشمول في العرض") : t("مشمول في السعر")) : z.feeCents ? `+ ${money(z.feeCents, p.currency)}` : t("مشمول في السعر")}</span>
-              </label>
-            ))}
-          </div>
-          {err("zone")}
-        </fieldset>
-      )}
-
       <fieldset className="field contact-box" hidden={!!known}>
       <legend>{t("معلومات التوصيل")}</legend>
       <div className="field-row">
         <div className="field">
           <label htmlFor="name">{t("الاسم")}</label>
-          <input id="name" name="name" required minLength={2} autoComplete="name" placeholder={t("الاسم الكامل")} defaultValue={values.name} onBlur={onBlurValidate} maxLength={80} enterKeyHint="next" {...a11y("name")} />
+          <input id="name" name="name" required minLength={2} autoComplete="name" placeholder={t("الاسم الكامل")} defaultValue={values.name} onBlur={leave} maxLength={80} enterKeyHint="next" {...a11y("name")} />
           {err("name")}
         </div>
 
@@ -775,7 +756,7 @@ export function OrderForm(p: Props) {
             dir="ltr"
             placeholder="05X XXX XXXX"
             defaultValue={values.phone}
-            onBlur={onBlurValidate}
+            onBlur={leave}
             maxLength={24}
             enterKeyHint="next"
             {...a11y("phone")}
@@ -784,42 +765,60 @@ export function OrderForm(p: Props) {
         </div>
       </div>
 
-      <div className="field-row">
-        <div className="field">
-          <label htmlFor="area">{t("المدينة / البلدة")}</label>
-          <input
-            id="area"
-            required
-            minLength={2}
-            name="area"
-            autoComplete="address-level2"
-            placeholder={t("اسم مدينتك أو بلدتك")}
-            defaultValue={values.area}
-            onBlur={onBlurValidate}
-            maxLength={80}
-            enterKeyHint="next"
-            {...a11y("area")}
-          />
-          {err("area")}
-        </div>
+      <div className="field">
+        <label htmlFor="area">{t("المدينة / البلدة")}</label>
+        <TownField
+          zones={p.zones}
+          onZone={setZone}
+          id="area"
+          required
+          minLength={2}
+          name="area"
+          autoComplete="address-level2"
+          placeholder={t("اكتب أول حرفين واختر")}
+          defaultValue={values.area}
+          onBlur={leave}
+          maxLength={80}
+          enterKeyHint="next"
+          {...a11y("area")}
+        />
+        {err("area")}
+      </div>
 
-        <div className="field">
-          <label htmlFor="address">{t("العنوان")}</label>
-          <input
-            id="address"
-            required
-            minLength={2}
-            name="address"
-            autoComplete="street-address"
-            defaultValue={values.address}
-            onBlur={onBlurValidate}
-            maxLength={300}
-            placeholder={t("الحي أو الشارع")}
-            enterKeyHint="done"
-            {...a11y("address")}
-          />
-          {err("address")}
+      {p.zones.length === 1 ? (
+        <input type="hidden" name="zone" value={p.zones[0].key} />
+      ) : (
+        <div className="field" role="radiogroup" aria-labelledby="zone-label">
+          <span className="field-label" id="zone-label">{t("منطقة التوصيل")}</span>
+          <div className="zone-options">
+            {p.zones.map((z) => (
+              <label key={z.key} className="zone-option">
+                <input type="radio" name="zone" value={z.key} checked={zone === z.key} onChange={() => setZone(z.key)} {...a11y("zone")} />
+                <span className="zone-name">{z.label}</span>
+                <span className="zone-fee">{deliveryIncluded ? (offer || isBundle ? t("مشمول في العرض") : t("مشمول في السعر")) : z.feeCents ? `+ ${money(z.feeCents, p.currency)}` : t("مشمول في السعر")}</span>
+              </label>
+            ))}
+          </div>
+          {err("zone")}
         </div>
+      )}
+
+      <div className="field">
+        <label htmlFor="address">{t("العنوان")}</label>
+        <input
+          id="address"
+          required
+          minLength={2}
+          name="address"
+          autoComplete="street-address"
+          defaultValue={values.address}
+          onBlur={leave}
+          maxLength={300}
+          placeholder={t("الحي أو الشارع")}
+          enterKeyHint="done"
+          {...a11y("address")}
+        />
+        {err("address")}
       </div>
       </fieldset>
       <input type="hidden" name="note" value="" />

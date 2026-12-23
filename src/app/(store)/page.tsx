@@ -361,8 +361,11 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
 
       <header className="topbar topbar-app">
         <div className="tb-side tb-start">
-          <MyOrdersLink />
+          <LangSwitch>
+            <ThemeSwitch row />
+          </LangSwitch>
           <ThemeSwitch />
+          <MyOrdersLink />
           {phone && (
             <a className="topbar-phone" href={`tel:${phone}`}>
               <PhoneIcon />
@@ -372,7 +375,6 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
         </div>
         <Wordmark />
         <div className="tb-side tb-end">
-          <LangSwitch />
           <TopCart />
           <a className="btn btn-small btn-primary tb-order" href="#order">
             {t("اطلب الآن")}

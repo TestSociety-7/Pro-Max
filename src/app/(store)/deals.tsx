@@ -24,7 +24,7 @@ export type DealView = {
 
 type Coupon = { key: string; name: string; price: string; was: string; save: string; tag: string; imgs: DealView["imgs"]; endsAt: number; cut: boolean; open: (img: Element | null) => void; order: (() => void) | null };
 
-export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealView[] }) {
+export function HomeDeals({ items, deals, onAll }: { items: CatalogItem[]; deals: DealView[]; onAll?: () => void }) {
   // products with an old price; when none has one, the limited-time products are shown
   const off = items.filter((i) => i.was && i.price && !i.soldOut && !i.direct).sort((a, b) => Number(!!b.endsAt) - Number(!!a.endsAt) || (b.off ?? 0) - (a.off ?? 0));
   const cards = off.length ? off : items.filter((i) => i.badge && i.price && !i.soldOut);
@@ -57,6 +57,11 @@ export function HomeDeals({ items, deals }: { items: CatalogItem[]; deals: DealV
       <header className="sec-head">
         <h2 id="tk-title">{t("عروض اليوم")}</h2>
         <small>{t("شامل التوصيل")}</small>
+        {onAll && list.length > 1 && (
+          <button type="button" onClick={onAll}>
+            {t("عرض الكل")}
+          </button>
+        )}
       </header>
       <ul className={list.length === 1 ? "tk-row is-one" : "tk-row"}>
         {list.map((c) => (

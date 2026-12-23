@@ -387,7 +387,7 @@ export function ProductPages({ initial, products, home, currency, anyOpen }: { i
           )}
         </div>
       </div>
-      <StickyOrder key={`s-${view}`} was={cur.was} price={cur.price || t("اطلب الآن")} open={anyOpen} name={cur.name} img={cur.pic.src} />
+      <StickyOrder key={`s-${view}`} p={cur} open={anyOpen} />
     </>
   );
 }
