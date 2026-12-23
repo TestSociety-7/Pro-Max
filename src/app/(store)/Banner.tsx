@@ -71,7 +71,7 @@ export function Banner({ items }: { items: CatalogItem[] }) {
               {(i <= at + 1 || i === n - 1) && <img src={it.full} alt="" width={it.imageSize[0]} height={it.imageSize[1]} fetchPriority={i === 0 ? "high" : "low"} decoding="async" />}
             </button>
             <div className="bn-copy">
-              {i === 0 ? <h1>{it.phrase}</h1> : <h2>{it.phrase}</h2>}
+              <h2>{it.phrase}</h2>
               <p>
                 {it.phrase !== it.name && <span>{it.name}</span>}
                 {it.price && <Price text={it.price} was={it.was} />}

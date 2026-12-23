@@ -188,10 +188,11 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
   };
   useEffect(() => {
     if (cat) toGrid(false);
-    const on = () => {
+    const on = (e: Event) => {
       setQ("");
-      setPick("fav");
-      toGrid();
+      const part = (e as CustomEvent).detail ?? "fav";
+      choose(part === "home" ? "all" : part);
+      if (part !== "home") toGrid();
     };
     window.addEventListener(FAV_VIEW, on);
     return () => window.removeEventListener(FAV_VIEW, on);
@@ -234,6 +235,9 @@ export function Catalog({ items, deals = [], cats = [], promo, cat = "" }: { ite
 
   return (
     <div className={`hm${searching ? " is-search" : ""}`}>
+      <h1 className="sr-only">
+        {t("برو ماكس")}: {t("أجهزة المطبخ والبيت")}
+      </h1>
       <Banner items={items} />
       <div className="hm-body">
         <form className="fs" role="search" onSubmit={(e) => (e.preventDefault(), (document.activeElement as HTMLElement | null)?.blur())}>

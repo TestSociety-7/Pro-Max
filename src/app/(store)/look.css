@@ -170,7 +170,7 @@ body:has(.cart-bar) .footer { padding-bottom: calc(190px + env(safe-area-inset-b
 .bn-slide.is-cut .bn-pic img { padding: 60px 8% 210px; }
 .bn-slide::after { content: ""; position: absolute; inset: 40% 0 0; pointer-events: none; background: linear-gradient(180deg, transparent, rgb(20 12 7 / 0.72) 48%, rgb(20 12 7 / 0.94)); }
 .bn-copy { position: absolute; z-index: 2; inset: auto 0 0; display: grid; gap: 8px; padding: 0 20px 64px; pointer-events: none; }
-.bn-copy h1, .bn-copy h2 { font-size: clamp(2.3rem, 11.5vw, 4.4rem); font-weight: 900; line-height: 1.16; }
+.bn-copy h2 { font-size: clamp(2.3rem, 11.5vw, 4.4rem); font-weight: 900; line-height: 1.16; }
 .bn-copy p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 0.98rem; line-height: 1.5; }
 .bn-copy p span { flex-basis: 100%; }
 .bn-act { display: flex; gap: 10px; margin-top: 6px; pointer-events: auto; }

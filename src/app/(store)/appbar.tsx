@@ -19,7 +19,7 @@ export function AppBar({ away = "" }: { away?: "" | "track" | "page" }) {
   const n = useOrderCount();
   useEffect(() => {
     const h = (e: Event) => setView(String((e as CustomEvent).detail));
-    const tab = (e: Event) => setPart(e.type === FAV_VIEW ? "fav" : String((e as CustomEvent).detail));
+    const tab = (e: Event) => setPart(String((e as CustomEvent).detail ?? "fav"));
     window.addEventListener(VIEW_EVENT, h);
     window.addEventListener(TAB_EVENT, tab);
     window.addEventListener(FAV_VIEW, tab);
@@ -69,7 +69,11 @@ export function AppBar({ away = "" }: { away?: "" | "track" | "page" }) {
   const go = (hash: string, here: () => void) => () => (away ? location.assign(hash ? `/#${hash}` : "/") : here());
   const home = go("", () => {
     openProduct("home");
-    setPart("home");
+    // the list below shows every product again, not the last part opened
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(FAV_VIEW, { detail: "home" }));
+      setPart("home");
+    }, 30);
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
   const favs = go("favs", () => {
@@ -78,8 +82,7 @@ export function AppBar({ away = "" }: { away?: "" | "track" | "page" }) {
   });
   const all = go("all", () => {
     openProduct("home");
-    setPart("all");
-    toGrid();
+    setTimeout(() => window.dispatchEvent(new CustomEvent(FAV_VIEW, { detail: "all" })), 30);
   });
   const on = (v: string) => (now === v ? { className: "on", "aria-current": "page" as const } : {});
   return (

@@ -25,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title,
       description,
       openGraph: { title, description, images: ["/og.jpg"], locale: { ar: "ar", he: "he_IL", en: "en_US" }[lang], siteName: t(s.storeName), type: "website" },
+      ...(s.googleCode ? { verification: { google: s.googleCode } } : {}),
       twitter: { card: "summary_large_image" },
       icons: ICON_METADATA,
       appleWebApp: { capable: true, title: t(s.storeName), statusBarStyle: "black-translucent" },

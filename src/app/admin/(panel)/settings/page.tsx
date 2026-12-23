@@ -46,6 +46,11 @@ export default async function SettingsPage() {
           <Field name="accentColor" label="اللون الرئيسي" hint="لون الأزرار والتمييز. الافتراضي برتقالي الشعار.">
             <input {...f("accentColor")} type="color" defaultValue={s.accentColor} />
           </Field>
+          {me.role === "developer" && (
+            <Field name="googleCode" label="رمز جوجل (اختياري)" hint="من Google Search Console اختر «HTML tag» وانسخ السطر والصقه هنا، ثم اضغط Verify هناك.">
+              <input {...f("googleCode")} defaultValue={s.googleCode} dir="ltr" autoComplete="off" />
+            </Field>
+          )}
         </fieldset>
 
         <fieldset className="card">

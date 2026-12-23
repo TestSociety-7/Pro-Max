@@ -34,6 +34,7 @@ export type StoreSettings = {
   showOfferDiscount: boolean; // offer cards show "خصم X" and the struck regular price
   cartReminder: boolean; // one notification to a phone that left products in its cart
   eveningSummary: boolean; // the owner's evening notification with the day's order counts
+  googleCode: string; // proves to Google Search Console that the store is theirs
 };
 
 export type Availability = "in_stock" | "sold_out";
@@ -93,6 +94,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   showOfferDiscount: false,
   cartReminder: true,
   eveningSummary: true,
+  googleCode: "",
 };
 
 export const DEFAULT_PRODUCT: ProductContent = {

@@ -3,6 +3,7 @@
 /** Tells the app bar which page is on screen ("home" or a product). */
 export const VIEW_EVENT = "promax:view";
 const OPEN_EVENT = "promax:open-product";
+/** Shows the favourites in the product list, or the part of it named in `detail`; "home" shows them all without going there. */
 export const FAV_VIEW = "promax:fav-view";
 /** Which part of the home page the customer picked: "fav" or "all". */
 export const TAB_EVENT = "promax:tab";

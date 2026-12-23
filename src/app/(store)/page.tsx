@@ -81,7 +81,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Query }
     const home = [{ url: "/og-home.jpg", width: 1200, height: 630, alt: t("برو ماكس") }];
     if (c) return make(`${t(c.name)} | ${t("برو ماكس")}`, `${t("كل منتجات {0} من برو ماكس.", c.name)} ${cash}`, `/?cat=${c.id}`, home);
     // the home link shows the store logo, not one product
-    return make(`${t("برو ماكس")} | ${t("أجهزة المطبخ والبيت")}`, `${t("أجهزة للمطبخ والتنظيف والغسيل، مع توصيل للداخل والضفة.")} ${cash}`, "/", home);
+    return make(`${t("برو ماكس")}${lang === "en" ? "" : " Pro Max"} | ${t("أجهزة المطبخ والبيت")}`, `${t("أجهزة للمطبخ والتنظيف والغسيل، مع توصيل للداخل والضفة.")} ${cash}`, "/", home);
   } catch {
     return { title: t("برو ماكس") };
   }
@@ -328,7 +328,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
           "@context": "https://schema.org",
           "@type": "Product",
           name: shownItem.name,
-          description: [shownView.intro, ...shownView.features.map((f) => f.text)].filter(Boolean).join(". "),
+          description: [shownView.intro, ...shownView.features.map((f) => f.text)].map((x) => x.trim().replace(/[.。]+$/, "")).filter(Boolean).join(". "),
           image: [shownView.pic.full, ...shownView.photos.map((x) => x.full)].filter((x, i, all) => x && all.indexOf(x) === i).map(abs),
           brand: { "@type": "Brand", name: t("برو ماكس") },
           ...(shownItem.amount ? { offers: offerLd(shownItem) } : {}),
@@ -345,7 +345,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
       ]
     : [
         { "@context": "https://schema.org", "@type": "OnlineStore", name: t(settings.storeName), alternateName: ["برو ماكس", "פרו מקס", "Pro Max"], url: SITE_URL, logo: `${SITE_URL}/icon-512.png`, image: `${SITE_URL}/og-home.jpg`, sameAs: ["https://www.instagram.com/p.max.co00/"], ...(phone ? { telephone: phone } : {}) },
-        { "@context": "https://schema.org", "@type": "WebSite", name: t(settings.storeName), url: SITE_URL },
+        { "@context": "https://schema.org", "@type": "WebSite", name: t(settings.storeName), alternateName: ["برو ماكس", "פרו מקס", "Pro Max"], url: `${SITE_URL}/` },
         { "@context": "https://schema.org", "@type": "ItemList", itemListElement: catalogItems.map((i, k) => ({ "@type": "ListItem", position: k + 1, url: SITE_URL + langHref(`/?p=${i.key}`, lang), name: i.name })) },
       ];
 

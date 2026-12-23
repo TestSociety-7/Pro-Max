@@ -293,6 +293,11 @@ export async function updateSettings(_prev: FormState, fd: FormData): Promise<Fo
   const accent = s(fd, "accentColor", 7);
   if (accent && !/^#[0-9a-fA-F]{6}$/.test(accent)) errors.accentColor = "استخدم لوناً بصيغة hex مثل #f26722.";
 
+  // the whole <meta> line from Google is fine too: only its code is kept
+  const typed = s(fd, "googleCode", 300);
+  const google = typed.match(/content=["']([^"']+)/)?.[1] ?? typed.replace(/^google-site-verification=/, "");
+  if (google && !/^[\w-]{20,100}$/.test(google)) errors.googleCode = "انسخ السطر كاملاً من جوجل والصقه كما هو.";
+
   const next: StoreSettings = {
     storeName: s(fd, "storeName", 60) || current.storeName,
     tagline: s(fd, "tagline", 120),
@@ -320,6 +325,7 @@ export async function updateSettings(_prev: FormState, fd: FormData): Promise<Fo
     showOfferDiscount: false,
     cartReminder: fd.get("cartReminder") === "on",
     eveningSummary: fd.get("eveningSummary") === "on",
+    googleCode: me.role === "developer" ? google : current.googleCode,
   };
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
 
