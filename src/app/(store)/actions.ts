@@ -34,7 +34,8 @@ export type OrderState =
       short: string;
     };
 
-// Throttle against scripted spam: 8 orders per 10 minutes from one IP. Checked in this
+// Throttle against scripted spam: 30 orders per 10 minutes from one IP (many phones on one mobile
+// network share an IP, so a low limit would turn real customers away). Checked in this
 // process first (fast), then in the database so every server instance shares the count.
 const recent = new Map<string, number[]>();
 async function throttled(): Promise<boolean> {
@@ -44,8 +45,8 @@ async function throttled(): Promise<boolean> {
   list.push(now);
   recent.set(key, list);
   if (recent.size > 5000) recent.clear();
-  if (list.length > 8) return true;
-  return rateLimited(`order:${key}`, 8, 10 * 60_000).catch(() => false);
+  if (list.length > 30) return true;
+  return rateLimited(`order:${key}`, 30, 10 * 60_000).catch(() => false);
 }
 
 function whatsappOrderLink(number: string, text: string): string {
@@ -278,34 +279,33 @@ async function placeCartOrder(ctx: Ctx, cart: string, product: ProductContent, r
   const errors = validateOrder({ ...input, color: "one", quantity: 1 }, { maxPerOrder: 1, colors: ["one"] });
   if (Object.keys(errors).length) return fixFields(errors, values);
 
-  type Resolved = { line: CartLine; title: string; priceCents: number; incl: boolean; inclAll: boolean };
+  type Resolved = { line: CartLine; title: string; priceCents: number; incl: boolean; inclAll: boolean; max: number };
   const lines: Resolved[] = [];
   const gone = (name: string) => fail(`«${name}» لم يعد متاحاً. احذفه من السلة وأكمل الطلب.`, values);
-  const over = (p: { name: string; maxPerOrder: number }) => fail(`الحد الأقصى من ${p.name} هو ${p.maxPerOrder}.`, values);
   for (const e of entries) {
     if (e.k === "salad") {
       const c = product.colors.find((x) => x.key === e.c && x.available) ?? product.colors.find((x) => x.available);
       if (!c || !orderingOpen(product, settings)) return gone(product.name);
-      if (e.q > product.maxPerOrder) return over(product);
       lines.push({
         line: { key: `salad:${c.key}`, name: `${product.name} · ${c.label}`, qty: e.q, color: c.label },
         title: `ماكنه سلطه ${c.label}`,
         priceCents: toCents(product.price),
         incl: settings.priceIncludesDelivery,
         inclAll: false,
+        max: product.maxPerOrder,
       });
       continue;
     }
     const x = e.k === "rack" ? undefined : extras.find((p) => p.id === e.k);
     const p = e.k === "rack" ? rack : x;
     if (!p || !(x ? customOrderable(x, settings) : rackOrderable(rack, settings))) return gone(p?.name ?? "منتج");
-    if (e.q > p.maxPerOrder) return over(p);
     lines.push({
       line: { key: x ? `x:${x.id}` : "rack", name: p.name, qty: e.q, color: "" },
       title: x ? customTitle(x) : rack.whatsappTitle || rack.name,
       priceCents: toCents(p.price),
       incl: p.includesDelivery,
       inclAll: p.includesDelivery,
+      max: p.maxPerOrder,
     });
   }
   // one line per product + colour
@@ -315,6 +315,8 @@ async function placeCartOrder(ctx: Ctx, cart: string, product: ProductContent, r
     if (m) m.line.qty += l.line.qty;
     else merged.push(l);
   }
+  const over = merged.find((l) => l.line.qty > l.max);
+  if (over) return fail(`الحد الأقصى من ${over.line.name} هو ${over.max}.`, values);
   if (await throttled()) return tooMany(values);
 
   const totals = cartTotals(
