@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { seesSales } from "@/lib/roles";
+import { ordersVisibleSince, seesSales } from "@/lib/roles";
 import { greetName, requirePerm } from "@/lib/auth";
 import { Welcome } from "../../Welcome";
 import { listOrders } from "@/lib/db";
@@ -9,6 +9,8 @@ import { shopDayStart } from "@/lib/shoptime";
 import { AdminForm, Field } from "../../AdminForm";
 import { companyAssign } from "../../staff-actions";
 import { IcPhone, IcKey } from "../../icons";
+import { SettleOrder } from "../../SettleOrder";
+import { SettledGroup } from "../../SettledTabs";
 import { fmtDate } from "../../fmt";
 import { OrderThumb } from "../../OrderThumb";
 import { orderPics } from "@/lib/stock";
@@ -24,6 +26,8 @@ export default async function DeliveryCompanyPage({ searchParams }: { searchPara
   const drivers = staff.filter((u) => u.role === "driver" && (all ? u.parentId > 0 : u.parentId === me.id));
   const name = new Map(staff.map((u) => [u.id, u.name]));
   const open = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
+  const visibleSince = ordersVisibleSince(me.role);
+  const settled = orders.filter((o) => o.status === "delivered" && (!visibleSince || o.createdAt >= visibleSince));
   const unassigned = open.filter((o) => !o.driverId);
   const myCash = today.filter((c) => drivers.some((d) => d.id === c.driverId));
   const cur = orders[0]?.currency ?? "ILS";
@@ -140,10 +144,12 @@ export default async function DeliveryCompanyPage({ searchParams }: { searchPara
                   </AdminForm>
                 )}
               </div>
+              <SettleOrder id={o.id} name={o.customerName} status={o.status} />
             </li>
           ))}
         </ul>
       )}
+      <SettledGroup orders={settled} />
     </>
   );
 }

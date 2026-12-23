@@ -14,6 +14,7 @@ import { setOrderStatus } from "../../../actions";
 import { assignOrder, deleteOrderForever, editCustomer, editOrderItems, sendCustomerMessage } from "../../../staff-actions";
 import { ConfirmDelete } from "../../../ConfirmDelete";
 import { ContactLink, SendDetails } from "../../../ContactLink";
+import { SettleOrder } from "../../../SettleOrder";
 import { WaMarkBar } from "../../../WaMarkBar";
 import { WaNotice } from "../../../WaTeams";
 import { OrderNote } from "../../../OrderNote";
@@ -79,6 +80,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <div className="wam-page">
         <WaMarkBar id={o.id} name={o.customerName} mark={o.waReceived} />
         <WaNotice />
+        <SettleOrder id={o.id} name={o.customerName} status={o.status} />
       </div>
       <OrderNote id={o.id} note={o.adminNote} />
 

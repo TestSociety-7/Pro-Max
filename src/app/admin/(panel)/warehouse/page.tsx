@@ -8,6 +8,9 @@ import { AdminForm } from "../../AdminForm";
 import { ActionButton } from "../../ActionButton";
 import { saveStock, warehouseUpdate } from "../../staff-actions";
 import { f } from "@/app/admin/fieldProps";
+import { SettleOrder } from "../../SettleOrder";
+import { SettledGroup } from "../../SettledTabs";
+import { ordersVisibleSince } from "@/lib/roles";
 import { fmtDate } from "../../fmt";
 import { OrderThumb } from "../../OrderThumb";
 import { orderPics } from "@/lib/stock";
@@ -15,7 +18,11 @@ import { orderPics } from "@/lib/stock";
 export default async function WarehousePage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const me = await requirePerm("orders.prepare");
   // the warehouse sees confirmed orders (the aunt confirms first) until they leave with the driver
-  const [orders, staff] = await Promise.all([listOrders({ statuses: ["confirmed", "preparing"], limit: 500 }), listStaff().catch(() => [])]);
+  const [orders, settled, staff] = await Promise.all([
+    listOrders({ statuses: ["confirmed", "preparing"], limit: 500 }),
+    listOrders({ status: "delivered", limit: 50, createdSince: ordersVisibleSince(me.role) }),
+    listStaff().catch(() => []),
+  ]);
   const stock = await stockOverview(orders);
   const name = new Map(staff.map((u) => [u.id, u.name]));
   const todo = orders.filter((o) => !o.readyAt).reverse(); // oldest first
@@ -108,6 +115,7 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
                 {o.status === "confirmed" && <ActionButton action={warehouseUpdate} fields={{ id: o.id, step: "preparing" }} label="بدء التجهيز" className="a-btn" />}
                 <ActionButton action={warehouseUpdate} fields={{ id: o.id, step: "ready" }} label="جاهز للاستلام ✓" />
               </div>
+              <SettleOrder id={o.id} name={o.customerName} status={o.status} />
             </li>
           ))}
         </ul>
@@ -136,11 +144,13 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
                 <div className="prep-actions">
                   <ActionButton action={warehouseUpdate} fields={{ id: o.id, step: "unready" }} label="تراجع" className="a-btn" />
                 </div>
+                <SettleOrder id={o.id} name={o.customerName} status={o.status} />
               </li>
             ))}
           </ul>
         </>
       )}
+      <SettledGroup orders={settled} />
       {can(me, "reports.view") && <p className="a-hint" style={{ marginTop: 18 }}>هذه الصفحة هي ما يراه المورّد في حسابه.</p>}
     </>
   );

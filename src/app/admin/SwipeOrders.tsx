@@ -6,7 +6,8 @@ import { ContactLink, SendDetails } from "./ContactLink";
 import { CopyOrder } from "./CopyOrder";
 import { OrderThumb } from "./OrderThumb";
 import type { OrderPic } from "@/lib/stock";
-import type { WaMark } from "@/lib/content";
+import type { OrderStatus, WaMark } from "@/lib/content";
+import { SettleOrder } from "./SettleOrder";
 import { WaMarkBar } from "./WaMarkBar";
 
 export type OrderRow = {
@@ -19,7 +20,7 @@ export type OrderRow = {
   /** × how many */
   qty?: string;
   total: string;
-  status: string;
+  status: OrderStatus;
   statusLabel: string;
   phone: string;
   /** the exact WhatsApp order message, for the copy button */
@@ -29,12 +30,14 @@ export type OrderRow = {
   waReceived?: WaMark;
   /** assigned driver's name ("" = none or hidden) */
   driver?: string;
+  /** the driver has not accepted it yet, so it can't be settled */
+  notMine?: boolean;
   /** product photo(s) for the card */
   pics?: OrderPic[];
 };
 
 /** Order cards (read-only list; orders can't be deleted from the admin). */
-export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, canSend = false, showPhone = false, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; /** «إرسال التفاصيل للزبون» under each order */ canSend?: boolean; /** the customer's number written on the card (employee account) */ showPhone?: boolean; team?: "yes" | "no"; hrefBase?: string }) {
+export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = false, canSettle = false, canSend = false, showPhone = false, team, hrefBase = "/admin/orders" }: { rows: OrderRow[]; canCopy?: boolean; canCall?: boolean; canMark?: boolean; /** «ترحيل» under each order */ canSettle?: boolean; /** «إرسال التفاصيل للزبون» under each order */ canSend?: boolean; /** the customer's number written on the card (employee account) */ showPhone?: boolean; team?: "yes" | "no"; hrefBase?: string }) {
   return (
     <ul className="order-list">
       {rows.map((o) => (
@@ -89,6 +92,7 @@ export function SwipeOrders({ rows, canCopy = true, canCall = true, canMark = fa
             </div>
           )}
           {canMark && <WaMarkBar id={o.id} name={o.name} mark={o.waReceived ?? ""} team={team} />}
+          {canSettle && !o.notMine && <SettleOrder id={o.id} name={o.name} status={o.status} />}
         </li>
       ))}
     </ul>

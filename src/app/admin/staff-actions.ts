@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
-import { actorOf, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
+import { actorOf, can, getMainRole, hashPassword, passwordTaken, requirePerm, requireStaff, setMainRole, type Staff } from "@/lib/auth";
 import { createOrder, deleteAllOrders, deleteOrders, deleteOrdersBefore, getOrder, getSettings, listOrders, setCallResult, setWaReceived } from "@/lib/db";
 import {
   acceptAssignment,
@@ -324,6 +324,29 @@ export async function markWaReceived(orderId: number, mark: string): Promise<{ o
   revalidatePath("/admin");
   revalidatePath(`/admin/orders/${orderId}`);
   return { ok: true };
+}
+
+/** «ترحيل» on an order: delivered to the customer and the cash received. Every account may do it
+ *  on the orders it can see (person 2026-12-23: «واضحة أمام الموظف وكل الحسابات»). */
+export async function settleOrder(orderId: number): Promise<{ ok: boolean; message: string }> {
+  const me = await requireStaff();
+  const o = await getOrder(Number.isInteger(orderId) ? orderId : 0);
+  const since = ordersVisibleSince(me.role);
+  const mine =
+    !!o &&
+    (me.role === "driver"
+      ? o.driverId === me.id
+      : me.role === "delivery"
+        ? o.companyId === me.id
+        : me.role === "supplier"
+          ? ["confirmed", "preparing", "delivered"].includes(o.status) // what the warehouse page lists
+          : can(me, "orders.view") && (!since || o.createdAt >= since));
+  if (!o || !mine) return { ok: false, message: "هذا الطلب لم يعد في القائمة." };
+  if (o.status === "cancelled") return { ok: false, message: "هذا الطلب ملغي ولا يمكن ترحيله." };
+  if (me.role === "driver" && !o.driverAcceptedAt) return { ok: false, message: "اقبل التوصيل أولاً." };
+  if (o.status !== "delivered") await changeStatus(o, "delivered", await actorOf(me));
+  refresh(o.id);
+  return { ok: true, message: "تم الترحيل." };
 }
 
 /** One tap: every open order this account can see moves to «في الطريق» (same path as changing each order by hand). */

@@ -9,6 +9,7 @@ import { listOrderEvents } from "@/lib/ops";
 import { f } from "@/app/admin/fieldProps";
 import { AdminForm, Field } from "../../../AdminForm";
 import { driverAccept, driverNote, driverUpdate } from "../../../staff-actions";
+import { SettleOrder } from "../../../SettleOrder";
 import { ContactLink } from "../../../ContactLink";
 import { IcArrow, IcPhone } from "../../../icons";
 import { fmtDate } from "../../../fmt";
@@ -56,6 +57,7 @@ export default async function DriverOrder({ params }: { params: Promise<{ id: st
           <IcPhone /> اتصال بالزبون
         </ContactLink>
       </div>
+      {(o.driverAcceptedAt || closed) && <SettleOrder id={o.id} name={o.customerName} status={o.status} />}
 
       <div className="detail-grid">
         <section className="card">

@@ -761,8 +761,8 @@ export async function markWhatsappOpened(ref: string, key: string) {
 
 export async function countWhatsappNotOpened(createdSince?: string | null): Promise<number> {
   const rows = createdSince
-    ? await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status <> 'cancelled' AND created_at >= ?", [createdSince])
-    : await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status <> 'cancelled'");
+    ? await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status NOT IN ('cancelled', 'delivered') AND created_at >= ?", [createdSince])
+    : await (await db()).query("SELECT COUNT(*) AS n FROM orders WHERE wa_track = 1 AND wa_opened_at = '' AND status NOT IN ('cancelled', 'delivered')");
   return Number(rows[0]?.n ?? 0);
 }
 
@@ -775,6 +775,8 @@ type OrderFilter = {
   driverId?: number;
   companyId?: number;
   statuses?: OrderStatus[];
+  /** leave out settled («ترحيل») orders, which have their own group */
+  hideSettled?: boolean;
   /** only orders created at or after this ISO time (non-developer accounts: last 24 hours) */
   createdSince?: string | null;
 };
@@ -798,6 +800,7 @@ function orderWhere(opts: OrderFilter) {
     where.push(`status IN (${opts.statuses.map(() => "?").join(",")})`);
     args.push(...opts.statuses);
   }
+  if (opts.hideSettled) where.push("status <> 'delivered'");
   if (opts.waMissing) where.push("wa_track = 1 AND wa_opened_at = ''");
   if (opts.waReceived) {
     where.push("wa_received = ?");

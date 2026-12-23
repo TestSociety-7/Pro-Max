@@ -158,7 +158,7 @@
 .order-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); align-items: start; gap: 12px; margin: 0; padding: 0; list-style: none; }
 /* a long list must stay light: iPhone Safari closes a page that keeps too much drawn at once. Cards off the
    screen are not drawn, and nothing in them keeps its own layer or an endless animation */
-.swipe-row { overflow: hidden; padding: 6px; border-radius: 24px; background: var(--surface); box-shadow: inset 0 1px 0 rgba(255, 236, 222, 0.045); content-visibility: auto; contain-intrinsic-size: auto 245px; }
+.swipe-row { overflow: hidden; padding: 6px; border-radius: 24px; background: var(--surface); box-shadow: inset 0 1px 0 rgba(255, 236, 222, 0.045); content-visibility: auto; contain-intrinsic-size: auto 306px; }
 .order-list .badge::before, .order-list .badge * { animation: none; }
 .order-list .ot-glow { filter: none; }
 .order-list .ot-pic { filter: none; transition: none; }
@@ -209,7 +209,29 @@
 .wam-btn.no[aria-pressed="true"] { background: var(--err); color: #1a0705; }
 .wam-btn[aria-pressed="true"] svg { color: inherit; animation: wam-pop 0.35s var(--ease); }
 @keyframes wam-pop { from { transform: scale(0.3) rotate(-25deg); } }
+/* the working orders and the settled ones, two groups */
+.settled-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+.settled-tabs a { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 54px; padding: 0 8px; border-radius: 16px; background: var(--soft); color: var(--soft-ink); font-size: 0.92rem; font-weight: 700; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.settled-tabs a[aria-current="page"] { background: var(--accent); color: #1a0c04; }
+.settled-tabs svg { flex: none; width: 18px; height: 18px; }
+.settled-tabs b { font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) { .settled-tabs svg { display: none; } .settled-tabs a { font-size: 0.84rem; } }
+/* «ترحيل»: delivered and paid, the last step of an order */
+.settle-box { padding: 0 5px 5px; }
+.settle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; margin: 0; padding: 0 14px; border: 0; border-radius: 16px; background: var(--accent); color: #1a0c04; font: inherit; font-size: 1.05rem; cursor: pointer; transition: transform 0.18s var(--ease), background-color 0.2s; -webkit-tap-highlight-color: transparent; }
+.settle b { font-weight: 800; }
+.settle small { font-size: 0.8rem; font-weight: 600; }
+.settle svg { flex: none; width: 20px; height: 20px; stroke-width: 2.8; }
+.settle:active { transform: scale(0.98); }
+.settle:disabled { opacity: 0.7; }
+.settle[data-armed] { background: var(--accent-2); box-shadow: inset 0 0 0 3px #1a0c04; }
+.settle.is-done { width: auto; margin: 0 5px 5px; min-height: 46px; background: rgba(62, 207, 142, 0.14); color: var(--ok); font-size: 0.95rem; cursor: default; transform: none; }
+.prep-card .settle-box { padding: 10px 0 0; }
+.quick-actions + .settle-box { padding: 0 0 12px; }
+.quick-actions + .settle.is-done { margin: 0 0 12px; }
+.settle-err { margin: 6px 4px 0; color: var(--err); font-size: 0.86rem; font-weight: 600; }
 .wam-page { margin: 0 0 12px; }
+.wam-page .settle-box, .wam-page .settle.is-done { margin: 10px 0 0; padding-inline: 0; }
 .wam-page .wam { padding: 8px; border-radius: 20px; background: var(--surface); }
 .wam-page .wam-btn { min-height: 46px; }
 .order-list li:has(.wam[data-leaving]) { pointer-events: none; animation: wam-out 0.4s var(--ease) 0.12s both; }

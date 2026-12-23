@@ -12,6 +12,7 @@ import { IcSearch } from "../icons";
 import { SwipeOrders } from "../SwipeOrders";
 import { ConfirmDelete } from "../ConfirmDelete";
 import { deleteAllOrdersForever, deleteOldOrdersForever, shipAllOrders } from "../staff-actions";
+import { SettledTabs } from "../SettledTabs";
 import { WaTeams } from "../WaTeams";
 import { ConfirmShipAll } from "../ConfirmShipAll";
 import { LiveVisitors } from "../LiveVisitors";
@@ -40,9 +41,13 @@ export default async function OrdersPage({
   const status = isStatus(sp.status) ? sp.status : "all";
   // searching is its own permission for employees
   const q = can(me, "orders.search") ? (sp.q ?? "").slice(0, 80) : "";
-  const waMissing = sp.wa === "0";
+  // settled orders («ترحيل» = delivered and paid) are a group of their own, without the working filters
+  const settled = status === "delivered";
+  const waMissing = !settled && sp.wa === "0";
   // «وصلت» / «ما وصلت» teams: every account that opens this page (person 2026-12-22)
-  const team = sp.team === "yes" || sp.team === "no" ? sp.team : undefined;
+  const team = !settled && (sp.team === "yes" || sp.team === "no") ? sp.team : undefined;
+  // the working list leaves them out; a search still finds every order
+  const hideSettled = status === "all" && !q;
   const PAGE = 40; // more on «عرض المزيد»; 200 cards at once were too heavy for a phone
   const shown = Math.max(PAGE, Math.floor(Number(sp.n) || PAGE));
 
@@ -50,14 +55,14 @@ export default async function OrdersPage({
   try {
     const [stats, orders, product, settings, rack, extras, waMissingCount, staff, marks] = await Promise.all([
       orderStats(new Date(Date.now() - 2 * 86400000).toISOString(), visibleSince),
-      listOrders({ status, q, limit: shown + 1, waMissing, waReceived: team, createdSince: visibleSince }),
+      listOrders({ status, q, limit: shown + 1, waMissing, waReceived: team, hideSettled, createdSince: visibleSince }),
       getProduct(),
       getSettings(),
       getRack(),
       getCustomProducts().catch(() => []),
       countWhatsappNotOpened(visibleSince).catch(() => 0),
       manager ? listStaff().catch(() => []) : Promise.resolve([]),
-      waMarkCounts({ q, waMissing, createdSince: visibleSince }),
+      waMarkCounts({ q, waMissing, hideSettled, createdSince: visibleSince }),
     ]);
     const dupExtra = manager
       ? await findDuplicateGroups()
@@ -111,7 +116,7 @@ export default async function OrdersPage({
   };
   // inside a team the status chips count that team only
   const chipCount = (s: string) => (team ? sumOf(marks.filter((m) => m.mark === team && m.status === s)) : (counts[s] ?? 0));
-  const chipAll = team ? sumOf(marks.filter((m) => m.mark === team && m.status !== "cancelled")) : totalCount - (counts.cancelled ?? 0);
+  const chipAll = team ? sumOf(marks.filter((m) => m.mark === team && m.status !== "cancelled" && m.status !== "delivered")) : openCount;
   const teamHref = (t?: "yes" | "no") => {
     const params = new URLSearchParams();
     if (status !== "all") params.set("status", status);
@@ -239,11 +244,14 @@ export default async function OrdersPage({
       )}
       </div>
 
-      {totalCount > 0 && (
+      {totalCount > 0 && <SettledTabs settled={settled} open={openCount} done={counts.delivered ?? 0} />}
+
+      {totalCount > 0 && !settled && (
         <WaTeams team={team} counts={teamCounts} hrefs={{ all: teamHref(), yes: teamHref("yes"), no: teamHref("no") }} />
       )}
 
       <div className="toolbar">
+        {!settled && (
         <nav className="chips" aria-label="تصفية حسب الحالة">
           {(waMissingCount > 0 || waMissing) && (
             <Link
@@ -266,12 +274,13 @@ export default async function OrdersPage({
           <Link href={tab("all")} aria-current={status === "all" ? "page" : undefined}>
             الكل <span>{chipAll}</span>
           </Link>
-          {ORDER_STATUSES.map((s) => (
+          {ORDER_STATUSES.filter((s) => s !== "delivered").map((s) => (
             <Link key={s} href={tab(s)} aria-current={status === s ? "page" : undefined} className={`chip-${s}`}>
               {STATUS_LABEL[s]} <span>{chipCount(s)}</span>
             </Link>
           ))}
         </nav>
+        )}
         {can(me, "orders.search") && (
         <form className="search" role="search" action="/admin">
           {status !== "all" && <input type="hidden" name="status" value={status} />}
@@ -298,6 +307,18 @@ export default async function OrdersPage({
               <h2>لا توجد طلبات بعد</h2>
               <p>ستظهر هنا طلبات الدفع عند الاستلام فور وصولها، مع إشعار على هاتفك.</p>
             </>
+          ) : settled && !q ? (
+            <>
+              <h2>لا توجد طلبات مرحّلة بعد</h2>
+              <p>اضغط «ترحيل» على أي طلب تم توصيله واستلام نقوده فينتقل إلى هنا.</p>
+            </>
+          ) : hideSettled && !team && !waMissing ? (
+            <>
+              <h2>لا توجد طلبات حالية</h2>
+              <p>
+                الطلبات المرحّلة موجودة في <Link href="/admin?status=delivered">تم ترحيلهم</Link>.
+              </p>
+            </>
           ) : team && teamCounts[team] === 0 && !q ? (
             <>
               <h2>{team === "yes" ? "لا توجد طلبات في «وصلت»" : "لا توجد طلبات في «ما وصلت»"}</h2>
@@ -319,7 +340,8 @@ export default async function OrdersPage({
           <SwipeOrders
             canCopy={can(me, "orders.copy")}
             canCall={can(me, "customers.call")}
-            canMark
+            canMark={!settled}
+            canSettle
             canSend={can(me, "customers.whatsapp")}
             showPhone={me.role === "employee"}
             team={team}

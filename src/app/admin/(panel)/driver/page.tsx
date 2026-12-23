@@ -5,6 +5,7 @@ import { Welcome } from "../../Welcome";
 import { listOrders } from "@/lib/db";
 import { STATUS_LABEL, formatMoney } from "@/lib/content";
 import { SwipeOrders, type OrderRow } from "../../SwipeOrders";
+import { SettledToast } from "../../SettleOrder";
 import { fmtWhen } from "../../fmt";
 import { shopDayStart } from "@/lib/shoptime";
 import { orderPics } from "@/lib/stock";
@@ -29,11 +30,14 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
     phone: o.phone,
     waText: "",
     waStatus: "unknown",
+    notMine: !o.driverAcceptedAt && o.status !== "delivered",
   });
   const open = mine.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
   // finished orders from before the current two days leave the driver's list (person 2026-12-22); open ones stay until delivered
   const visibleSince = ordersVisibleSince(me.role);
   const done = mine.filter((o) => (o.status === "delivered" || o.status === "cancelled") && (!visibleSince || o.createdAt >= visibleSince));
+  const settled = done.filter((o) => o.status === "delivered");
+  const cancelled = done.filter((o) => o.status === "cancelled");
   const toCollect = open.reduce((n, o) => n + o.totalCents, 0);
   const cur = mine[0]?.currency ?? "ILS";
   const since = shopDayStart(0);
@@ -71,7 +75,7 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
             <span className="stat-value">{today.length}</span>
           )}
           <span className="stat-foot">
-            {today.length} طلب اليوم · {done.filter((o) => o.status === "delivered").length} منذ البداية
+            {today.length} طلب اليوم · {settled.length} منذ البداية
           </span>
         </div>
       </section>
@@ -87,13 +91,20 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
           <p>عندما يُسند إليك طلب يظهر هنا فوراً، مع إشعار إن فعّلت الجرس 🔔.</p>
         </div>
       ) : (
-        <SwipeOrders rows={open.map(row)} canCopy={false} hrefBase="/admin/driver" />
+        <SwipeOrders rows={open.map(row)} canCopy={false} canSettle hrefBase="/admin/driver" />
       )}
 
-      {done.length > 0 && (
+      <SettledToast />
+      {settled.length > 0 && (
         <>
-          <h2 className="section-title">المنتهية</h2>
-          <SwipeOrders rows={done.slice(0, 50).map(row)} canCopy={false} canCall={false} hrefBase="/admin/driver" />
+          <h2 className="section-title">تم ترحيلهم ({settled.length})</h2>
+          <SwipeOrders rows={settled.slice(0, 50).map(row)} canCopy={false} canCall={false} canSettle hrefBase="/admin/driver" />
+        </>
+      )}
+      {cancelled.length > 0 && (
+        <>
+          <h2 className="section-title">الملغية</h2>
+          <SwipeOrders rows={cancelled.slice(0, 50).map(row)} canCopy={false} canCall={false} hrefBase="/admin/driver" />
         </>
       )}
     </>
