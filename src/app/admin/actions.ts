@@ -689,7 +689,13 @@ export async function deleteCustomProduct(fd: FormData) {
   if (p && !isBuiltin(id)) {
     await saveCustomProducts(list.filter((x) => x.id !== id));
     await audit(await actorOf(me), "product.delete", p.name);
-    await dropPhotos([...p.images, ...(p.cut ? [p.cut] : [])], []);
+    const shelf = await getShelf();
+    const own = shelf.banner.img[id];
+    if (own) {
+      delete shelf.banner.img[id];
+      await saveShelf(shelf);
+    }
+    await dropPhotos([...p.images, ...(p.cut ? [p.cut] : []), ...(own ? [own] : [])], []);
     revalidatePath("/", "layout");
   }
   redirect("/admin/products");

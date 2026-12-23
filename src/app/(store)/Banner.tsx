@@ -8,11 +8,15 @@ import { openProduct } from "./open";
 import { Price } from "./Price";
 import { HelloName } from "./CustomerApp";
 import { t } from "./lang";
+import { MAX_BANNER } from "@/lib/content";
 
 const HOLD = 5200;
 
 export function Banner({ items }: { items: CatalogItem[] }) {
-  const list = items.filter((i) => i.banner && !i.soldOut && i.img).slice(0, 10);
+  const list = items
+    .filter((i) => i.banner && !i.soldOut && i.img)
+    .sort((a, b) => a.bannerAt - b.bannerAt)
+    .slice(0, MAX_BANNER);
   const rail = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(false);
@@ -52,7 +56,13 @@ export function Banner({ items }: { items: CatalogItem[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, at]);
 
-  if (!n) return null;
+  // hidden by the admin, or nothing left to show: the search starts right under the bar
+  if (!n)
+    return (
+      <div className="bn-none">
+        <HelloName />
+      </div>
+    );
   return (
     <section className="bn" aria-roledescription="carousel" aria-label={t("منتجاتنا")}>
       <HelloName />
@@ -65,10 +75,10 @@ export function Banner({ items }: { items: CatalogItem[] }) {
         }}
       >
         {list.map((it, i) => (
-          <article key={it.key} className={`bn-slide${i === at ? " is-on" : ""}${it.cut ? " is-cut" : ""}`} aria-hidden={i !== at} inert={i !== at}>
+          <article key={it.key} className={`bn-slide${i === at ? " is-on" : ""}${it.cut && !it.bannerPic ? " is-cut" : ""}`} aria-hidden={i !== at} inert={i !== at}>
             <button type="button" className="bn-pic" onClick={(e) => openProduct(it.key, e.currentTarget.querySelector("img"))} aria-label={t("تفاصيل {0}", it.name)}>
               {/* the first one with the page, the next when its turn is near */}
-              {(i <= at + 1 || i === n - 1) && <img src={it.full} alt="" width={it.imageSize[0]} height={it.imageSize[1]} fetchPriority={i === 0 ? "high" : "low"} decoding="async" />}
+              {(i <= at + 1 || i === n - 1) && <img src={it.bannerPic?.full ?? it.full} alt="" width={it.bannerPic?.w ?? it.imageSize[0]} height={it.bannerPic?.h ?? it.imageSize[1]} fetchPriority={i === 0 ? "high" : "low"} decoding="async" />}
             </button>
             <div className="bn-copy">
               <h2>{it.phrase}</h2>

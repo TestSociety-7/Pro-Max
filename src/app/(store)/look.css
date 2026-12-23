@@ -198,6 +198,8 @@ body:has(.cart-bar) .footer { padding-bottom: calc(190px + env(safe-area-inset-b
 .fs input::-webkit-search-cancel-button { display: none; }
 .fs input::placeholder { color: var(--muted); opacity: 1; }
 .fs button { width: 48px; height: 48px; border: 0; background: none; color: var(--muted); font-size: 1.5rem; cursor: pointer; }
+.bn-none { padding: calc(78px + env(safe-area-inset-top)) var(--gutter) 20px; }
+.bn-none .hello-name { margin: 0; }
 .hm.is-search .bn { display: none; }
 .hm.is-search .hm-body { margin-top: 0; border-radius: 0; min-height: 70svh; }
 

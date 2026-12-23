@@ -831,7 +831,17 @@ export type Shelf = {
   noBanner: string[]; // products left out of the big banner
   phrase: Record<string, string>; // short banner words per product ("" = its name)
   promo: Promo;
+  banner: BannerSet;
 };
+
+/** The big banner, set by the admin (person 2026-12-23): hidden or not, its own order (products not in it follow, in the store's order) and its own photos. */
+export type BannerSet = { off: boolean; order: string[]; img: Record<string, ProductImage> };
+
+/** How many products the big banner shows at most. */
+export const MAX_BANNER = 10;
+
+/** Words over the banner photos of the first products, until the admin types others; a new product shows its name. */
+export const BANNER_PHRASE: Record<string, string> = { salad: "سلطة أطيب.", [VACUUM_ID]: "بيت أنظف.", [FRYER_ID]: "أكل أخف.", [JUICER_ID]: "عصير طازج.", [COOKER_ID]: "طبخ أسهل.", [MINCER_ID]: "كبة بالبيت.", [HOB_ID]: "لهبة زرقاء.", rack: "غسيل أسرع." };
 
 /** The one wide picture between the categories and the products, written by the admin. */
 export type Promo = { on: boolean; img: ProductImage | null; title: string; line: string; /** a product key or "cat:<id>" ("" = all products) */ to: string };
@@ -848,6 +858,7 @@ export const DEFAULT_SHELF: Shelf = {
   noBanner: [],
   phrase: {},
   promo: { on: true, img: fimg("serve"), title: "غداء اليوم أسهل", line: "أكل خفيف ومقرمش مع المقلى الصحي", to: FRYER_ID },
+  banner: { off: false, order: [], img: {} },
 };
 
 const KEY = /^[a-z0-9-]{2,24}$/;
@@ -858,6 +869,16 @@ function cleanPromo(raw: unknown): Promo {
   const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const to = text(o.to, 30);
   return { on: o.on === true, img: cleanImages([o.img])[0] ?? null, title: text(o.title, 40), line: text(o.line, 90), to: KEY.test(to.replace(/^cat:/, "")) ? to : "" };
+}
+
+function cleanBanner(raw: unknown, keys: (v: unknown) => string[]): BannerSet {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const img: BannerSet["img"] = {};
+  for (const [k, v] of Object.entries(o.img && typeof o.img === "object" ? o.img : {}).slice(0, 200)) {
+    const photo = KEY.test(k) && cleanImages([v])[0];
+    if (photo) img[k] = photo;
+  }
+  return { off: o.off === true, order: keys(o.order), img };
 }
 
 export function cleanShelf(raw: unknown): Shelf {
@@ -888,6 +909,7 @@ export function cleanShelf(raw: unknown): Shelf {
     noBanner: keys(o.noBanner),
     phrase: pairs(o.phrase, (x) => !!x.trim(), 24),
     promo: cleanPromo(o.promo),
+    banner: cleanBanner(o.banner, keys),
   };
 }
 
@@ -897,6 +919,9 @@ export function shelfSort<T extends { key: string }>(list: T[], shelf: Shelf): T
   const at = (k: string) => (known.includes(k) ? known.indexOf(k) : known.length);
   return [...list].sort((a, b) => at(a.key) - at(b.key));
 }
+
+/** A product's place in the banner; the ones the admin has not placed there come last. */
+export const bannerPlace = (shelf: Shelf, key: string) => (shelf.banner.order.includes(key) ? shelf.banner.order.indexOf(key) : shelf.banner.order.length);
 
 /** A product's category, only when that category still exists. */
 export const shelfCat = (shelf: Shelf, key: string) => (shelf.cats.some((c) => c.id === shelf.cat[key]) ? shelf.cat[key] : "");

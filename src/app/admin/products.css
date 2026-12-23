@@ -163,3 +163,20 @@
 .tr-foot .is-err { color: #ffb4a8; }
 .tr-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; margin: 12px 0; padding: 0 16px; border: 1px solid transparent; border-radius: 18px; color: var(--text); font-weight: 700; text-decoration: none; }
 .tr-link small { color: var(--accent-2); font-size: 0.84rem; }
+
+/* the big banner (person 2026-12-23) */
+.card.bb { margin-bottom: 12px; }
+.bb-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.bb-list li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px 13px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.bb-pic { position: relative; display: block; overflow: hidden; height: 104px; border-radius: 16px; background: var(--surface-2); cursor: pointer; }
+.bb-pic img { width: 100%; height: 100%; object-fit: cover; }
+.bb-pic em { position: absolute; inset: auto 0 0; padding: 5px 0; background: rgba(10, 7, 5, 0.82); font-style: normal; font-size: 0.78rem; font-weight: 700; text-align: center; }
+.bb-pic input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.bb-pic:focus-within { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.bb-list .is-out img { filter: grayscale(1) brightness(0.6); }
+.bb-info { display: grid; gap: 6px; }
+.bb-info strong { line-height: 1.5; }
+.bb-why { color: var(--accent-2); font-size: 0.82rem; }
+.admin .bb-info input { width: 100%; min-height: 46px; font-size: 16px; }
+.bb-list .bd-order { grid-column: 1 / -1; }
+.bb-list .bd-order button:nth-child(3) { margin-inline-start: auto; }

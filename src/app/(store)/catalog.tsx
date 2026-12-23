@@ -56,6 +56,9 @@ export type CatalogItem = {
   cat: string;
   /** shown in the big banner, and the words it gets there */
   banner: boolean;
+  bannerAt: number;
+  /** the admin's own photo for the banner; null = the product's main photo */
+  bannerPic: { full: string; w: number; h: number } | null;
   phrase: string;
   /** what the search also finds it by: its Arabic name and text, whatever the language */
   find: string;
