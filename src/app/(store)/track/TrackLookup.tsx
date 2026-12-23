@@ -1,9 +1,12 @@
 "use client";
 
+import type { CartEntry } from "@/lib/cart";
 import { locale, t } from "../lang";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { lookupOrder, type LookupState } from "./actions";
 import { customerName, forgetOrder, rememberCustomer, rememberOrder, savedOrders } from "../customer";
+import { AgainButton } from "./AgainButton";
+import { canOrderAgain } from "@/lib/content";
 import { MiniProgress, OrderStage, type StagePic } from "../OrderStage";
 
 export function LookupForm() {
@@ -50,7 +53,7 @@ export function LookupForm() {
   );
 }
 
-type Mine = { t: string; ref: string; status: string; statusLabel: string; step: number; pics: StagePic[]; product: string; quantity: number; total: string; createdAt: string; text: string };
+type Mine = { t: string; ref: string; status: string; statusLabel: string; step: number; pics: StagePic[]; again?: { items: CartEntry[]; partial: boolean }; product: string; quantity: number; total: string; createdAt: string; text: string };
 
 /** «طلباتي»: orders placed from this phone, with their live status (kept only on the phone). */
 export function SavedOrders() {
@@ -120,6 +123,7 @@ export function SavedOrders() {
                   ‹
                 </span>
               </a>
+              {o.again && canOrderAgain(o.status, o.createdAt) && <AgainButton {...o.again} />}
               <button
                 type="button"
                 className="mo-remove"

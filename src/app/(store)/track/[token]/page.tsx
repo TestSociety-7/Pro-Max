@@ -2,14 +2,15 @@ import { SHOP_TZ } from "@/lib/shoptime";
 import type { Metadata } from "next";
 import { ensureShortLink, listOrderEvents, orderByToken, trackVersion } from "@/lib/ops";
 import { ShortLink } from "../../OrderForm";
-import { STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney } from "@/lib/content";
+import { canOrderAgain, STATUS_FLOW, STATUS_LABEL, flowStep, formatMoney } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { TrackLive } from "./TrackLive";
+import { AgainButton } from "../AgainButton";
 import { InstallCard, NotifyConsent } from "../../CustomerApp";
 import { OrderStage } from "../../OrderStage";
 import { SubPage } from "../../StoreTop";
 import { getI18n } from "@/lib/i18n/server";
-import { orderPics } from "@/lib/stock";
+import { orderAgain, orderPics } from "@/lib/stock";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getI18n()).t("حالة طلبك"), robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -34,12 +35,13 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
       </SubPage>
     );
   }
-  const [events, version, key, short, pics] = await Promise.all([
+  const [events, version, key, short, pics, again] = await Promise.all([
     listOrderEvents(o.id, true).catch(() => []),
     trackVersion(o.id).catch(() => ""),
     vapidPublicKey().catch(() => ""),
     ensureShortLink(o).catch(() => ""),
     orderPics([o]).then((m) => m.get(o.id) ?? []).catch(() => []),
+    canOrderAgain(o.status, o.createdAt) ? orderAgain([o]).then((m) => m.get(o.id)).catch(() => undefined) : undefined,
   ]);
   const step = flowStep(o.status);
   const side = o.status === "delayed" || o.status === "failed";
@@ -104,6 +106,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
         )}
 
         <TrackLive token={token} version={version} vapidKey={key} orderRef={o.ref} />
+        {again && <AgainButton {...again} />}
         {short && <ShortLink code={short} />}
       </section>
 

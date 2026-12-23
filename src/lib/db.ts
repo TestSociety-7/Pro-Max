@@ -94,6 +94,8 @@ function resolveDbConfig(): DbConfig {
 let store: Store | null = null;
 let ready: Promise<void> | null = null;
 
+const NOT_CONNECTED = new Set(["CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+
 async function makeStore(): Promise<Store> {
   const cfg = resolveDbConfig();
   if (cfg.kind === "none") throw new DbNotConfiguredError(cfg.reason);
@@ -104,6 +106,8 @@ async function makeStore(): Promise<Store> {
       // the next request opens a fresh one instead of failing on a dead socket
       // (that failure used to sign the admin out every few hours).
       idle_timeout: 20,
+      // a connection that has not opened in 8 seconds will not open: give up and try a new one (below)
+      connect_timeout: 8,
       // "already exists, skipping" notices from the startup checks are not errors
       onnotice: () => {},
     });
@@ -112,8 +116,9 @@ async function makeStore(): Promise<Store> {
       async query(text, args = []) {
         let i = 0;
         const pgText = text.replace(/\?/g, () => `$${++i}`);
-        const rows = await sql.unsafe(pgText, args as never[]);
-        return rows as unknown as Row[];
+        const run = () => sql.unsafe(pgText, args as never[]) as unknown as Promise<Row[]>;
+        // one more try when the connection never opened, so nothing can have run twice
+        return run().catch((err) => (NOT_CONNECTED.has(String((err as { code?: string })?.code)) ? run() : Promise.reject(err)));
       },
     };
   }
@@ -374,6 +379,13 @@ async function migrate(s: Store) {
     }
     await s.query(`INSERT INTO content (id, data, updated_at) VALUES ('employee_contact_on', '1', ?) ON CONFLICT (id) DO NOTHING`, [new Date().toISOString()]);
   }
+  // «لم تكمل طلبك؟» (person 2026-12-23): the phone's notification address, when its cart last
+  // changed, and when it was last reminded or placed an order
+  await addColumns(s, "saved_carts", [
+    ["endpoint", "TEXT NOT NULL DEFAULT ''"],
+    ["cart_at", "TEXT NOT NULL DEFAULT ''"],
+    ["settled_at", "TEXT NOT NULL DEFAULT ''"],
+  ]);
   // «إرسال إشعار» full control (person 2026-12-18): seconds on screen, times per customer, delay, place
   await addColumns(s, "site_messages", [
     ["show_secs", "INTEGER NOT NULL DEFAULT 12"],

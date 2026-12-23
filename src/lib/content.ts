@@ -32,6 +32,8 @@ export type StoreSettings = {
   displayPrice: number; // price shown in the hero and compared against offers; 0 = product price
   priceLabel: string; // small text above the hero price
   showOfferDiscount: boolean; // offer cards show "خصم X" and the struck regular price
+  cartReminder: boolean; // one notification to a phone that left products in its cart
+  eveningSummary: boolean; // the owner's evening notification with the day's order counts
 };
 
 export type Availability = "in_stock" | "sold_out";
@@ -89,6 +91,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   displayPrice: 0,
   priceLabel: "السعر الطبيعي · سعر القطعة مع التوصيل",
   showOfferDiscount: false,
+  cartReminder: true,
+  eveningSummary: true,
 };
 
 export const DEFAULT_PRODUCT: ProductContent = {
@@ -963,3 +967,7 @@ export type WaMark = "" | "yes" | "no";
 export function isWaMark(v: unknown): v is WaMark {
   return v === "" || v === "yes" || v === "no";
 }
+
+/** «اطلب مرة ثانية» shows on orders that ended, or are older than 3 days, so nobody repeats today's order by mistake. */
+export const canOrderAgain = (status: string, createdAt: string, now = Date.now()) =>
+  ["delivered", "cancelled", "failed"].includes(status) || now - Date.parse(createdAt) > 3 * 86_400_000;

@@ -1,8 +1,8 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { after } from "next/server";
-import { cartTotals, parseCartEntries } from "@/lib/cart";
+import { cartTotals, parseCartEntries, SAVED_COOKIE, SAVED_ID } from "@/lib/cart";
 import {
   bundleLive, customOrderable, customSubtotalCents, DELIVERY_ZONES, deliveryFeeCents, formatMoney, isZone, liveOffers,
   orderingOpen, rackOrderable, rackSubtotalCents, storefrontCheckoutSettings, toCents, whatsappOrderLines, zoneFee,
@@ -11,7 +11,7 @@ import {
 import { createOrder, getBundle, getOffers, getSettings, getStoreProducts, type CartLine } from "@/lib/db";
 import { getI18n } from "@/lib/i18n/server";
 import { ipKey } from "@/lib/ip";
-import { rateLimited } from "@/lib/ops";
+import { rateLimited, settleSaved } from "@/lib/ops";
 import { notifyAdmins } from "@/lib/push";
 import { cleanPhone, normalizeDigits, validateOrder, type FieldErrors, type OrderInput } from "@/lib/validation";
 
@@ -110,6 +110,9 @@ async function finish(
         }),
       );
     }
+    // no «لم تكمل طلبك؟» to someone who just ordered
+    const phone = (await cookies()).get(SAVED_COOKIE)?.value ?? "";
+    if (SAVED_ID.test(phone)) await settleSaved(phone).catch(() => {});
     const { td, locale } = await getI18n();
     return {
       status: "success",

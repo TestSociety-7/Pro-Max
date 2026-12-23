@@ -567,4 +567,9 @@ export const DICT: [ar: string, he: string, en: string][] = [
   ["سهل التنظيف والاستخدام", "קל לניקוי ולשימוש", "Easy to clean and use"],
   ["مرفق معه كامل الملحقات: ساعة غاز، نربيج غاز، بطارية", "מגיע עם כל האביזרים: וסת גז, צינור גז וסוללה", "Comes with all accessories: gas regulator, gas hose and battery"],
   ["كفالة لمدة 3 سنوات", "אחריות ל-3 שנים", "3-year warranty"],
+  ["لم تكمل طلبك؟", "לא סיימת את ההזמנה?", "Didn't finish your order?"],
+  ["«{0}» بانتظارك في السلة. الدفع عند الاستلام.", "«{0}» מחכה לך בסל. התשלום במסירה.", "“{0}” is waiting in your cart. Pay on delivery."],
+  ["«{0}» ومنتجات أخرى بانتظارك في السلة. الدفع عند الاستلام.", "«{0}» ומוצרים נוספים מחכים לך בסל. התשלום במסירה.", "“{0}” and more are waiting in your cart. Pay on delivery."],
+  ["اطلب مرة ثانية", "להזמין שוב", "Order again"],
+  ["بعض منتجات هذا الطلب لم تعد متوفرة، والباقي جاهز.", "חלק מהמוצרים בהזמנה כבר לא זמינים, והשאר מוכנים.", "Some products in this order are no longer available; the rest are ready."],
 ];

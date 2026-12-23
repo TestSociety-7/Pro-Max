@@ -1,7 +1,7 @@
 import { listOrderEvents, orderByToken, TRACK_TOKEN_RE } from "@/lib/ops";
 import { STATUS_LABEL, flowStep, formatMoney } from "@/lib/content";
 import { getI18n } from "@/lib/i18n/server";
-import { orderPics } from "@/lib/stock";
+import { orderAgain, orderPics } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export async function POST(req: Request) {
   const found = (await Promise.all(tokens.map(async (t) => ({ t, o: await orderByToken(t).catch(() => null) })))).filter((x) => x.o);
   const { locale } = await getI18n();
   const pics = await orderPics(found.map((x) => x.o!)).catch(() => new Map());
+  const again = await orderAgain(found.map((x) => x.o!)).catch(() => new Map());
   const orders = await Promise.all(
     found.map(async ({ t, o: oo }) => {
       const o = oo!;
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
         statusLabel: STATUS_LABEL[o.status],
         step: flowStep(o.status),
         pics: pics.get(o.id) ?? [],
+        again: again.get(o.id),
         product: o.productName,
         quantity: o.quantity,
         total: formatMoney(o.totalCents, o.currency, locale),

@@ -20,7 +20,7 @@ export async function vapidPublicKey(): Promise<string> {
 }
 
 export type PushResult = { devices: number; sent: number; removed: number; failed: number; error?: string };
-type Payload = { title: string; body: string; url: string; tag?: string };
+export type Payload = { title: string; body: string; url: string; tag?: string; /** picture shown under the text (Android) */ image?: string };
 /** How long Apple/Google keep trying to deliver to a phone that is off or offline (seconds). */
 type Opts = { ttl?: number };
 
@@ -37,7 +37,7 @@ async function sendAll(subs: { endpoint: string; data: string }[], payload: Payl
     const lang = isLang(l) ? l : "ar";
     let b = bodies.get(lang);
     if (!b) {
-      b = dictOf(lang).then((d) => JSON.stringify({ ...payload, title: translate(d, payload.title), body: translate(d, payload.body) }));
+      b = dictOf(lang).then((d) => JSON.stringify({ ...payload, lang, title: translate(d, payload.title), body: translate(d, payload.body) }));
       bodies.set(lang, b);
     }
     return b;
@@ -120,6 +120,11 @@ export async function notifyCustomer(orderId: number, payload: Payload): Promise
     console.warn("notifyCustomer failed", err);
     return { devices: 0, sent: 0, removed: 0, failed: 0 };
   }
+}
+
+/** One phone, by the subscription it saved. */
+export async function notifyDevice(sub: { endpoint: string; data: string }, payload: Payload, opts: Opts = {}): Promise<PushResult> {
+  return sendAll([sub], payload, removeCustomerSubByEndpoint, opts);
 }
 
 /** Developer broadcast: every customer device that allowed notifications. Never throws. */

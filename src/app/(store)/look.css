@@ -364,7 +364,7 @@ body:has(.cart-bar) .footer { padding-bottom: calc(190px + env(safe-area-inset-b
 .cs-pic.is-photo img, .cif-pic img, .sb-pic img, .ct-pic img, .item-photo { width: 100% !important; height: 100% !important; object-fit: cover !important; filter: none !important; }
 .item-photo { border-radius: 14px; }
 .success-photo { width: min(230px, 58vw); aspect-ratio: 1; object-fit: cover; border-radius: 28px; margin: 0 auto; }
-[dir="ltr"] .road-truck svg { transform: scaleX(-1); }
+[dir="ltr"] .road-truck svg { scale: -1 1; }
 [dir="ltr"] .mo-go { transform: scaleX(-1); }
 [dir="ltr"] .order-form :is(#name, #phone, #area, #address) { padding-left: 42px; padding-right: 14px; background-position: left 14px center; }
 .plc-title { font-size: 1.7rem; line-height: 1.4; margin: 10px 0; }
@@ -446,3 +446,22 @@ body:has(.cart-bar) .footer { padding-bottom: calc(190px + env(safe-area-inset-b
   .cart-bar { bottom: 22px; }
 }
 @media (max-width: 480px) { [lang="en"] .pl-head small { display: none; } }
+
+/* «اطلب مرة ثانية» on an old order: part of its card in «طلباتي», a full button on the order's own page */
+.again { display: grid; gap: 8px; margin-top: 16px; }
+.again .btn { gap: 9px; min-height: 48px; }
+.again small { color: var(--muted); font-size: 0.82rem; line-height: 1.6; text-align: center; }
+.mo-card:has(.again) > a { border-radius: 27px 27px 0 0; }
+.mo-card .again { margin: 0; padding: 2px 14px 14px; border-radius: 0 0 27px 27px; background: var(--card); }
+.track-hero .again { width: 100%; }
+/* an order's card never grows past the phone, also with long names in other languages */
+.mo-body { grid-template-columns: minmax(0, 1fr); }
+.mo-card a { gap: 10px; }
+.mo-top { flex-wrap: wrap; gap: 4px 6px; }
+.mo-status { flex: none; }
+@media (max-width: 374px) {
+  .mo-card .ostage { --s: 72px; border-radius: 20px; }
+  .app-bar > * { font-size: 0.6rem; white-space: nowrap; }
+}
+/* tall Arabic letters and marks keep clear of the lines around them */
+[dir="rtl"] :is(.mo-head h1, .track-hero h1) { line-height: 1.75; }

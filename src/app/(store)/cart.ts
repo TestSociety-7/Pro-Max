@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import type { CartEntry } from "@/lib/cart";
+import { NOTIFY_CHANGED } from "./customer";
 
 const CART_KEY = "pm_cart";
 const FAV_KEY = "pm_favs";
@@ -11,6 +12,7 @@ const FAV_CHANGE = "promax:favs";
 export const OPEN_CART = "promax:open-cart";
 export const ADDED = "promax:added";
 const SYNCED = "pm_saved";
+const SENT_TO = "pm_saved_ep";
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -74,6 +76,25 @@ export function stepCart(k: string, d: 1 | -1, max: number) {
   else setLine(i, { q: Math.min(max, list[i].q + d) });
 }
 
+/**
+ * «اطلب مرة ثانية»: the old order's products join the cart, then the store opens on the order form,
+ * or on the cart when something else was already in it.
+ */
+export function orderAgain(items: CartEntry[]) {
+  const list = cartEntries();
+  const mixed = list.some((e) => !items.some((x) => x.k === e.k && x.c === e.c));
+  for (const it of items) {
+    const same = list.find((e) => e.k === it.k && e.c === it.c);
+    if (same) same.q = it.q;
+    else list.push(it);
+  }
+  save(list);
+  location.assign(`/?open=${mixed ? "cart" : "order"}`);
+}
+
+/** Have the store keep this phone's cart again after it changed on another page. */
+export const keepCart = () => window.dispatchEvent(new Event(CHANGE));
+
 export function clearCart() {
   save([]);
 }
@@ -123,13 +144,23 @@ export function useFavs(): [string[], (k: string) => void] {
  */
 export function useKeepSaved() {
   useEffect(() => {
+    // where this phone gets notifications, so the store can remind it of its cart
+    let ep = "";
+    const findEp = async () => {
+      const reg = await navigator.serviceWorker?.getRegistration("/track").catch(() => undefined);
+      ep = (await reg?.pushManager?.getSubscription().catch(() => null))?.endpoint ?? "";
+      if (cartEntries().length && localStorage.getItem(SENT_TO) !== ep.slice(-24)) later();
+    };
     let timer = 0;
     let dirty = false;
     const send = () => {
       if (!dirty) return;
       dirty = false;
       clearTimeout(timer);
-      fetch("/api/saved", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ cart: cartEntries(), favs: read<string[]>(FAV_KEY, []) }) }).catch(() => {});
+      fetch("/api/saved", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ cart: cartEntries(), favs: read<string[]>(FAV_KEY, []), ep }) }).catch(() => {});
+      try {
+        localStorage.setItem(SENT_TO, ep.slice(-24));
+      } catch {}
     };
     const later = () => {
       dirty = true;
@@ -153,11 +184,15 @@ export function useKeepSaved() {
       } catch {}
     };
     start();
+    const onPush = () => void findEp().catch(() => {});
+    onPush();
+    window.addEventListener(NOTIFY_CHANGED, onPush);
     window.addEventListener(CHANGE, later);
     window.addEventListener(FAV_CHANGE, later);
     window.addEventListener("pagehide", send);
     return () => {
       send();
+      window.removeEventListener(NOTIFY_CHANGED, onPush);
       window.removeEventListener(CHANGE, later);
       window.removeEventListener(FAV_CHANGE, later);
       window.removeEventListener("pagehide", send);

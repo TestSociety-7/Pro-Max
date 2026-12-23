@@ -71,3 +71,7 @@ export function parseCartEntries(raw: string): CartEntry[] | null {
     return null;
   }
 }
+
+/** The cookie that ties a phone to the cart the store keeps for it. */
+export const SAVED_COOKIE = "pm_saved_id";
+export const SAVED_ID = /^[0-9a-f-]{36}$/;

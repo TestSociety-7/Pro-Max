@@ -1,3 +1,6 @@
+/** Fired when this phone's notifications were just turned on. */
+export const NOTIFY_CHANGED = "promax:notify-changed";
+
 // What the customer's own phone remembers (no account): their orders and their name.
 export type SavedOrder = { ref: string; t: string; at: number };
 

@@ -15,17 +15,23 @@ export function sameOrigin(req: Request): boolean {
 // saved address by itself, so an address anywhere else is refused.
 const PUSH_HOST = /^(?:(?:fcm|android)\.googleapis\.com|(?:[\w-]+\.)*push\.apple\.com|(?:[\w-]+\.)*push\.services\.mozilla\.com|(?:[\w-]+\.)*notify\.windows\.com)$/;
 
+/** The address of a phone at its push service, or "" when it is not a real one. */
+export function pushEndpoint(v: unknown): string {
+  if (typeof v !== "string" || v.length > 1000) return "";
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && !u.port && PUSH_HOST.test(u.hostname) ? v : "";
+  } catch {
+    return "";
+  }
+}
+
 /** A phone's push subscription, checked and without anything extra. null = not a real one. */
 export function pushSub(v: unknown): { endpoint: string; keys: { p256dh: string; auth: string } } | null {
   const s = v as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null | undefined;
-  const { endpoint, keys } = s ?? {};
-  if (typeof endpoint !== "string" || endpoint.length > 1000 || typeof keys?.p256dh !== "string" || typeof keys.auth !== "string") return null;
+  const { keys } = s ?? {};
+  const endpoint = pushEndpoint(s?.endpoint);
+  if (!endpoint || typeof keys?.p256dh !== "string" || typeof keys.auth !== "string") return null;
   if (keys.p256dh.length > 200 || keys.auth.length > 100) return null;
-  try {
-    const u = new URL(endpoint);
-    if (u.protocol !== "https:" || u.port || !PUSH_HOST.test(u.hostname)) return null;
-  } catch {
-    return null;
-  }
   return { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 }

@@ -27,6 +27,7 @@ export default async function SettingsPage() {
             { title: "السعر الظاهر", line: "فوق صفحة قطاعة السلطات" },
             { title: "التوصيل", line: "المناطق والمدة والعملة" },
             { title: "السياسات", line: "الكفالة والإرجاع والخصوصية" },
+            { title: "رسائل تلقائية", line: "إشعارات يرسلها المتجر وحده" },
           ]}
         >
         <fieldset className="card">
@@ -120,6 +121,24 @@ export default async function SettingsPage() {
           <Field name="returnsPolicy" label="التبديل والإرجاع" hint="المدة والشروط.">
             <textarea {...f("returnsPolicy")} rows={3} defaultValue={s.returnsPolicy} dir="auto" />
           </Field>
+        </fieldset>
+
+        <fieldset className="card">
+          <legend>رسائل تلقائية</legend>
+          <div className="a-field toggles">
+            <label className="switch">
+              <input type="checkbox" name="cartReminder" defaultChecked={s.cartReminder} />
+              <span aria-hidden />
+              تذكير الزبون بسلته
+            </label>
+            <p className="a-hint">إشعار واحد لمن ترك منتجاً في السلة ولم يطلب، بعد ساعتين، وبين 10 صباحاً و9 مساءً فقط. يصل لمن فعّل الإشعارات.</p>
+            <label className="switch">
+              <input type="checkbox" name="eveningSummary" defaultChecked={s.eveningSummary} />
+              <span aria-hidden />
+              ملخص المساء للمالك
+            </label>
+            <p className="a-hint">إشعار كل يوم الساعة 9 مساءً: كم طلباً وصل اليوم، وكم تأكد، وكم بقي. بدون مبالغ.</p>
+          </div>
         </fieldset>
         </SettingsTabs>
       </AdminForm>

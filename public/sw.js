@@ -18,8 +18,9 @@ self.addEventListener("push", (event) => {
         badge: "/icon-192.png",
         tag: data.tag || undefined,
         renotify: !!data.tag, // a second update of the same order rings again
-        dir: "rtl",
-        lang: "ar",
+        image: data.image || undefined,
+        dir: data.lang === "en" ? "ltr" : "rtl",
+        lang: data.lang || "ar",
         vibrate: [120, 60, 120],
         data: { url: data.url || "/admin" },
       }),

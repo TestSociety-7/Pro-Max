@@ -1,6 +1,7 @@
 import "server-only";
-import { photoPic, productPic, RACK_PHOTOS, SALAD_PHOTOS } from "./content";
-import { db, getCustomProducts, getProduct, getRack, readContent, writeContent, type CartLine, type Order } from "./db";
+import type { CartEntry } from "./cart";
+import { customOrderable, orderingOpen, photoPic, productPic, RACK_PHOTOS, rackOrderable, SALAD_PHOTOS, storefrontCheckoutSettings } from "./content";
+import { db, getCustomProducts, getProduct, getRack, getSettings, readContent, writeContent, type CartLine, type Order } from "./db";
 
 // Warehouse stock per product (and per colour for the salad maker). Kept in the
 // content table (row "stock"), so no new table. A unit leaves the stock when the
@@ -38,7 +39,40 @@ function itemsFor(o: Pick<Order, "productName" | "color" | "quantity"> & { cartI
   }
   if (o.productName === cat.rack.name || o.productName.startsWith(`${cat.rack.name} ·`) || o.color === "—") return [{ key: "rack", qty: o.quantity }];
   const k = salad(o.color);
-  return k ? [{ key: k, qty: o.quantity }] : [];
+  if (k) return [{ key: k, qty: o.quantity }];
+  // an offer with a colour for each device: «1 أسود + 1 بيج»
+  return o.color.split(" + ").flatMap((part) => {
+    const m = part.match(/^(\d+) (.+)$/);
+    const key = m && salad(m[2]);
+    return key ? [{ key, qty: Number(m[1]) }] : [];
+  });
+}
+
+export type Again = { items: CartEntry[]; /** some of the products can no longer be ordered */ partial: boolean };
+/** «اطلب مرة ثانية» (person 2026-12-23): the products of old orders as a cart, only those that can be ordered now. */
+export async function orderAgain<T extends Pick<Order, "id" | "productName" | "color" | "quantity" | "cartItems">>(orders: T[]): Promise<Map<number, Again>> {
+  const [cat, raw] = await Promise.all([catalog(), getSettings()]);
+  const settings = storefrontCheckoutSettings(raw);
+  const { product, rack, extras } = cat;
+  const entry = (key: string, qty: number): CartEntry | null => {
+    const q = (max: number) => Math.max(1, Math.min(max, qty));
+    if (key.startsWith("salad:")) {
+      const c = key.slice(6);
+      return orderingOpen(product, settings) && product.colors.some((x) => x.key === c && x.available) ? { k: "salad", c, q: q(product.maxPerOrder) } : null;
+    }
+    if (key === "rack") return rackOrderable(rack, settings) ? { k: "rack", c: "", q: q(rack.maxPerOrder) } : null;
+    const x = extras.find((e) => `x:${e.id}` === key);
+    return x && customOrderable(x, settings) ? { k: x.id, c: "", q: q(x.maxPerOrder) } : null;
+  };
+  return new Map(
+    orders.map((o) => {
+      let items = itemsFor(o, cat);
+      // an old single order whose product was renamed or deleted is taken for the rack above: not here
+      if (!o.cartItems.length && items.length === 1 && items[0].key === "rack" && !o.productName.startsWith(rack.name)) items = [];
+      const now = items.map((i) => entry(i.key, i.qty)).filter((x) => x !== null);
+      return [o.id, { items: now, partial: now.length < items.length }];
+    }),
+  );
 }
 
 async function readStock(): Promise<Record<string, number>> {

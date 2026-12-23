@@ -318,6 +318,8 @@ export async function updateSettings(_prev: FormState, fd: FormData): Promise<Fo
     displayPrice: num(fd, "displayPrice", errors),
     priceLabel: s(fd, "priceLabel", 80),
     showOfferDiscount: false,
+    cartReminder: fd.get("cartReminder") === "on",
+    eveningSummary: fd.get("eveningSummary") === "on",
   };
   if (Object.keys(errors).length) return { message: "صحّح الحقول المحددة باللون الأحمر.", errors };
 

@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cartTotals } from "@/lib/cart";
-import { ADDED, OPEN_CART, addToCart, openCart, removeLine, setLine, useCart, useKeepSaved } from "./cart";
+import { ADDED, OPEN_CART, addToCart, cartEntries, keepCart, openCart, removeLine, setLine, useCart, useKeepSaved } from "./cart";
 import { chooseItem, openProduct, VIEW_EVENT } from "./open";
 import { openCheckout } from "./checkout";
 import { t, locale, pieces } from "./lang";
@@ -173,6 +173,21 @@ export function CartLayer({ info }: { info: CartInfo }) {
     chooseItem("cart");
     setTimeout(openCheckout, 80);
   };
+  // «اطلب مرة ثانية» and the cart reminder arrive with ?open=order / ?open=cart
+  useEffect(() => {
+    const u = new URL(location.href);
+    const want = u.searchParams.get("open");
+    if (want !== "order" && want !== "cart") return;
+    u.searchParams.delete("open");
+    history.replaceState(history.state, "", u);
+    keepCart();
+    const id = window.setTimeout(() => {
+      if (want === "order" && cartEntries().some((e) => info.products[e.k]?.orderable)) checkout();
+      else setOpen(true);
+    }, 250);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const shop = () => {
     setOpen(false);
     openProduct("home");

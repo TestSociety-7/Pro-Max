@@ -583,8 +583,62 @@ export async function getSaved(id: string): Promise<string> {
   const [r] = await (await db()).query(`SELECT data FROM saved_carts WHERE id = ?`, [id]);
   return r ? String(r.data) : "";
 }
-export async function putSaved(id: string, data: string) {
-  await (await db()).query(`INSERT INTO saved_carts (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`, [id, data, new Date().toISOString()]);
+export async function putSaved(id: string, cart: unknown[], favs: unknown[], endpoint: string) {
+  const c = await db();
+  const data = JSON.stringify({ cart, favs });
+  const old = (await c.query("SELECT data, cart_at FROM saved_carts WHERE id = ?", [id]))[0];
+  let before = "";
+  try {
+    before = JSON.stringify(JSON.parse(String(old?.data ?? "{}")).cart ?? []);
+  } catch {}
+  // a new favourite does not make an old cart fresh again
+  const cartAt = old && old.cart_at && before === JSON.stringify(cart) ? String(old.cart_at) : nowIso();
+  await c.query(
+    `INSERT INTO saved_carts (id, data, updated_at, endpoint, cart_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, endpoint = CASE WHEN excluded.endpoint = '' THEN saved_carts.endpoint ELSE excluded.endpoint END, cart_at = excluded.cart_at`,
+    [id, data, nowIso(), endpoint, cartAt],
+  );
+}
+
+/** This phone just placed an order, so its cart needs no reminder. */
+export async function settleSaved(id: string) {
+  await (await db()).query("UPDATE saved_carts SET settled_at = ? WHERE id = ?", [nowIso(), id]);
+}
+
+export type WaitingCart = { id: string; data: string; endpoint: string };
+/**
+ * Carts left between `from` and `to` on phones with notifications, not reminded (and no order from
+ * that phone) since the cart changed or since `quiet`.
+ */
+export async function waitingCarts(from: string, to: string, quiet: string): Promise<WaitingCart[]> {
+  const rows = await (await db()).query(
+    `SELECT id, data, endpoint FROM saved_carts
+      WHERE endpoint <> '' AND data NOT LIKE '{"cart":[]%' AND cart_at >= ? AND cart_at <= ? AND settled_at < cart_at AND settled_at < ? ORDER BY cart_at LIMIT 300`,
+    [from, to, quiet],
+  );
+  return rows.map((r) => ({ id: String(r.id), data: String(r.data), endpoint: String(r.endpoint) }));
+}
+
+/** Take one waiting cart, so two runs at the same moment never remind the same phone twice. */
+export async function claimCart(id: string, quiet: string): Promise<boolean> {
+  const rows = await (await db()).query("UPDATE saved_carts SET settled_at = ? WHERE id = ? AND settled_at < cart_at AND settled_at < ? RETURNING id", [nowIso(), id, quiet]);
+  return rows.length > 0;
+}
+
+/** True once per day for each job name. */
+export async function claimDay(job: string, day: string): Promise<boolean> {
+  const rows = await (await db()).query(
+    `INSERT INTO content (id, data, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at WHERE content.data <> excluded.data RETURNING id`,
+    [`job_${job}`, JSON.stringify(day), nowIso()],
+  );
+  return rows.length > 0;
+}
+
+/** Orders per status since a moment. Counts only, no money. */
+export async function orderCounts(since: string): Promise<Record<string, number>> {
+  const rows = await (await db()).query("SELECT status, COUNT(*) AS n FROM orders WHERE created_at >= ? GROUP BY status", [since]);
+  return Object.fromEntries(rows.map((r) => [String(r.status), Number(r.n)]));
 }
 
 export async function recordAppInstall(device: string, platform: "ios" | "android" | "other") {

@@ -4,7 +4,8 @@
 // every step, fast delivery to the door, cash on arrival. The notifications use the real texts.
 import { t } from "./lang";
 import { useEffect, useState } from "react";
-import { askNotify, NOTIFY_CHANGED } from "./CustomerApp";
+import { askNotify } from "./CustomerApp";
+import { NOTIFY_CHANGED } from "./customer";
 import { BellIcon, CartLine, CashIcon, VanIcon } from "./icons";
 
 const STOPS = [

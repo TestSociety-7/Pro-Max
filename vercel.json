@@ -6,5 +6,21 @@
       "main": true,
       "preview": true
     }
+  },
+  "functions": {
+    "src/app/api/jobs/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "store-messages": {
+      "schedule": "*/15 10-21 * * *",
+      "timezone": "Asia/Jerusalem",
+      "function": "api/jobs"
+    }
   }
 }

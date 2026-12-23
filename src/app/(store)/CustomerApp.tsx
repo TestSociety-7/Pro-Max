@@ -2,15 +2,13 @@
 
 import { t } from "./lang";
 import { useEffect, useState } from "react";
-import { customerName, enableNotifications, isFinished, isIos, isStandalone, myOrderStatuses, reportNotifAnswer, savedOrders } from "./customer";
+import { customerName, enableNotifications, isFinished, isIos, isStandalone, myOrderStatuses, NOTIFY_CHANGED, reportNotifAnswer, savedOrders } from "./customer";
 import { OrderStage, type StagePic } from "./OrderStage";
 import { installApp } from "./install";
 
 /** Opens the «فعّل الإشعارات» question from a button (home page). */
 const ASK_NOTIFY = "promax:ask-notify";
 export const askNotify = () => window.dispatchEvent(new Event(ASK_NOTIFY));
-/** Fired when this phone's notifications were just turned on. */
-export const NOTIFY_CHANGED = "promax:notify-changed";
 
 /**
  * The store as an app, without accounts: a premium welcome back by name, a «طلباتي» button,
