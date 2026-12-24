@@ -509,7 +509,8 @@ export async function deletePushStats(tags: string[] | "all") {
 }
 
 /** How the message behaves on a customer's screen (person 2026-12-18). */
-type SiteMessageLook = { showSecs: number; maxViews: number; delaySecs: number; place: "top" | "bottom" };
+type SiteMessageLook = { showSecs: number; maxViews: number; delaySecs: number; place: "top" | "bottom"; theme: SiteTheme };
+export type SiteTheme = "plain" | "xmas" | "newyear";
 export type SiteMessage = { id: string; title: string; body: string; url: string } & SiteMessageLook;
 export type SiteMessageStat = SiteMessage & { createdAt: string; untilAt: string; online: number; shown: number; opened: number };
 
@@ -518,6 +519,7 @@ const lookOf = (r: Record<string, unknown>): SiteMessageLook => ({
   maxViews: Number(r.max_views ?? 1),
   delaySecs: Number(r.delay_secs ?? 0),
   place: r.place === "bottom" ? "bottom" : "top",
+  theme: r.theme === "xmas" || r.theme === "newyear" ? r.theme : "plain",
 });
 
 /** A message for people browsing the store: shown to anyone on the site until `minutes` pass. */
@@ -527,8 +529,8 @@ export async function createSiteMessage(m: Omit<SiteMessage, "id">, minutes: num
   // only one message is on at a time: a new one replaces the one showing now
   await (await db()).query("UPDATE site_messages SET until_at = ? WHERE until_at > ?", [new Date(now).toISOString(), new Date(now).toISOString()]);
   await (await db()).query(
-    "INSERT INTO site_messages (id, title, body, url, created_at, until_at, online, show_secs, max_views, delay_secs, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, m.title, m.body, m.url, new Date(now).toISOString(), new Date(now + minutes * 60_000).toISOString(), online, m.showSecs, m.maxViews, m.delaySecs, m.place],
+    "INSERT INTO site_messages (id, title, body, url, created_at, until_at, online, show_secs, max_views, delay_secs, place, theme) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, m.title, m.body, m.url, new Date(now).toISOString(), new Date(now + minutes * 60_000).toISOString(), online, m.showSecs, m.maxViews, m.delaySecs, m.place, m.theme],
   );
   activeCache = null;
   return id;

@@ -9,44 +9,91 @@ import type { NotifAnswerStats, PushStat, SiteMessageStat } from "@/lib/ops";
 import { DELAY_SECS, MAX_VIEWS, SHOW_SECS, SITE_MINUTES, TTL_HOURS, delayLabel, hoursLabel, minutesLabel, secsLabel, viewsLabel } from "@/lib/notify-options";
 
 type Link = { url: string; name: string; img: string; price: number; old: number; free: boolean };
-type Idea = { title: string; body: string; url: string; secs: number; views: number };
+type Theme = "plain" | "xmas" | "newyear";
+type Cat = "holiday" | "products" | "general";
+type Idea = { title: string; body: string; url: string; secs: number; views: number; cat: Cat; theme: Theme; tag?: string };
 
-/** Ready-made notifications from the store's products and prices (person 2026-12-18: "options I just pick from, refreshed by a button"). */
+const CATS: { k: Cat | "all"; label: string }[] = [
+  { k: "holiday", label: "🎄 الأعياد" },
+  { k: "products", label: "المنتجات" },
+  { k: "general", label: "عامة" },
+  { k: "all", label: "الكل" },
+];
+const THEMES: Theme[] = ["plain", "xmas", "newyear"];
+const themeLabel = (t: Theme) => (t === "xmas" ? "🎄 كريسماس" : t === "newyear" ? "🎆 رأس السنة" : "عادي");
+
+/** Christmas / New Year season in shop time: 15 Dec to 3 Jan. */
+function holidaySeason(): boolean {
+  const d = new Date(new Date().toLocaleString("en-US", { timeZone: SHOP_TZ }));
+  return (d.getMonth() === 11 && d.getDate() >= 15) || (d.getMonth() === 0 && d.getDate() <= 3);
+}
+
+/**
+ * Ready-made notifications (person 2026-12-18: "options I just pick from, refreshed by a button";
+ * 2026-12-24: more of them, nicer, Christmas and New Year). Holiday ones promise no special price.
+ */
 function makeIdeas(links: Link[]): Idea[] {
   const out: Idea[] = [];
   const cod = "والدفع عند الاستلام";
-  for (const l of links) {
-    if (l.url === "/" || !l.price) continue;
+  const year = (() => {
+    const d = new Date(new Date().toLocaleString("en-US", { timeZone: SHOP_TZ }));
+    return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+  })();
+  const prods = links.filter((l) => l.url !== "/" && l.price);
+  for (const l of prods) {
     const p = `${l.price} ₪`;
     const del = l.free ? " شامل التوصيل" : "";
+    const pr = (i: Omit<Idea, "cat" | "theme" | "url">) => out.push({ ...i, url: l.url, cat: "products", theme: "plain" });
     if (l.old > l.price) {
-      out.push({ title: `خصم على ${l.name}`, body: `بدل ${l.old} ₪ صار ${p}${del}. العرض لفترة محدودة، ${cod}.`, url: l.url, secs: 8, views: 2 });
-      out.push({ title: `وفّر ${l.old - l.price} ₪ اليوم`, body: `${l.name} الآن بـ ${p} بدل ${l.old} ₪. اطلب قبل انتهاء العرض.`, url: l.url, secs: 8, views: 2 });
+      pr({ title: `خصم على ${l.name}`, body: `بدل ${l.old} ₪ صار ${p}${del}. العرض لفترة محدودة، ${cod}.`, secs: 8, views: 2, tag: "خصم" });
+      pr({ title: `وفّر ${l.old - l.price} ₪ اليوم`, body: `${l.name} الآن بـ ${p} بدل ${l.old} ₪. اطلب قبل انتهاء العرض.`, secs: 8, views: 2, tag: "خصم" });
     }
-    out.push({ title: `${l.name} بـ ${p}`, body: `اطلبه الآن بسعر ${p}${del}، ${cod}.`, url: l.url, secs: 8, views: 1 });
-    out.push({ title: `الكمية محدودة: ${l.name}`, body: `آخر القطع بسعر ${p}${del}. اطلب قبل نفاد الكمية.`, url: l.url, secs: 12, views: 2 });
-    out.push({ title: `جرّبت ${l.name}؟`, body: `الأكثر طلباً عند زبائننا. ${p}${del}، ${cod}.`, url: l.url, secs: 12, views: 1 });
+    pr({ title: `${l.name} بـ ${p}`, body: `اطلبه الآن بسعر ${p}${del}، ${cod}.`, secs: 8, views: 1 });
+    pr({ title: `الكمية محدودة: ${l.name}`, body: `آخر القطع بسعر ${p}${del}. اطلب قبل نفاد الكمية.`, secs: 12, views: 2, tag: "عاجل" });
+    pr({ title: `جرّبت ${l.name}؟`, body: `الأكثر طلباً عند زبائننا. ${p}${del}، ${cod}.`, secs: 12, views: 1 });
+    pr({ title: `وصّلناه لعشرات البيوت ✨`, body: `${l.name} صار حديث الزبائن. شوفه بنفسك واطلبه بـ ${p}${del}.`, secs: 12, views: 1 });
+
+    // Christmas and New Year with this product: a gift idea, no holiday price
+    const xm = (i: Omit<Idea, "cat" | "theme" | "url" | "tag">) => out.push({ ...i, url: l.url, cat: "holiday", theme: "xmas", tag: "كريسماس" });
+    const ny = (i: Omit<Idea, "cat" | "theme" | "url" | "tag">) => out.push({ ...i, url: l.url, cat: "holiday", theme: "newyear", tag: "رأس السنة" });
+    xm({ title: `🎁 هدية الكريسماس: ${l.name}`, body: `هدية بتفرّح كل البيت وبتضل معهم طول السنة. اطلبها اليوم، ${cod}.`, secs: 12, views: 2 });
+    xm({ title: `🎄 تحت شجرة الميلاد`, body: `${l.name} أحلى مفاجأة لأمك أو لبيتك هالعيد. ${cod}.`, secs: 12, views: 1 });
+    ny({ title: `🎆 ابدأ ${year} مع ${l.name}`, body: `سنة جديدة وبيت أسهل. اطلبه اليوم وبيوصلك لباب البيت، ${cod}.`, secs: 12, views: 2 });
+    ny({ title: `✨ أول هدية بـ${year}`, body: `فاجئ حدا بتحبه بـ ${l.name}. هدية عملية بتنحب كل يوم، ${cod}.`, secs: 12, views: 1 });
   }
-  out.push(
-    { title: "عروض اليوم في برو ماكس", body: `خصومات على أجهزة المطبخ والبيت، ${cod}. شوف العروض الآن.`, url: "/", secs: 12, views: 1 },
-    { title: "اشتقنالك", body: "في عروض جديدة بانتظارك على برو ماكس. ادخل وشوفها.", url: "/", secs: 8, views: 1 },
-    { title: "توصيل لباب البيت", body: `اطلب اليوم وبيوصلك لحد البيت، ${cod}.`, url: "/", secs: 8, views: 1 },
-    { title: "آخر يوم للعروض", body: "الأسعار الخاصة تنتهي اليوم. لا تفوّتها.", url: "/", secs: 12, views: 2 },
-    { title: "هدية لبيتك", body: `أجهزة برو ماكس بأسعار خاصة، ${cod}. اختار جهازك الآن.`, url: "/", secs: 8, views: 1 },
-  );
+  const hol = (theme: Theme, tag: string, i: Omit<Idea, "cat" | "theme" | "tag" | "url">) => out.push({ ...i, url: "/", cat: "holiday", theme, tag });
+  hol("xmas", "كريسماس", { title: "🎄 ميلاد مجيد من برو ماكس", body: "كل عام وأنتم بخير. نتمنى لكم عيداً مليئاً بالفرح ودفء العائلة ❤️", secs: 12, views: 1 });
+  hol("xmas", "كريسماس", { title: "🎅 بابا نويل وصل لبرو ماكس", body: `جهّزنا لكم هدايا عملية لكل بيت. اختار هديتك اليوم، ${cod}.`, secs: 12, views: 2 });
+  hol("xmas", "كريسماس", { title: "❄️ ليلة الميلاد أحلى بالبيت", body: "حضّر سفرة العيد بسهولة مع أجهزة برو ماكس. ادخل وشوف كل الأجهزة.", secs: 12, views: 1 });
+  hol("xmas", "كريسماس", { title: "🎁 لسا ما اخترت هدية العيد؟", body: `عنا هدايا بتفرّح كل البيت وبتوصل لباب البيت، ${cod}.`, secs: 8, views: 2 });
+  hol("xmas", "كريسماس", { title: "✨ Merry Christmas", body: "عيد ميلاد مجيد لكل عائلة برو ماكس. شكراً لثقتكم فينا 🎄", secs: 12, views: 1 });
+  hol("newyear", "رأس السنة", { title: `🎆 سنة ${year} سعيدة`, body: `كل عام وأنتم بخير! شكراً إنكم كنتم معنا، وبنوعدكم بالأحلى بـ${year} ✨`, secs: 12, views: 1 });
+  hol("newyear", "رأس السنة", { title: "🥂 سهرة رأس السنة", body: "حضّر سهرة رأس السنة بسهولة مع أجهزة برو ماكس. ادخل وشوف كل شي.", secs: 12, views: 1 });
+  hol("newyear", "رأس السنة", { title: "⏳ العد التنازلي بلّش", body: `قبل ما تخلص السنة، دلّل بيتك بجهاز جديد. ${cod}.`, secs: 8, views: 2 });
+  hol("newyear", "رأس السنة", { title: `✨ ${year} بتبلّش من المطبخ`, body: "سنة جديدة، طبخ أسهل ووقت أكتر للعيلة. شوف أجهزة برو ماكس.", secs: 12, views: 1 });
+  hol("newyear", "رأس السنة", { title: "🎉 Happy New Year", body: `سنة سعيدة من كل فريق برو ماكس. ${year} أحلى معكم 🧡`, secs: 12, views: 1 });
+  const gen = (i: Omit<Idea, "cat" | "theme" | "url">) => out.push({ ...i, url: "/", cat: "general", theme: "plain" });
+  gen({ title: "عروض اليوم في برو ماكس", body: `خصومات على أجهزة المطبخ والبيت، ${cod}. شوف العروض الآن.`, secs: 12, views: 1 });
+  gen({ title: "اشتقنالك 🧡", body: "في عروض جديدة بانتظارك على برو ماكس. ادخل وشوفها.", secs: 8, views: 1 });
+  gen({ title: "توصيل لباب البيت 🚚", body: `اطلب اليوم وبيوصلك لحد البيت، ${cod}.`, secs: 8, views: 1 });
+  gen({ title: "آخر يوم للعروض", body: "الأسعار الخاصة تنتهي اليوم. لا تفوّتها.", secs: 12, views: 2, tag: "عاجل" });
+  gen({ title: "هدية لبيتك", body: `أجهزة برو ماكس بأسعار خاصة، ${cod}. اختار جهازك الآن.`, secs: 8, views: 1 });
+  gen({ title: "شكراً لثقتكم 🙏", body: "كل طلب منكم بيفرّحنا. ادخل وشوف شو الجديد عنا.", secs: 12, views: 1 });
+  gen({ title: "عطلة نهاية الأسبوع ☀️", body: `خلّي الويكند أريح مع جهاز جديد للبيت. ${cod}.`, secs: 8, views: 1 });
   return out;
 }
 
-/** Three ideas, a different set each time. */
-function pickIdeas(all: Idea[], avoid: Idea[]): Idea[] {
-  const pool = all.filter((i) => !avoid.some((a) => a.title === i.title));
-  const src = pool.length >= 3 ? pool : all;
+/** Four ideas of the chosen kind, a different set each time. */
+function pickIdeas(all: Idea[], avoid: Idea[], cat: Cat | "all" = "all"): Idea[] {
+  const kind = cat === "all" ? all : all.filter((i) => i.cat === cat);
+  const pool = kind.filter((i) => !avoid.some((a) => a.title === i.title));
+  const src = pool.length >= 4 ? pool : kind;
   const a = [...src];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
-  return a.slice(0, 3);
+  return a.slice(0, 4);
 }
 type Mode = "push" | "site" | "both";
 
@@ -143,18 +190,27 @@ export function NotifyComposer({
   const [now, setNow] = useState(() => Date.now());
   const [deleting, startDelete] = useTransition();
   const allIdeas = makeIdeas(links);
-  const [ideas, setIdeas] = useState<Idea[]>(() => allIdeas.slice(0, 3));
+  const [cat, setCat] = useState<Cat | "all">("all");
+  const [theme, setTheme] = useState<Theme>("plain");
+  const [ideas, setIdeas] = useState<Idea[]>(() => allIdeas.slice(0, 4));
   const [spin, setSpin] = useState(0);
-  // shuffle after the page is on screen (the server and the phone must draw the same first set)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => setIdeas(pickIdeas(allIdeas, [])), []);
-  const refreshIdeas = () => (setIdeas((cur) => pickIdeas(allIdeas, cur)), setSpin((n) => n + 1));
+  // shuffle after the page is on screen (the server and the phone must draw the same first set);
+  // in the Christmas / New Year season the holiday ideas come first
+  useEffect(() => {
+    const c = holidaySeason() ? "holiday" : "all";
+    setCat(c);
+    setIdeas(pickIdeas(allIdeas, [], c));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const refreshIdeas = () => (setIdeas((cur) => pickIdeas(allIdeas, cur, cat)), setSpin((n) => n + 1));
+  const pickCat = (c: Cat | "all") => (setCat(c), setIdeas(pickIdeas(allIdeas, [], c)), setSpin((n) => n + 1));
   const applyIdea = (i: Idea) => {
     setTitle(i.title.slice(0, 60));
     setBody(i.body.slice(0, 180));
     setUrl(links.some((l) => l.url === i.url) ? i.url : "/");
     setShowSecs(i.secs);
     setMaxViews(i.views);
+    setTheme(i.theme);
     setArmed(false);
     setResult(null);
   };
@@ -228,6 +284,7 @@ export function NotifyComposer({
     fd.set("maxViews", String(maxViews));
     fd.set("delaySecs", String(delaySecs));
     fd.set("place", place);
+    fd.set("theme", theme);
     fd.set("ttlHours", String(ttlHours));
     fd.set("admins", toAdmins ? "1" : "0");
     start(async () => {
@@ -274,6 +331,7 @@ export function NotifyComposer({
       setMaxViews(m.maxViews);
       setDelaySecs(m.delaySecs);
       setPlace(m.place);
+      setTheme(m.theme);
     }
     if (ttl && TTL_HOURS.includes(ttl)) setTtlHours(ttl);
     setArmed(false);
@@ -437,12 +495,20 @@ export function NotifyComposer({
                 تحديث
               </button>
             </div>
+            <div className="nb-chips nb-cats" role="radiogroup" aria-label="نوع الاقتراحات">
+              {CATS.map((c) => (
+                <button key={c.k} type="button" role="radio" aria-checked={cat === c.k} className={cat === c.k ? "on" : undefined} onClick={() => pickCat(c.k)}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
             <div className="nb-ideas-list" key={spin}>
               {ideas.map((i) => {
                 const l = links.find((x) => x.url === i.url);
                 const on = title === i.title.slice(0, 60) && body === i.body.slice(0, 180);
                 return (
-                  <button key={i.title} type="button" className={`nb-idea${on ? " on" : ""}`} onClick={() => applyIdea(i)}>
+                  <button key={i.title} type="button" className={`nb-idea${on ? " on" : ""}${i.theme !== "plain" ? ` fest ${i.theme}` : ""}`} onClick={() => applyIdea(i)}>
+                    {i.tag ? <b className="nb-idea-tag">{i.tag}</b> : null}
                     {l?.img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={l.img} alt="" loading="lazy" />
@@ -474,6 +540,7 @@ export function NotifyComposer({
             <small className="nb-count">{body.length}/180</small>
           </div>
           <div className={`nb-simple${mode === "push" ? " dim" : ""}`}>
+            <Chips label="شكل الرسالة داخل الموقع" value={theme} options={THEMES} show={themeLabel} onPick={simple(setTheme)} hint={theme === "plain" ? undefined : "تظهر للزبون بألوان العيد مع حركة ثلج أو أضواء خفيفة."} />
             <Chips label="كم ثانية تظهر للزبون" value={showSecs} options={SHOW_SECS} show={secsLabel} onPick={simple(setShowSecs)} />
             <Chips label="كم مرة تظهر للزبون الواحد" value={maxViews} options={MAX_VIEWS} show={viewsLabel} onPick={simple(setMaxViews)} hint={mode === "push" ? "إشعار الهاتف يصل مرة واحدة ويبقى حتى يفتحه الزبون. اختيارك هنا يضيف رسالة داخل الموقع بنفس النص." : "كل مرة في زيارة مختلفة، ولا تتكرر بنفس الزيارة."} />
           </div>
@@ -562,7 +629,7 @@ export function NotifyComposer({
               <p className="a-label">{place === "top" ? "رسالة في أعلى الموقع" : "رسالة في أسفل الموقع"}</p>
               <div className={`nb-site${place === "bottom" ? " bottom" : ""}`}>
                 <div className="nb-site-bar" />
-                <div className="nb-site-note">
+                <div className={`nb-site-note${theme !== "plain" ? ` fest ${theme}` : ""}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/icon-192.png" alt="" />
                   <span>
@@ -670,6 +737,7 @@ export function NotifyComposer({
                         <span>يفتح: {page}</span>
                         {f.kind === "site" ? (
                           <>
+                            {f.m.theme !== "plain" && <span>{themeLabel(f.m.theme)}</span>}
                             <span>{viewsLabel(f.m.maxViews)} لكل زبون</span>
                             <span>{secsLabel(f.m.showSecs)}</span>
                             <span>{delayLabel(f.m.delaySecs)}</span>

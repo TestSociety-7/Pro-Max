@@ -454,6 +454,7 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
     maxViews: pick("maxViews", MAX_VIEWS, 1),
     delaySecs: pick("delaySecs", DELAY_SECS, 0),
     place: fd.get("place") === "bottom" ? ("bottom" as const) : ("top" as const),
+    theme: fd.get("theme") === "xmas" ? ("xmas" as const) : fd.get("theme") === "newyear" ? ("newyear" as const) : ("plain" as const),
   };
   const ttlHours = pick("ttlHours", TTL_HOURS, 24);
   const toAdmins = fd.get("admins") !== "0";
@@ -468,7 +469,7 @@ export async function broadcastToCustomers(fd: FormData): Promise<BroadcastResul
       await createSiteMessage({ title, body, url, ...look }, minutes, online);
       ok = true;
       parts.push(`الرسالة ظهرت الآن داخل الموقع (${online} ${online === 1 ? "زائر" : "زوار"} على الموقع)، وتظهر لكل من يدخل خلال ${minutesLabel(minutes)}.`);
-      await audit(await actorOf(me), "site.message", url, `${title} | ${body} | ${minutes} min | ${look.showSecs}s x${look.maxViews} +${look.delaySecs}s ${look.place} | online ${online}`);
+      await audit(await actorOf(me), "site.message", url, `${title} | ${body} | ${minutes} min | ${look.showSecs}s x${look.maxViews} +${look.delaySecs}s ${look.place} ${look.theme} | online ${online}`);
     } catch {
       parts.push("تعذّر نشر الرسالة داخل الموقع.");
     }

@@ -39,7 +39,7 @@ function reportInstalled() {
   } catch {}
 }
 
-type SiteNote = { id: string; title: string; body: string; url: string; showSecs?: number; maxViews?: number; delaySecs?: number; place?: string };
+type SiteNote = { id: string; title: string; body: string; url: string; showSecs?: number; maxViews?: number; delaySecs?: number; place?: string; theme?: string };
 
 // How many times this phone saw each message (person 2026-12-18: the developer picks "times per customer").
 // Each view is on a different visit; the in-memory set also stops repeats when the browser blocks storage.
@@ -189,7 +189,14 @@ export function Presence() {
     if (note.url !== "/" || location.pathname !== "/") location.href = note.url;
   };
   return (
-    <div className={`site-note${note.place === "bottom" ? " bottom" : ""}${leaving ? " out" : ""}`} role="status" aria-live="polite">
+    <div className={`site-note${note.place === "bottom" ? " bottom" : ""}${note.theme === "xmas" || note.theme === "newyear" ? ` fest ${note.theme}` : ""}${leaving ? " out" : ""}`} role="status" aria-live="polite">
+      {note.theme === "xmas" || note.theme === "newyear" ? (
+        <span className="sn-fx" aria-hidden>
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <i key={i} />
+          ))}
+        </span>
+      ) : null}
       <button type="button" className="site-note-main" onClick={open}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon-192.png" alt="" width={40} height={40} />

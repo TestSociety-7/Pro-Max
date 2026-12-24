@@ -406,6 +406,8 @@ async function migrate(s: Store) {
     ["max_views", "INTEGER NOT NULL DEFAULT 1"],
     ["delay_secs", "INTEGER NOT NULL DEFAULT 0"],
     ["place", "TEXT NOT NULL DEFAULT 'top'"],
+    // festive look of the banner (person 2026-12-24: Christmas / New Year)
+    ["theme", "TEXT NOT NULL DEFAULT 'plain'"],
   ]);
   await addColumns(s, "push_stats", [
     ["body", "TEXT NOT NULL DEFAULT ''"],

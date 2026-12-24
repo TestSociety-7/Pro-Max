@@ -2140,3 +2140,20 @@ img, video, svg, canvas { max-width: 100%; }
    (person 2026-12-22, «A problem repeatedly occurred»). Cards off the screen are not drawn, and nothing in
    the list keeps its own layer: no blur, no endless blinking, no entrance animation left behind. */
 .history.audit li { content-visibility: auto; contain-intrinsic-size: auto 90px; }
+
+/* holiday ideas and festive preview (person 2026-12-24) */
+.nb-cats { margin-bottom: 10px; }
+.nb-cats button { padding: 6px 12px; font-size: 0.8rem; }
+.nb-idea { position: relative; }
+.nb-idea-tag { position: absolute; top: 8px; inset-inline-end: 10px; padding: 2px 8px; border-radius: 99px; font-size: 0.66rem; font-weight: 700; background: rgba(255, 255, 255, 0.1); color: #fff; }
+.nb-idea.fest > span { padding-inline-end: 64px; }
+.nb-idea.xmas { border-color: rgba(255, 215, 140, 0.45); background: linear-gradient(135deg, rgba(142, 27, 31, 0.55), rgba(15, 61, 42, 0.55)); }
+.nb-idea.newyear { border-color: rgba(255, 210, 120, 0.45); background: linear-gradient(135deg, rgba(27, 31, 74, 0.75), rgba(59, 42, 12, 0.6)); }
+.nb-idea.fest .nb-idea-tag { background: linear-gradient(135deg, #ffe39a, #f5b83d); color: #3a1d00; }
+.nb-idea.fest small { color: #ffd98a; }
+.nb-idea.fest.on { border-color: #ffd36e; box-shadow: 0 0 0 1px #ffd36e inset; }
+.nb-site-note.fest { color: #fff7ec; }
+.nb-site-note.xmas { background: linear-gradient(135deg, #5c0d12, #8e1b1f 45%, #0f3d2a); border-color: rgba(255, 215, 140, 0.65); }
+.nb-site-note.newyear { background: linear-gradient(135deg, #0b0f24, #1b1f4a 55%, #3b2a0c); border-color: rgba(255, 210, 120, 0.7); }
+.nb-site-note.fest em { background: linear-gradient(135deg, #ffe39a, #f5b83d); color: #3a1d00; }
+.nb-idea.fest { color: #fff7ec; }
