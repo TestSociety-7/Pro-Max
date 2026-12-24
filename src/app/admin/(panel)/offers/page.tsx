@@ -1,12 +1,13 @@
 import { requirePerm } from "@/lib/auth";
-import { getBundle, getCustomProducts, getDiscounts, getOffers, getProduct, getRack, getSettings, getShelf } from "@/lib/db";
+import { getBundle, getCustomProducts, getDiscounts, getHolidays, getOffers, getProduct, getRack, getSettings, getShelf } from "@/lib/db";
 import { formatMoney, liveOffers, photoPic, productPic, RACK_PHOTOS, SALAD_PHOTOS, shelfSort, toCents } from "@/lib/content";
 import { OffersBoard } from "@/app/admin/OffersBoard";
+import { HolidayOffers } from "@/app/admin/HolidayOffers";
 import { QuickSale, type SaleRow } from "@/app/admin/QuickSale";
 
 export default async function OffersPage() {
   await requirePerm("products.manage");
-  const [offers, product, settings, bundle, rack, extras, shelf, sales] = await Promise.all([getOffers(), getProduct(), getSettings(), getBundle(), getRack(), getCustomProducts(), getShelf(), getDiscounts()]);
+  const [offers, product, settings, bundle, rack, extras, shelf, sales, holidays] = await Promise.all([getOffers(), getProduct(), getSettings(), getBundle(), getRack(), getCustomProducts(), getShelf(), getDiscounts(), getHolidays()]);
   const why = (price: number, enabled: boolean) => (!price ? "بدون سعر" : enabled ? "" : "مخفي من المتجر");
   const rows = shelfSort<SaleRow>(
     [
@@ -29,6 +30,7 @@ export default async function OffersPage() {
         شغّل أو أوقف أي عرض بلمسة واحدة، والتغيير يظهر في المتجر فوراً.
         {product.price > 0 && <> سعر القطعة الواحدة حالياً {formatMoney(toCents(product.price), settings.currencyCode)}.</>}
       </p>
+      <HolidayOffers rows={rows} initial={holidays} serverNow={Date.now()} />
       <QuickSale rows={rows} initial={sales} serverNow={Date.now()} />
       <OffersBoard initialOffers={offers} initialBundle={bundle} unitPrice={product.price} bundlePrice={product.price + rack.price} serverNow={Date.now()} />
     </>

@@ -6,8 +6,10 @@ import { revalidatePath } from "next/cache";
 import { actorOf, requirePerm } from "@/lib/auth";
 import { builtIn, getAdminTexts } from "@/lib/i18n/server";
 import { audit } from "@/lib/ops";
-import { deleteMedia, getCustomProducts, getDiscounts, getProduct, getRack, getShelf, saveCustomProducts, saveDiscounts, saveProduct, saveRack, saveShelf, writeContent } from "@/lib/db";
+import { deleteMedia, getCustomProducts, getDiscounts, getHolidays, getProduct, getRack, getShelf, saveCustomProducts, saveDiscounts, saveHolidays, saveProduct, saveRack, saveShelf, writeContent } from "@/lib/db";
 import { cleanShelf, oldPrice, salePrice, type Category, type Discounts, type ProductImage, type Promo } from "@/lib/content";
+import { HOLIDAY_NAME, isHoliday, type HolidayKind, type Holidays } from "@/lib/holiday";
+import { seasonEnd } from "@/lib/season";
 import { leftText } from "./fmt";
 
 export type ProductPatch = { shown?: boolean; available?: boolean; price?: number; cat?: string; banner?: boolean };
@@ -115,6 +117,32 @@ export async function stopDiscount(key: string): Promise<BoardResult & { sales?:
     return { ok: true, sales: next };
   } catch (err) {
     console.error("stopDiscount", err);
+    return FAIL;
+  }
+}
+
+/** «عروض الأعياد»: the holiday's prices, and whether customers get them. It ends by itself after the holiday. */
+export async function saveHoliday(kind: HolidayKind, prices: Record<string, number>, on: boolean): Promise<BoardResult & { holidays?: Holidays }> {
+  const me = await requirePerm("products.manage"); // the developer and the owner
+  try {
+    if (!isHoliday(kind) || !prices || typeof prices !== "object") return FAIL;
+    const [salad, rack, extras, saved] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getHolidays()]);
+    const clean: Record<string, number> = {};
+    for (const p of [{ key: "salad", name: salad.name, price: salad.price }, { key: "rack", name: rack.name, price: rack.price }, ...extras.map((x) => ({ key: x.id, name: x.name, price: x.price }))]) {
+      if (!Object.hasOwn(prices, p.key)) continue;
+      const n = Math.round(Number(prices[p.key]) * 100) / 100;
+      if (!(n > 0 && n < p.price)) return { ok: false, message: `سعر العيد لـ«${p.name}» يجب أن يكون أقل من ${p.price} ₪.` };
+      clean[p.key] = n;
+    }
+    const count = Object.keys(clean).length;
+    if (on && !count) return { ok: false, message: "اختر منتجاً واحداً على الأقل." };
+    const next: Holidays = { ...saved, [kind]: { until: on ? seasonEnd(kind) : 0, prices: clean } };
+    await saveHolidays(next);
+    await audit(await actorOf(me), "holiday.save", HOLIDAY_NAME[kind], `${on ? "مفعّل" : "متوقف"} · ${count} منتجات`);
+    revalidatePath("/", "layout");
+    return { ok: true, holidays: next };
+  } catch (err) {
+    console.error("saveHoliday", err);
     return FAIL;
   }
 }

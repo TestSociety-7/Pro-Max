@@ -634,3 +634,21 @@ body:has(.sn-lights) .announce ~ main .bn { --bn-top: 32px; }
 @media (max-width: 1039.9px) {
   .topbar-app .topbar-phone { display: none; }
 }
+
+/* the managers' own look at holiday prices before they are switched on (?offers=) */
+.hp-note { position: fixed; z-index: 60; inset-inline: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto !important; padding: 10px 16px; border-radius: 14px; background: #1c1410; color: #fff4ea; box-shadow: 0 0 0 1px #f26722, 0 10px 30px rgb(0 0 0 / 0.35); font-size: 0.86rem; font-weight: 700; line-height: 1.7; text-align: center; pointer-events: none; }
+
+/* an offer with a holiday picture: a wide card of its own above the row */
+.tk-scene { overflow: hidden; margin-bottom: 14px; border-radius: var(--radius); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.tk-view { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.tk-view img { display: block; width: 100%; height: auto; }
+.tk-scene .tk-body { gap: 6px; padding: 16px 18px 20px; }
+.tk-scene h3 { font-size: 1.15rem; }
+.tk-scene .tk-body p small { color: var(--muted); font-size: 0.84rem; font-weight: 600; }
+.tk-scene .tk-go { width: 100%; min-height: 50px; margin-top: 8px; font-size: 1rem; }
+@media (min-width: 760px) {
+  .tk-scene { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; }
+  .tk-scene .tk-body { padding: 24px 30px; }
+  .tk-scene .tk-go { width: auto; padding-inline: 34px; }
+}
+.item-options .item-option img.bundle-scene { grid-row: 1 / 3; width: 104px; max-width: none; height: auto; border-radius: 12px; }

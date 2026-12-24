@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { greetName, requirePerm } from "@/lib/auth";
 import { bundleLive, liveDiscount, liveOffers, offerEndMs } from "@/lib/content";
-import { getBundle, getCustomProducts, getDiscounts, getOffers, getProduct, getRack, orderStats } from "@/lib/db";
+import { HOLIDAY_NAME, holidayNow } from "@/lib/holiday";
+import { getBundle, getCustomProducts, getDiscounts, getHolidays, getOffers, getProduct, getRack, orderStats } from "@/lib/db";
 import { findDuplicateGroups } from "@/lib/duplicates";
 import { callQueue } from "@/lib/queue";
 import { stockOverview } from "@/lib/stock";
@@ -24,7 +25,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const me = await requirePerm("orders.view");
   if (me.role !== "owner" && me.role !== "developer") redirect("/admin");
   const now = Date.now();
-  const [sp, stats, queue, salad, rack, extras, offers, bundle, sales, stock, dup] = await Promise.all([
+  const [sp, stats, queue, salad, rack, extras, offers, bundle, sales, holidays, stock, dup] = await Promise.all([
     searchParams,
     orderStats(new Date(now - 2 * DAY).toISOString()),
     callQueue(me, now),
@@ -34,6 +35,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     getOffers(),
     getBundle(),
     getDiscounts(),
+    getHolidays(),
     stockOverview([]).catch(() => []),
     findDuplicateGroups()
       .then((g) => g.reduce((n, x) => n + x.extra.length, 0))
@@ -44,10 +46,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const products = [{ key: "salad", ...salad }, { key: "rack", ...rack }, ...extras.map((x) => ({ ...x, key: x.id }))].filter((p) => p.enabled);
   const out = products.filter((p) => p.availability === "sold_out");
   const low = stock.filter((s) => s.qty <= LOW && !out.some((p) => s.key === p.key || s.key === `x:${p.key}` || s.key.startsWith(`${p.key}:`)));
+  const holiday = holidayNow(holidays, now);
   // offers and discounts that end within two days
   const ending = [
     ...liveOffers(offers, now).map((o) => ({ name: o.title, end: offerEndMs(o) })),
     ...(bundleLive(bundle, now) ? [{ name: bundle.title, end: offerEndMs(bundle) }] : []),
+    ...(holiday ? [{ name: HOLIDAY_NAME[holiday], end: holidays[holiday].until }] : []),
     ...products.flatMap((p) => {
       const d = liveDiscount(sales[p.key], p.price, now);
       return d ? [{ name: `تخفيض ${p.name}`, end: d.endsAt }] : [];

@@ -108,3 +108,51 @@
 
 .bd-sale { color: var(--ok-ink); font-size: 0.82rem; font-weight: 700; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .cq-card, .cq-note, .cq-later, .qs-form { animation: none; } }
+
+/* «عروض الأعياد» (person 2026-12-24) */
+.hol { margin-bottom: 20px; }
+.admin .hol h2 { margin: 0; font-size: 1.15rem; }
+.hol-lead { margin: 4px 0 14px; color: var(--muted); font-size: 0.88rem; line-height: 1.8; }
+.hol-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 14px; }
+.admin .hol-card { display: grid; gap: 14px; margin: 0; padding: 0 0 16px; overflow: hidden; }
+.hol-card.is-on { box-shadow: 0 0 0 2px var(--accent); }
+.hol-card > :not(header) { margin-inline: 16px; }
+.hol-card header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 14px; }
+.hol-card header > img { grid-column: 1 / -1; width: 100%; height: auto; aspect-ratio: 16 / 7; object-fit: cover; object-position: 50% 78%; }
+.hol-card header > div { padding-inline-start: 16px; }
+.hol-card header .switch { min-width: 60px; min-height: 48px; margin-inline-end: 8px; justify-content: center; }
+.admin .hol-card h3 { margin: 0; font-size: 1.12rem; line-height: 1.6; }
+.hol-card header p { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; color: var(--muted); font-size: 0.86rem; }
+.hol-card.is-on header p b { color: var(--accent-2); }
+.admin .ob-media.is-scene { height: auto; border: 0; background: none; perspective: none; }
+.admin .ob-media.is-scene img { width: 100%; max-width: none; height: auto; transform: none; filter: none; }
+.admin .ob-card:is(.st-off, .st-draft, .st-expired):not(.is-open) .ob-media.is-scene img { filter: grayscale(0.5) brightness(0.8); }
+.hol-sum, .hol-rows { display: grid; margin-block: 0; padding: 0; list-style: none; }
+.hol-sum li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 0; font-size: 0.92rem; line-height: 1.5; }
+.hol-sum li + li { border-top: 1px solid var(--line); }
+.hol-sum li > span:last-child { white-space: nowrap; }
+.hol-sum .is-none { display: block; color: var(--muted); }
+.hol :is(.hol-sum, .hol-rows) img { border-radius: 12px; object-fit: cover; background: #2a1f19; }
+.hol s { unicode-bidi: isolate; color: var(--muted); text-decoration-color: var(--accent-2); text-decoration-thickness: 2px; }
+.hol strong { color: var(--accent-2); }
+.hol-edit { display: grid; gap: 14px; }
+.hol-edit fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.hol-edit legend { margin-bottom: 9px; padding: 0; font-size: 0.92rem; font-weight: 700; }
+.hol-rows { gap: 8px; }
+.hol-rows li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid transparent; border-radius: 16px; background: var(--surface-2); }
+.hol-rows li.on { border-color: var(--accent); }
+.hol-rows li.is-no { opacity: 0.5; }
+.hol-pick { position: relative; flex: 1; min-width: 0; display: grid; grid-template-columns: 24px 48px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.hol-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.hol-pick i { width: 24px; height: 24px; border: 2px solid var(--line-2); border-radius: 8px; }
+.hol-pick input:checked + i { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a0d05' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.hol-pick:has(:focus-visible) { outline: 2px solid var(--accent-2); outline-offset: 2px; border-radius: 12px; }
+.hol-pick b { display: block; font-size: 0.92rem; line-height: 1.5; }
+.hol-pick small { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.6; }
+.hol-pick .is-bad { color: var(--err-ink); }
+.hol-price { flex: none; display: flex; align-items: center; gap: 5px; font-weight: 700; }
+.admin .hol-price { width: auto; }
+.admin .hol .hol-price input:not([type="checkbox"]) { flex: none; width: 72px; min-width: 0; min-height: 46px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; text-align: center; }
+.admin .hol .hol-price input[aria-invalid]:not([type="checkbox"]) { border-color: var(--err); }
+.hol-acts { display: flex; gap: 10px; }
+.hol-acts .a-btn { flex: 1; justify-content: center; min-height: 48px; }

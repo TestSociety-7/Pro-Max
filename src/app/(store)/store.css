@@ -952,8 +952,6 @@ h2 {
 
 /* ---- countdown ---- */
 
-/* ---- Black Friday theme: same black / beige / orange, louder ---- */
-
 /* never scroll sideways (phones and the installed app) */
 html, body.store { overflow-x: clip; max-width: 100%; }
 
@@ -1923,7 +1921,7 @@ html[data-sheet] .order-form > fieldset.field > legend { font-size: 0.9rem; marg
 /* «ماكس» in the logo colour (header + splash) */
 .wordmark-ar .wm-max, .sp-name .wm-max { background: linear-gradient(180deg, #ff9550 10%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
 
-/* Black Friday bundle in «اختر المنتج»: rack + salad maker photos together */
+/* the bundle in «اختر المنتج»: rack + salad maker photos together */
 .item-bundle { padding-top: 22px; }
 .item-option .bundle-pics {
   display: flex; align-items: flex-end; justify-content: center; gap: 10px; width: 100%; padding: 10px 12px 6px;

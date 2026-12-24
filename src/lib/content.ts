@@ -283,6 +283,20 @@ export function orderingOpen(p: ProductContent, s: StoreSettings): boolean {
 
 /* ---------------------------- offers / bundles ---------------------------- */
 
+/** «كريسماس» puts the products in the holiday picture (person 2026-12-24, in place of Black Friday). */
+export type OfferTheme = "standard" | "christmas";
+/** The holiday picture of an offer: the rack with the salad maker, two salad makers, or one. */
+export const offerScene = (kind: "bundle" | "offer", quantity = 1) => ({ src: `/season/offer-${kind === "bundle" ? "bundle" : quantity > 1 ? "duo" : "one"}.webp`, w: 1280, h: 793 });
+
+const CHRISTMAS_END = "2026-12-26";
+/** A Black Friday offer saved before becomes the Christmas one: same price and products, its own words and end. One that had already ended waits, switched off. */
+function toChristmas<T extends { title: string; badge: string; active: boolean; endsAt: string; endsTime: string }>(o: T): T & { theme: OfferTheme } {
+  const words = (s: string) => s.replace(/الجمعة السوداء|black\s*friday/gi, "الكريسماس");
+  const badge = words(o.badge);
+  const over = offerEndMs(o) <= Date.now();
+  return { ...o, title: words(o.title), badge: badge === "الكريسماس" ? "عرض الكريسماس" : badge, active: o.active && !over, ...(over || !o.endsAt ? { endsAt: CHRISTMAS_END, endsTime: "" } : {}), theme: "christmas" };
+}
+
 export type Offer = {
   id: string;
   title: string; // e.g. "عرض القطعتين"
@@ -291,7 +305,7 @@ export type Offer = {
   includesDelivery: boolean; // true = no delivery fee on top
   badge: string; // short ribbon text, e.g. "الأكثر طلباً"
   active: boolean;
-  theme: "standard" | "blackfriday";
+  theme: OfferTheme;
   endsAt: string; // "" or YYYY-MM-DD: shows a countdown and hides the offer after that day
   endsTime: string; // "" (the whole last day) or HH:MM, shop time
   was: number; // old price shown struck through, typed by the admin; 0 = hidden
@@ -302,15 +316,15 @@ export const MAX_OFFERS = 6;
 export const DEFAULT_OFFERS: Offer[] = [
   { id: "duo", title: "عرض القطعتين", quantity: 2, price: 270, includesDelivery: true, badge: "عرض خاص", active: true, theme: "standard", endsAt: "", endsTime: "", was: 0 },
   {
-    id: "black-friday",
-    title: "عرض الجمعة السوداء",
+    id: "christmas",
+    title: "عرض الكريسماس",
     quantity: 2,
     price: 250,
     includesDelivery: true,
-    badge: "Black Friday",
+    badge: "عرض خاص",
     active: false,
-    theme: "blackfriday",
-    endsAt: "2026-11-30",
+    theme: "christmas",
+    endsAt: CHRISTMAS_END,
     endsTime: "",
     was: 0,
   },
@@ -335,7 +349,7 @@ export function cleanOffers(raw: unknown): Offer[] {
     seen.add(id);
     const quantity = Math.round(Number(o.quantity));
     const price = Math.round(Number(o.price) * 100) / 100;
-    out.push({
+    const offer: Offer = {
       id,
       title: String(o.title ?? "").trim().slice(0, 60),
       quantity: Number.isFinite(quantity) ? Math.min(Math.max(quantity, 1), 10) : 1,
@@ -343,10 +357,11 @@ export function cleanOffers(raw: unknown): Offer[] {
       includesDelivery: o.includesDelivery === true,
       badge: String(o.badge ?? "").trim().slice(0, 30),
       active: o.active === true,
-      theme: o.theme === "blackfriday" ? "blackfriday" : "standard",
+      theme: o.theme === "christmas" ? "christmas" : "standard",
       ...cleanEnd(o.endsAt, o.endsTime),
       was: oldPrice(o.was, price),
-    });
+    };
+    out.push(o.theme === "blackfriday" ? toChristmas(offer) : offer);
   }
   return out;
 }
@@ -469,8 +484,9 @@ export function rackOrderable(r: RackContent, s: StoreSettings): boolean {
 
 /* ------------------------ bundle: rack + salad maker -------------------- */
 
-/** One price for the drying rack and the salad maker together (Black Friday, 2026-11-27). */
+/** One price for the drying rack and the salad maker together (2026-11-27; Christmas since 2026-12-24). */
 export type BundleContent = {
+  theme: OfferTheme;
   active: boolean;
   title: string;
   price: number; // major units, both devices together
@@ -482,15 +498,23 @@ export type BundleContent = {
 };
 
 export const DEFAULT_BUNDLE: BundleContent = {
+  theme: "christmas",
   active: true,
-  title: "عرض الجمعة السوداء: المنشر + ماكنة السلطة",
+  title: "عرض الكريسماس: المنشر + ماكنة السلطة",
   price: 600,
   includesDelivery: true,
-  badge: "Black Friday",
-  endsAt: "",
+  badge: "عرض الكريسماس",
+  endsAt: CHRISTMAS_END,
   endsTime: "",
   was: 0,
 };
+
+export function cleanBundle(raw: unknown): BundleContent {
+  // saved before offers had a holiday look: the Black Friday one becomes the Christmas one
+  const old = !!raw && typeof raw === "object" && !("theme" in raw);
+  const b = withDefaults(old ? { ...DEFAULT_BUNDLE, theme: "standard" as const, endsAt: "", title: "عرض الجمعة السوداء: المنشر + ماكنة السلطة", badge: "Black Friday" } : DEFAULT_BUNDLE, raw);
+  return old && /الجمعة السوداء|black\s*friday/i.test(`${b.title} ${b.badge}`) ? toChristmas(b) : b;
+}
 
 export function bundleLive(b: BundleContent, now = Date.now()): boolean {
   return b.active && b.price > 0 && !!b.title.trim() && now < offerEndMs(b);
