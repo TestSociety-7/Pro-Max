@@ -541,7 +541,6 @@ export async function updateBundle(_prev: FormState, fd: FormData): Promise<Form
   const me = await requirePerm("products.manage");
   const errors: Record<string, string> = {};
   const next: BundleContent = {
-    theme: fd.get("theme") === "christmas" ? "christmas" : "standard",
     active: fd.get("active") === "on",
     title: s(fd, "title", 80),
     price: num(fd, "price", errors),

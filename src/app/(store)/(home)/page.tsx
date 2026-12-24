@@ -2,7 +2,7 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { randomUUID } from "node:crypto";
 import { noEmojiDeep } from "@/lib/noemoji";
 import { getBundle, getCustomProducts, getOffers, getProduct, getRack, getSeason, getSettings, getShelf, getStoreProducts } from "@/lib/db";
-import { BANNER_PHRASE, COOKER_ID, MINCER_ID, HOB_ID, FRYER_ID, JUICER_ID, VACUUM_ID, RACK_PHOTOS, SALAD_PHOTOS, customExtraUnitCents, customOrderable, isNewProduct, mediaUrl, photoPic, productPic, bannerPlace, shelfCat, shelfSort, type CustomProduct, type ProductImage, type Shelf, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, DEFAULT_SHELF, offerScene, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney as money, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
+import { BANNER_PHRASE, COOKER_ID, MINCER_ID, HOB_ID, FRYER_ID, JUICER_ID, VACUUM_ID, RACK_PHOTOS, SALAD_PHOTOS, customExtraUnitCents, customOrderable, isNewProduct, mediaUrl, photoPic, productPic, bannerPlace, shelfCat, shelfSort, type CustomProduct, type ProductImage, type Shelf, bundleLive, DEFAULT_BUNDLE, DEFAULT_PRODUCT, DEFAULT_RACK, DEFAULT_SETTINGS, DEFAULT_SHELF, rackExtraUnitCents, rackOrderable, DELIVERY_ZONES, formatMoney as money, liveOffers, offerEndMs, type Offer, orderingOpen, toCents, zoneFee, storefrontCheckoutSettings, oldPrice, percentOff } from "@/lib/content";
 import { vapidPublicKey } from "@/lib/push";
 import { bestSellerKey, emptyKeys } from "@/lib/stock";
 import { MyOrdersLink, WelcomeBack } from "../CustomerApp";
@@ -23,8 +23,6 @@ import { getI18n } from "@/lib/i18n/server";
 import { langHref } from "@/lib/i18n/core";
 import { hasPolicies } from "../policies/parts";
 import { DEFAULT_SEASON, seasonEnd, seasonNow } from "@/lib/season";
-import { holidayYear, isHoliday, type HolidayKind } from "@/lib/holiday";
-import { can, currentStaff } from "@/lib/auth";
 import { SITE_URL } from "@/lib/site";
 import { ProductPages } from "../shop";
 import { CallIcon, CashIcon, PhoneIcon } from "../icons";
@@ -119,7 +117,7 @@ function factsOf(lines: string[]) {
 }
 
 export default async function Home({ searchParams }: { searchParams: Query }) {
-  const [{ p: requestedProduct, cat: requestedCat, season: requestedSeason, offers: requestedOffers }, vapidKey, { t, td, lang, locale }] = await Promise.all([searchParams, vapidPublicKey().catch(() => ""), getI18n()]);
+  const [{ p: requestedProduct, cat: requestedCat, season: requestedSeason }, vapidKey, { t, td, lang, locale }] = await Promise.all([searchParams, vapidPublicKey().catch(() => ""), getI18n()]);
   const formatMoney = (cents: number, currency: string) => money(cents, currency, locale);
   let product = { ...DEFAULT_PRODUCT, saleEnds: 0 };
   let settings = DEFAULT_SETTINGS;
@@ -128,14 +126,9 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   let bundle = DEFAULT_BUNDLE;
   let extras: (CustomProduct & { saleEnds: number })[] = [];
   let shelf: Shelf = DEFAULT_SHELF;
-  let holiday: HolidayKind | null = null;
-  let onHoliday = new Set<string>();
   let dbError = false;
-  // ?offers=christmas|newyear: the developer and the owner see a holiday's prices before switching it on
-  const manager = isHoliday(requestedOffers) ? await currentStaff().catch(() => null) : null;
-  const previewed = isHoliday(requestedOffers) && manager && can(manager, "products.manage") ? requestedOffers : null;
   try {
-    [{ product, rack, extras, holiday, onHoliday }, settings, offers, bundle, shelf] = await Promise.all([getStoreProducts(0, previewed), getSettings().then(storefrontCheckoutSettings), getOffers(), getBundle(), getShelf().catch(() => DEFAULT_SHELF)]);
+    [{ product, rack, extras }, settings, offers, bundle, shelf] = await Promise.all([getStoreProducts(), getSettings().then(storefrontCheckoutSettings), getOffers(), getBundle(), getShelf().catch(() => DEFAULT_SHELF)]);
     // product texts without emojis; features get line icons instead (person 2026-12-09)
     [product, offers, rack, bundle, extras] = [noEmojiDeep(product), noEmojiDeep(offers), noEmojiDeep(rack), noEmojiDeep(bundle), noEmojiDeep(extras)];
   } catch (err) {
@@ -234,10 +227,6 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   const accent = /^#[0-9a-fA-F]{6}$/.test(settings.accentColor) ? settings.accentColor : DEFAULT_SETTINGS.accentColor;
 
   const now = Date.now();
-  // «عروض الأعياد»: the products on a holiday price carry its name (the salad maker's own offer wins over it)
-  const holidayTag = holiday === "christmas" ? t("عرض الكريسماس") : holiday ? t("عرض سنة جديدة {0}", holidayYear(holiday, now)) : "";
-  const holidayTitle = holiday === "christmas" ? t("عروض الكريسماس") : holiday ? t("عروض سنة جديدة {0}", holidayYear(holiday, now)) : "";
-  const isHolidayPrice = (key: string) => onHoliday.has(key) && !(key === "salad" && heroOffer);
   const card = (key: string, x: { name: string; line: string }, pic: ReturnType<typeof photoPic>) => ({
     key,
     ...x,
@@ -251,16 +240,15 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
     bannerPic: shelf.banner.img[key] ? photoPic(shelf.banner.img[key]) : null,
     phrase: shelf.phrase[key] || BANNER_PHRASE[key] || x.name,
     hot: key === hot,
-    holiday: isHolidayPrice(key),
   });
   // the home page: every product as a card, in the admin's own order (person 2026-12-22)
   const arItems: Omit<CatalogItem, "find">[] = shelfSort<Omit<CatalogItem, "find">>(
     [
       ...(dbError || !showSalad
         ? []
-        : [{ ...card("salad", { name: product.name, line: product.subheadline }, SALAD_PIC), price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, badge: isHolidayPrice("salad") ? holidayTag : LIMITED_OFFER, free: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off, save: saladOff.save, endsAt: saladEnds }]),
-      ...(showRack ? [{ ...card("rack", { name: rack.name, line: rack.intro }, RACK_PIC), price: rackPrice, amount: rack.price, badge: isHolidayPrice("rack") ? holidayTag : rack.badge, free: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off, save: rackOff.save, endsAt: rack.saleEnds }] : []),
-      ...extraViews.map((v) => ({ ...card(v.x.id, { name: v.x.name, line: v.x.intro }, v.pic), price: v.price, amount: v.x.price, badge: isHolidayPrice(v.x.id) ? holidayTag : v.x.badge, free: v.x.includesDelivery, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off, save: v.save, endsAt: v.x.saleEnds, isNew: isNewProduct(v.x, now) })),
+        : [{ ...card("salad", { name: product.name, line: product.subheadline }, SALAD_PIC), price, amount: heroOffer ? heroOffer.priceCents / 100 : priceSet ? shownPrice : 0, badge: LIMITED_OFFER, free: true, open: saladOpen, soldOut: product.availability === "sold_out", color: product.colors.find((c) => c.available)?.key ?? "", max: product.maxPerOrder, direct: !!heroOffer, was: saladOff.was, off: saladOff.off, save: saladOff.save, endsAt: saladEnds }]),
+      ...(showRack ? [{ ...card("rack", { name: rack.name, line: rack.intro }, RACK_PIC), price: rackPrice, amount: rack.price, badge: rack.badge, free: true, open: rackOpen, soldOut: rack.availability === "sold_out", color: "", max: rack.maxPerOrder, was: rackOff.was, off: rackOff.off, save: rackOff.save, endsAt: rack.saleEnds }] : []),
+      ...extraViews.map((v) => ({ ...card(v.x.id, { name: v.x.name, line: v.x.intro }, v.pic), price: v.price, amount: v.x.price, badge: v.x.badge, free: v.x.includesDelivery, open: v.open, soldOut: v.x.availability === "sold_out", color: "", max: v.x.maxPerOrder, was: v.was, off: v.off, save: v.save, endsAt: v.x.saleEnds, isNew: isNewProduct(v.x, now) })),
     ],
     shelf,
   );
@@ -273,7 +261,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
       [
         ...(showSalad
           ? [{
-              key: "salad", name: product.name, tab: t("قطاعة السلطات"), intro: product.keyBenefit || product.subheadline, price, was: saladOff.was, save: saladOff.save, endsAt: saladEnds, badge: isHolidayPrice("salad") ? holidayTag : LIMITED_OFFER, hot: hot === "salad", isNew: false, soldOut: product.availability === "sold_out", open: saladOpen && !heroOffer, max: product.maxPerOrder,
+              key: "salad", name: product.name, tab: t("قطاعة السلطات"), intro: product.keyBenefit || product.subheadline, price, was: saladOff.was, save: saladOff.save, endsAt: saladEnds, badge: LIMITED_OFFER, hot: hot === "salad", isNew: false, soldOut: product.availability === "sold_out", open: saladOpen && !heroOffer, max: product.maxPerOrder,
               pic: SALAD_PIC, photos: photosOf(saladPhotos), videos: VIDEOS.salad, features: feats(product.benefits), facts: factsOf([...product.benefits, product.headline]), warranty: product.warranty,
               colors: product.colors.map((c) => ({ key: c.key, label: c.label, available: c.available, ...colorPic(c.key) })),
               offers: offerViews, bundle: bundleView, faqs: product.faqs,
@@ -281,13 +269,13 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
           : []),
         ...(showRack
           ? [{
-              key: "rack", name: rack.name, tab: t("منشر الغسيل"), intro: rack.intro, price: rackPrice, was: rackOff.was, save: rackOff.save, endsAt: rack.saleEnds, badge: isHolidayPrice("rack") ? holidayTag : rack.badge || LIMITED_OFFER, hot: hot === "rack", isNew: false, soldOut: rack.availability === "sold_out", open: rackOpen, max: rack.maxPerOrder,
+              key: "rack", name: rack.name, tab: t("منشر الغسيل"), intro: rack.intro, price: rackPrice, was: rackOff.was, save: rackOff.save, endsAt: rack.saleEnds, badge: rack.badge || LIMITED_OFFER, hot: hot === "rack", isNew: false, soldOut: rack.availability === "sold_out", open: rackOpen, max: rack.maxPerOrder,
               pic: RACK_PIC, photos: photosOf(rackPhotos), videos: VIDEOS.rack, features: feats(rack.features), facts: factsOf([...rack.features, rack.intro]), warranty: rack.warranty,
               colors: [], offers: [], bundle: bundleView, faqs: [],
             }]
           : []),
         ...extraViews.map((v) => ({
-          key: v.x.id, name: v.x.name, tab: TAB_LABEL[v.x.id] ?? v.x.name, intro: v.x.intro, price: v.price, was: v.was, save: v.save, endsAt: v.x.saleEnds, badge: isHolidayPrice(v.x.id) ? holidayTag : v.x.badge || LIMITED_OFFER, hot: hot === v.x.id, isNew: isNewProduct(v.x, now), soldOut: v.x.availability === "sold_out", open: v.open, max: v.x.maxPerOrder,
+          key: v.x.id, name: v.x.name, tab: TAB_LABEL[v.x.id] ?? v.x.name, intro: v.x.intro, price: v.price, was: v.was, save: v.save, endsAt: v.x.saleEnds, badge: v.x.badge || LIMITED_OFFER, hot: hot === v.x.id, isNew: isNewProduct(v.x, now), soldOut: v.x.availability === "sold_out", open: v.open, max: v.x.maxPerOrder,
           pic: v.pic, photos: photosOf(v.x.images), videos: VIDEOS[v.x.id] ?? [], features: feats(v.x.features), facts: factsOf([...v.x.features, v.x.intro, v.x.name]), warranty: v.x.warranty ?? "",
           colors: [], offers: [], bundle: null, faqs: [],
         })),
@@ -303,9 +291,9 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   };
   const deals: DealView[] = td([
     ...(bundleView
-      ? [{ key: "bundle", kind: "bundle" as const, title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), ...offerOff(bundleView), badge: bundleView.badge, scene: bundle.theme === "christmas" ? offerScene("bundle") : null, imgs: [RACK_PIC, SALAD_PIC].map(({ src, w, h }) => ({ src, w, h })), endsAt: bundleView.endsAt }]
+      ? [{ key: "bundle", kind: "bundle" as const, title: bundleView.title, price: formatMoney(bundleView.priceCents, settings.currencyCode), ...offerOff(bundleView), badge: bundleView.badge, imgs: [RACK_PIC, SALAD_PIC].map(({ src, w, h }) => ({ src, w, h })), endsAt: bundleView.endsAt }]
       : []),
-    ...offerViews.map((o) => ({ key: o.id, kind: "offer" as const, title: o.title, price: formatMoney(o.priceCents, settings.currencyCode), ...offerOff(o), badge: o.badge, scene: o.theme === "christmas" ? offerScene("offer", o.quantity) : null, imgs: saladPics.slice(0, Math.min(Math.max(o.quantity, 1), 2)), endsAt: o.endsAt })),
+    ...offerViews.map((o) => ({ key: o.id, kind: "offer" as const, title: o.title, price: formatMoney(o.priceCents, settings.currencyCode), ...offerOff(o), badge: o.badge, imgs: saladPics.slice(0, Math.min(Math.max(o.quantity, 1), 2)), endsAt: o.endsAt })),
   ]);
   const cats = td(shelf.cats);
   const openCat = typeof requestedCat === "string" && catalogItems.some((i) => i.cat === requestedCat) ? requestedCat : "";
@@ -405,12 +393,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
       <CartLayer info={cartInfo} />
 
       <main id="top">
-        {previewed && (
-          <p className="hp-note" role="status">
-            {t("معاينة لك فقط: الزبائن لا يرون هذه الأسعار، والطلب يُحسب بالسعر الحالي.")}
-          </p>
-        )}
-        <ProductPages initial={initialView} products={productViews} currency={settings.currencyCode} anyOpen={open} home={catalogItems.length ? <Catalog items={catalogItems} deals={deals} cats={cats} promo={promo} season={season} holiday={holidayTitle} cat={openCat} /> : undefined} />
+        <ProductPages initial={initialView} products={productViews} currency={settings.currencyCode} anyOpen={open} home={catalogItems.length ? <Catalog items={catalogItems} deals={deals} cats={cats} promo={promo} season={season} cat={openCat} /> : undefined} />
 
         {/* Order */}
         <div className="order-bg" data-close-sheet aria-hidden />
@@ -454,7 +437,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
                 whatsappCheckout={settings.whatsappCheckout && whatsapp.length >= 8}
                 vapidKey={vapidKey}
                 cart={cartInfo}
-                bundle={bundleView ? { title: t(bundleView.title), badge: t(bundleView.badge), scene: bundle.theme === "christmas" ? offerScene("bundle").src : null, priceCents: bundleView.priceCents, wasCents: bundleView.wasCents, includesDelivery: bundleView.includesDelivery } : null}
+                bundle={bundleView ? { title: t(bundleView.title), priceCents: bundleView.priceCents, wasCents: bundleView.wasCents, includesDelivery: bundleView.includesDelivery } : null}
                 extras={extraViews.map((v) => ({
                   id: v.x.id,
                   name: t(v.x.name),

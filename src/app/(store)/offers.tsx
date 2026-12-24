@@ -1,6 +1,5 @@
 "use client";
 
-import type { OfferTheme } from "@/lib/content";
 import { locale } from "./lang";
 
 export type OfferView = {
@@ -10,7 +9,7 @@ export type OfferView = {
   priceCents: number;
   includesDelivery: boolean;
   badge: string;
-  theme: OfferTheme;
+  theme: "standard" | "blackfriday";
   /** epoch ms when the offer ends, 0 = no end */
   endsAt: number;
   /** old price typed by the admin, struck through; 0 = not shown */

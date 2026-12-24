@@ -1,5 +1,4 @@
 import { cleanSeason, type SeasonSetting } from "./season";
-import { cleanHolidays, holidayNow, previewHoliday, runningDiscounts, type HolidayKind, type Holidays } from "./holiday";
 import "server-only";
 import { cleanPhone } from "./validation";
 import { randomBytes } from "node:crypto";
@@ -15,10 +14,10 @@ import {
   type Offer,
   DEFAULT_RACK,
   type RackContent,
-  cleanBundle,
+  DEFAULT_BUNDLE,
   type BundleContent,
   cleanCustomProducts,
-  cleanDiscounts, discounted, liveDiscount, type Discounts, withBuiltins, cleanImages, cleanShelf, type Shelf,
+  cleanDiscounts, discounted, type Discounts, withBuiltins, cleanImages, cleanShelf, type Shelf,
   type CustomProduct,
   MEDIA_ID,
   type WaMark,
@@ -549,14 +548,6 @@ export async function saveSeason(s: SeasonSetting) {
   await writeContent("season", cleanSeason(s));
 }
 
-/** «عروض الأعياد» (Admin → العروض): Christmas and New Year prices. */
-export async function getHolidays(): Promise<Holidays> {
-  return cleanHolidays(await readContent("holidays"));
-}
-export async function saveHolidays(h: Holidays) {
-  await writeContent("holidays", cleanHolidays(h));
-}
-
 /** Discounts that run for a while (Admin → العروض → «تخفيض سريع»). */
 export async function getDiscounts(): Promise<Discounts> {
   return cleanDiscounts(await readContent("discounts"));
@@ -567,35 +558,16 @@ export async function saveDiscounts(d: Discounts) {
 
 /**
  * Every product at the price customers pay now. `graceMs` keeps a discount that has just ended,
- * so an order sent in the last minutes costs what the customer saw. `preview` shows a holiday's
- * prices as if it were on (the managers' own look before switching it on).
+ * so an order sent in the last minutes costs what the customer saw.
  */
-export async function getStoreProducts(graceMs = 0, preview: HolidayKind | null = null) {
-  const [product, rack, extras, sale, saved] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getDiscounts(), getHolidays()]);
-  const now = Date.now();
-  const at = now - graceMs;
-  const list = [{ key: "salad", price: product.price }, { key: "rack", price: rack.price }, ...extras.map((x) => ({ key: x.id, price: x.price }))];
-  const holidays = preview ? previewHoliday(saved, preview, list, now) : saved;
-  const [then, today] = [runningDiscounts(sale, holidays, at), runningDiscounts(sale, holidays, now)];
-  // while one holiday hands over to the next, the customer pays the cheaper of the two
-  const best = Object.fromEntries(
-    list.map(({ key, price }) => {
-      const [a, b] = [liveDiscount(then[key], price, at) && then[key], liveDiscount(today[key], price, now) && today[key]];
-      return [key, a && b ? (b.price < a.price ? b : a) : (a ?? b ?? undefined)];
-    }),
-  );
-  return {
-    product: discounted(product, best.salad, at),
-    rack: discounted(rack, best.rack, at),
-    extras: extras.map((x) => discounted(x, best[x.id], at)),
-    /** the holiday running now, and the products whose price is the holiday's */
-    holiday: holidayNow(holidays, now),
-    onHoliday: new Set(list.filter(({ key }) => best[key]?.holiday).map(({ key }) => key)),
-  };
+export async function getStoreProducts(graceMs = 0) {
+  const [product, rack, extras, sale] = await Promise.all([getProduct(), getRack(), getCustomProducts(), getDiscounts()]);
+  const at = Date.now() - graceMs;
+  return { product: discounted(product, sale.salad, at), rack: discounted(rack, sale.rack, at), extras: extras.map((x) => discounted(x, sale[x.id], at)) };
 }
 
 export async function getBundle(): Promise<BundleContent> {
-  return cleanBundle(await readContent("bundle"));
+  return withDefaults(DEFAULT_BUNDLE, await readContent("bundle"));
 }
 export async function saveBundle(b: BundleContent) {
   await writeContent("bundle", b);

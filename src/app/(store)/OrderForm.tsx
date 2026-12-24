@@ -48,7 +48,7 @@ type Props = {
   /** Web Push key, for the customer's yes / no notification question after ordering */
   vapidKey?: string;
   /** rack + salad maker together at one price, when it is on */
-  bundle: { title: string; badge: string; /** the holiday picture, null = the two product photos */ scene: string | null; priceCents: number; wasCents: number; includesDelivery: boolean } | null;
+  bundle: { title: string; priceCents: number; wasCents: number; includesDelivery: boolean } | null;
   /** products added from the admin */
   extras?: { id: string; name: string; img: string; cut?: boolean; priceCents: number; extraCents: number; maxPerOrder: number; orderable: boolean; includesDelivery: boolean; was?: string }[];
   /** «سلتي»: prices of every product, to order the whole cart at once */
@@ -608,12 +608,8 @@ export function OrderForm(p: Props) {
             {p.bundle && (
               <label className="item-option item-bundle">
                 <input type="radio" name="item_pick" value="bundle" checked={isBundle} onChange={() => pickItem("bundle")} />
-                {p.bundle.badge && <span className="pack-tag">{p.bundle.badge}</span>}
+                <span className="pack-tag">{t("الجمعة السوداء")}</span>
                 {/* both products of the offer, side by side */}
-                {p.bundle.scene ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.bundle.scene} alt="" width={120} height={74} className="bundle-scene" />
-                ) : (
                 <span className="bundle-pics" aria-hidden>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.cart?.products.rack?.img} alt="" className="item-photo" />
@@ -621,7 +617,6 @@ export function OrderForm(p: Props) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.cart?.products.salad?.img} alt="" className="item-photo" />
                 </span>
-                )}
                 <span>{p.bundle.title}</span>
                 <small className="item-price">
                   {p.bundle.wasCents > 0 && <s className="item-was">{money(p.bundle.wasCents, p.currency)}</s>}

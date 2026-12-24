@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { MAX_OFFERS, offerScene, type OfferTheme, offerEndMs, oldPrice, percentOff, type BundleContent, type Offer } from "@/lib/content";
+import { MAX_OFFERS, offerEndMs, oldPrice, percentOff, type BundleContent, type Offer } from "@/lib/content";
 import { updateBundle, updateOffers, type FormState } from "./actions";
 import { SHOP_TZ } from "@/lib/shoptime";
 import { leftText } from "./fmt";
@@ -53,25 +53,17 @@ const SALAD_IMG_2 = "/product/cut-beige-700.webp";
 const RACK_IMG = "/product/rack/cut-open-700.webp";
 
 /** Product photos of an offer: the salad maker × quantity, or rack + salad for the bundle. */
-function OfferMedia({ kind, quantity = 1, theme }: { kind: "offer" | "bundle"; quantity?: number; theme: OfferTheme }) {
-  if (theme === "christmas") {
-    const s = offerScene(kind, quantity);
-    return (
-      <div className="ob-media is-scene" aria-hidden>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={s.src} alt="" width={s.w} height={s.h} loading="lazy" decoding="async" />
-      </div>
-    );
-  }
+function OfferMedia({ kind, quantity = 1, theme }: { kind: "offer" | "bundle"; quantity?: number; theme: "standard" | "blackfriday" }) {
   const imgs = kind === "bundle" ? [RACK_IMG, SALAD_IMG] : Array.from({ length: Math.min(quantity, 3) }, (_, i) => (i % 2 ? SALAD_IMG_2 : SALAD_IMG));
   return (
-    <div className={`ob-media n${imgs.length}${kind === "bundle" ? " duo" : ""}`} aria-hidden>
+    <div className={`ob-media n${imgs.length}${theme === "blackfriday" ? " bf" : ""}${kind === "bundle" ? " duo" : ""}`} aria-hidden>
       <span className="ob-glow" />
       {imgs.map((src, i) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img key={i} src={src} alt="" loading="lazy" decoding="async" style={{ ["--i" as string]: i }} />
       ))}
       {kind === "offer" && quantity > 1 && <b className="ob-qty">×{quantity}</b>}
+      {theme === "blackfriday" && <span className="ob-bf">BLACK FRIDAY</span>}
     </div>
   );
 }
@@ -138,7 +130,6 @@ export function OffersBoard({
       const fd = new FormData();
       if (next.active) fd.set("active", "on");
       if (next.includesDelivery) fd.set("includesDelivery", "on");
-      fd.set("theme", next.theme);
       fd.set("title", next.title);
       fd.set("price", next.price ? String(next.price) : "");
       fd.set("badge", next.badge);
@@ -317,10 +308,10 @@ export function OffersBoard({
           const open =
             r.kind === "bundle" ? editing?.kind === "bundle" : editing?.kind === "offer" && !editing.isNew && editing.draft.id === r.o.id;
           const on = r.kind === "bundle" ? bundle.active : r.o.active;
-          const theme = r.kind === "bundle" ? bundle.theme : r.o.theme;
+          const theme = r.kind === "bundle" ? "blackfriday" : r.o.theme;
           const badge = r.kind === "bundle" ? bundle.badge : r.o.badge;
           return (
-            <article key={r.key} className={`ob-card st-${r.status}${open ? " is-open" : ""}`}>
+            <article key={r.key} className={`ob-card st-${r.status}${open ? " is-open" : ""}${theme === "blackfriday" && r.kind === "offer" ? " bf" : ""}`}>
               <header className="ob-card-head">
                 <span className={`ob-status st-${r.status}`}>
                   <span className="ob-dot" aria-hidden />
@@ -454,7 +445,19 @@ function OfferFields({ draft: o, unitPrice, onChange }: { draft: Offer; unitPric
         </label>
       </div>
       <div className="grid-2">
-        <ThemeField name={o.id} theme={o.theme} onChange={(theme) => set({ theme })} />
+        <div className="a-field">
+          <span className="a-label">تصميم العرض</span>
+          <div className="theme-pick">
+            <label className={o.theme === "standard" ? "on" : ""}>
+              <input type="radio" name={`theme-${o.id}`} checked={o.theme === "standard"} onChange={() => set({ theme: "standard" })} />
+              عادي
+            </label>
+            <label className={`bf${o.theme === "blackfriday" ? " on" : ""}`}>
+              <input type="radio" name={`theme-${o.id}`} checked={o.theme === "blackfriday"} onChange={() => set({ theme: "blackfriday" })} />
+              BLACK FRIDAY
+            </label>
+          </div>
+        </div>
         <WasField price={o.price} was={o.was} hint={unitPrice * o.quantity} onChange={(was) => set({ was })} />
       </div>
       <EndField endsAt={o.endsAt} endsTime={o.endsTime} onChange={set} />
@@ -497,11 +500,10 @@ function BundleFields({ draft: b, normalPrice, onChange }: { draft: BundleConten
         <label className="a-field">
           <span className="a-label">الشارة</span>
           <input value={b.badge} onChange={(e) => set({ badge: e.target.value })} dir="auto" maxLength={30} />
-          <span className="a-hint">مثال: عرض الكريسماس. اتركه فارغاً لإخفائها.</span>
+          <span className="a-hint">مثال: Black Friday. اتركه فارغاً لإخفائها.</span>
         </label>
         <WasField price={b.price} was={b.was} hint={normalPrice} onChange={(was) => set({ was })} />
       </div>
-      <ThemeField name="bundle" theme={b.theme} onChange={(theme) => set({ theme })} />
       <EndField endsAt={b.endsAt} endsTime={b.endsTime} onChange={set} />
       <div className="ob-toggles">
         <label className="switch">
@@ -514,28 +516,6 @@ function BundleFields({ draft: b, normalPrice, onChange }: { draft: BundleConten
           <span aria-hidden />
           إظهار العرض في المتجر
         </label>
-      </div>
-    </div>
-  );
-}
-
-/** The offer's picture: its product photos, or the Christmas scene. */
-function ThemeField({ name, theme, onChange }: { name: string; theme: OfferTheme; onChange: (t: OfferTheme) => void }) {
-  return (
-    <div className="a-field">
-      <span className="a-label">صورة العرض</span>
-      <div className="theme-pick">
-        {(
-          [
-            ["standard", "عادية"],
-            ["christmas", "كريسماس"],
-          ] as const
-        ).map(([k, label]) => (
-          <label key={k} className={theme === k ? "on" : ""}>
-            <input type="radio" name={`theme-${name}`} checked={theme === k} onChange={() => onChange(k)} />
-            {label}
-          </label>
-        ))}
       </div>
     </div>
   );

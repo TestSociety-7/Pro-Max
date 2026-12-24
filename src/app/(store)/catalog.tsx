@@ -57,8 +57,6 @@ export type CatalogItem = {
   endsAt?: number;
   /** the product with the most real orders this week («الأكثر مبيعاً») */
   hot?: boolean;
-  /** its price now is the holiday's («عروض الأعياد») */
-  holiday?: boolean;
   /** added in the last three weeks */
   isNew?: boolean;
   /** category id chosen in the admin ("" = none) */
@@ -175,7 +173,7 @@ function Seen({ items }: { items: CatalogItem[] }) {
   );
 }
 
-export function Catalog({ items, deals = [], cats = [], promo, season = null, holiday = "", cat = "" }: { items: CatalogItem[]; deals?: DealView[]; cats?: CategoryView[]; promo?: PromoView | null; season?: Season | null; /** title of the running holiday offers, "" = none */ holiday?: string; /** the category a link opened (?cat=) */ cat?: string }) {
+export function Catalog({ items, deals = [], cats = [], promo, season = null, cat = "" }: { items: CatalogItem[]; deals?: DealView[]; cats?: CategoryView[]; promo?: PromoView | null; season?: Season | null; /** the category a link opened (?cat=) */ cat?: string }) {
   const [sort, setSort] = useState<"default" | "low" | "high">("default");
   const [favs, toggleFav] = useFavs();
   const cart = useCart();
@@ -269,7 +267,7 @@ export function Catalog({ items, deals = [], cats = [], promo, season = null, ho
             <HomeCategories cats={used} items={items} onPick={(id) => (choose(id), toGrid())} />
             <Perks />
             {season && <SeasonCard season={season} />}
-            <HomeDeals holiday={holiday} items={items} deals={deals} onAll={items.some(onOffer) ? () => (choose("offers"), toGrid()) : undefined} />
+            <HomeDeals items={items} deals={deals} onAll={items.some(onOffer) ? () => (choose("offers"), toGrid()) : undefined} />
             {promo && (
               <button type="button" className={`pb${promo.w < promo.h * 1.6 ? " is-side" : ""}`} data-reveal onClick={(e) => openPromo(promo.to, e.currentTarget.querySelector("img"))}>
                 <Photo src={promo.img} w={promo.w} h={promo.h} frame={promo.w < promo.h * 1.6 ? 2 : promo.w / promo.h} />

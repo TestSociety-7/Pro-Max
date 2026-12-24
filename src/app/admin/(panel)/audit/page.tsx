@@ -41,7 +41,6 @@ const ACTION_LABEL: Record<string, string> = {
   "order.call": "نتيجة الاتصال",
   "order.note": "ملاحظة داخلية",
   "season.save": "وضع الأعياد",
-  "holiday.save": "عروض الأعياد",
   "settings.save": "حفظ الإعدادات",
   "order.settleAll": "ترحيل كل الطلبات",
   "order.shipAll": "تحويل كل الطلبات إلى في الطريق",
